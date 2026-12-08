@@ -1,13 +1,13 @@
 // A project: header, then its tasks as a list, a board or a calendar.
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { DndContext, PointerSensor, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core';
 import {
   Archive, CalendarDays, Download, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Columns3, Copy, Eye, EyeOff, History, List, LogOut, MessageSquare,
   MoreHorizontal, Pencil, Star, StarOff, Trash2, Users,
 } from 'lucide-react';
 import { addDays, addMonths, parts, startOfWeek, weekday, ymd, type Project, type Section, type Task } from '@todont/shared';
-import { getMe, useData } from '../session';
+import { getMe, getStore, useData } from '../session';
 import {
   addComment, addSection, deleteComment, deleteProject, deleteSection, duplicateProject, leaveProject, setMembership, updateProject, updateSection,
   updateTask,
@@ -259,6 +259,8 @@ function ShareDialog({ project, close }: { project: Project; close: () => void }
   const others = d.users().filter((u) => !memberIds.has(u.id));
   const isOwner = project.ownerId === d.me;
   const [busy, setBusy] = useState(false);
+  // Pick up accounts created since the last sync.
+  useEffect(() => getStore().requestSync(), []);
   const run = async (fn: () => Promise<unknown>) => {
     setBusy(true);
     try {

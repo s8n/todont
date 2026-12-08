@@ -34,6 +34,18 @@ export class Hub extends DurableObject<Env> {
     }
   }
 
+  /** Tell every connected client to sync: used when the list of accounts changes. */
+  async pokeAll(): Promise<void> {
+    const msg = JSON.stringify({ t: 'sync', seq: 0 });
+    for (const ws of this.ctx.getWebSockets()) {
+      try {
+        ws.send(msg);
+      } catch {
+        // closing
+      }
+    }
+  }
+
   /** Close a user's sockets, for example after their account is removed. */
   async drop(userId: string): Promise<void> {
     for (const ws of this.ctx.getWebSockets(userId)) ws.close(4001, 'signed out');

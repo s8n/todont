@@ -299,6 +299,8 @@ auth.post('/auth/register/verify', async (c) => {
   if (data.newUser) {
     if (await nameTaken(env, data.newUser.name)) bad('That name is taken', 409, 'name_taken');
     await createUser(env, { id: data.userId!, ...data.newUser }, now);
+    // Everyone's list of people to share with just grew.
+    c.executionCtx.waitUntil(env.HUB.get(env.HUB.idFromName('hub')).pokeAll().catch(() => {}));
   }
   await env.DB
     .prepare(
@@ -452,6 +454,7 @@ auth.patch('/me', requireAuth(), async (c) => {
     c.env.DB.prepare(BUMP_SEQ),
     c.env.DB.prepare(`UPDATE users SET name = ?1, updatedAt = ?2, seq = ${SEQ} WHERE id = ?3`).bind(name, Date.now(), a.userId),
   ]);
+  c.executionCtx.waitUntil(c.env.HUB.get(c.env.HUB.idFromName('hub')).pokeAll().catch(() => {}));
   return c.json({ ok: true, name });
 });
 
@@ -558,7 +561,9 @@ auth.delete('/admin/users/:id', requireAuth({ admin: true }), async (c) => {
       db.prepare(`UPDATE ${t} SET deletedAt = ?1, updatedAt = ?1, seq = ${SEQ} WHERE userId = ?2 AND deletedAt IS NULL`).bind(now, id),
     ),
   ]);
-  await c.env.HUB.get(c.env.HUB.idFromName('hub')).drop(id);
+  const hub = c.env.HUB.get(c.env.HUB.idFromName('hub'));
+  await hub.drop(id);
+  c.executionCtx.waitUntil(hub.pokeAll().catch(() => {}));
   return c.json({ ok: true });
 });
 
