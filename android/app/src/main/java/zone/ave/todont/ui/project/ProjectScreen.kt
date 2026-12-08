@@ -248,8 +248,8 @@ fun ProjectScreen(projectId: String, s: Snapshot, today: String) {
             }
             hold.current = boundary
             val pastEnd = boundary >= lines.size && y > at + 36.dp.toPx()
-            // A level takes a little more than one indent of sideways travel, again so it doesn't jitter.
-            val step = LEVEL_INDENT.toPx() * 1.4f
+            // About 21dp of sideways travel per level: enough not to trigger by accident, short enough for a thumb.
+            val step = LEVEL_INDENT.toPx() * 0.7f
             val shift = tracker.shift(boundary, x, step)
             val target = insertTarget(lines.map { it.toInsertRow() }, boundary, shift, pastEnd)
             if (target is InsertTarget.Task) (lines.getOrNull(boundary - 1) as? Line.Item)?.let { tracker.settle(target.depth - it.depth, x, step) }
