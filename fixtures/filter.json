@@ -1,0 +1,899 @@
+{
+ "today": "2026-12-08",
+ "me": "me",
+ "projects": {
+  "p-work": "Work",
+  "p-home": "home stuff"
+ },
+ "sections": {
+  "s1": "Waiting"
+ },
+ "users": {
+  "me": "ave",
+  "k": "kiwi"
+ },
+ "shared": [
+  "p-home"
+ ],
+ "base": {
+  "id": "t",
+  "projectId": "p-work",
+  "sectionId": null,
+  "parentId": null,
+  "title": "Write report",
+  "description": "for the board",
+  "priority": 4,
+  "labels": [],
+  "dueDate": null,
+  "dueTime": null,
+  "recurrence": null,
+  "deadline": null,
+  "durationMin": null,
+  "assigneeId": null,
+  "sortOrder": 1,
+  "collapsed": false,
+  "completedAt": null,
+  "completedBy": null,
+  "createdBy": "me",
+  "createdAt": 1796126400000
+ },
+ "tasks": [
+  {},
+  {
+   "dueDate": "2026-12-08"
+  },
+  {
+   "dueDate": "2026-12-08",
+   "dueTime": "17:00",
+   "priority": 1
+  },
+  {
+   "dueDate": "2026-12-07",
+   "priority": 2
+  },
+  {
+   "dueDate": "2026-12-09",
+   "labels": [
+    "waiting"
+   ]
+  },
+  {
+   "dueDate": "2026-12-14",
+   "labels": [
+    "Waiting",
+    "next"
+   ],
+   "projectId": "p-home"
+  },
+  {
+   "dueDate": "2026-12-15",
+   "sectionId": "s1"
+  },
+  {
+   "parentId": "x",
+   "assigneeId": "me"
+  },
+  {
+   "assigneeId": "k",
+   "projectId": "p-home",
+   "deadline": "2026-12-08"
+  },
+  {
+   "recurrence": {
+    "freq": "day",
+    "interval": 1,
+    "text": "every day"
+   },
+   "dueDate": "2026-12-11",
+   "priority": 3
+  },
+  {
+   "createdAt": 1796731200000,
+   "title": "Fix bike"
+  }
+ ],
+ "cases": [
+  {
+   "query": "all",
+   "error": null,
+   "groups": [
+    "all"
+   ],
+   "matches": [
+    [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ]
+   ]
+  },
+  {
+   "query": "today",
+   "error": null,
+   "groups": [
+    "today"
+   ],
+   "matches": [
+    [
+     1,
+     2
+    ]
+   ]
+  },
+  {
+   "query": "tomorrow",
+   "error": null,
+   "groups": [
+    "tomorrow"
+   ],
+   "matches": [
+    [
+     4
+    ]
+   ]
+  },
+  {
+   "query": "overdue",
+   "error": null,
+   "groups": [
+    "overdue"
+   ],
+   "matches": [
+    [
+     3
+    ]
+   ]
+  },
+  {
+   "query": "od",
+   "error": null,
+   "groups": [
+    "od"
+   ],
+   "matches": [
+    [
+     3
+    ]
+   ]
+  },
+  {
+   "query": "no date",
+   "error": null,
+   "groups": [
+    "no date"
+   ],
+   "matches": [
+    [
+     0,
+     7,
+     8,
+     10
+    ]
+   ]
+  },
+  {
+   "query": "no due date",
+   "error": null,
+   "groups": [
+    "no due date"
+   ],
+   "matches": [
+    [
+     0,
+     7,
+     8,
+     10
+    ]
+   ]
+  },
+  {
+   "query": "no time",
+   "error": null,
+   "groups": [
+    "no time"
+   ],
+   "matches": [
+    [
+     1,
+     3,
+     4,
+     5,
+     6,
+     9
+    ]
+   ]
+  },
+  {
+   "query": "recurring",
+   "error": null,
+   "groups": [
+    "recurring"
+   ],
+   "matches": [
+    [
+     9
+    ]
+   ]
+  },
+  {
+   "query": "p1",
+   "error": null,
+   "groups": [
+    "p1"
+   ],
+   "matches": [
+    [
+     2
+    ]
+   ]
+  },
+  {
+   "query": "p4",
+   "error": null,
+   "groups": [
+    "p4"
+   ],
+   "matches": [
+    [
+     0,
+     1,
+     4,
+     5,
+     6,
+     7,
+     8,
+     10
+    ]
+   ]
+  },
+  {
+   "query": "no priority",
+   "error": null,
+   "groups": [
+    "no priority"
+   ],
+   "matches": [
+    [
+     0,
+     1,
+     4,
+     5,
+     6,
+     7,
+     8,
+     10
+    ]
+   ]
+  },
+  {
+   "query": "@waiting",
+   "error": null,
+   "groups": [
+    "@waiting"
+   ],
+   "matches": [
+    [
+     4,
+     5
+    ]
+   ]
+  },
+  {
+   "query": "@wait*",
+   "error": null,
+   "groups": [
+    "@wait*"
+   ],
+   "matches": [
+    [
+     4,
+     5
+    ]
+   ]
+  },
+  {
+   "query": "no labels",
+   "error": null,
+   "groups": [
+    "no labels"
+   ],
+   "matches": [
+    [
+     0,
+     1,
+     2,
+     3,
+     6,
+     7,
+     8,
+     9,
+     10
+    ]
+   ]
+  },
+  {
+   "query": "#work",
+   "error": null,
+   "groups": [
+    "#work"
+   ],
+   "matches": [
+    [
+     0,
+     1,
+     2,
+     3,
+     4,
+     6,
+     7,
+     9,
+     10
+    ]
+   ]
+  },
+  {
+   "query": "##work",
+   "error": null,
+   "groups": [
+    "##work"
+   ],
+   "matches": [
+    [
+     0,
+     1,
+     2,
+     3,
+     4,
+     6,
+     7,
+     9,
+     10
+    ]
+   ]
+  },
+  {
+   "query": "#home stuff",
+   "error": null,
+   "groups": [
+    "#home stuff"
+   ],
+   "matches": [
+    [
+     5,
+     8
+    ]
+   ]
+  },
+  {
+   "query": "#*stuff",
+   "error": null,
+   "groups": [
+    "#*stuff"
+   ],
+   "matches": [
+    [
+     5,
+     8
+    ]
+   ]
+  },
+  {
+   "query": "/waiting",
+   "error": null,
+   "groups": [
+    "/waiting"
+   ],
+   "matches": [
+    [
+     6
+    ]
+   ]
+  },
+  {
+   "query": "no section",
+   "error": null,
+   "groups": [
+    "no section"
+   ],
+   "matches": [
+    [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     7,
+     8,
+     9,
+     10
+    ]
+   ]
+  },
+  {
+   "query": "search: report",
+   "error": null,
+   "groups": [
+    "search: report"
+   ],
+   "matches": [
+    [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9
+    ]
+   ]
+  },
+  {
+   "query": "search: BIKE",
+   "error": null,
+   "groups": [
+    "search: BIKE"
+   ],
+   "matches": [
+    [
+     10
+    ]
+   ]
+  },
+  {
+   "query": "assigned",
+   "error": null,
+   "groups": [
+    "assigned"
+   ],
+   "matches": [
+    [
+     7,
+     8
+    ]
+   ]
+  },
+  {
+   "query": "assigned to: me",
+   "error": null,
+   "groups": [
+    "assigned to: me"
+   ],
+   "matches": [
+    [
+     7
+    ]
+   ]
+  },
+  {
+   "query": "assigned to: kiwi",
+   "error": null,
+   "groups": [
+    "assigned to: kiwi"
+   ],
+   "matches": [
+    [
+     8
+    ]
+   ]
+  },
+  {
+   "query": "assigned to: others",
+   "error": null,
+   "groups": [
+    "assigned to: others"
+   ],
+   "matches": [
+    [
+     8
+    ]
+   ]
+  },
+  {
+   "query": "shared",
+   "error": null,
+   "groups": [
+    "shared"
+   ],
+   "matches": [
+    [
+     5,
+     8
+    ]
+   ]
+  },
+  {
+   "query": "subtask",
+   "error": null,
+   "groups": [
+    "subtask"
+   ],
+   "matches": [
+    [
+     7
+    ]
+   ]
+  },
+  {
+   "query": "!subtask",
+   "error": null,
+   "groups": [
+    "!subtask"
+   ],
+   "matches": [
+    [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     8,
+     9,
+     10
+    ]
+   ]
+  },
+  {
+   "query": "7 days",
+   "error": null,
+   "groups": [
+    "7 days"
+   ],
+   "matches": [
+    [
+     1,
+     2,
+     4,
+     5,
+     9
+    ]
+   ]
+  },
+  {
+   "query": "next 7 days",
+   "error": null,
+   "groups": [
+    "next 7 days"
+   ],
+   "matches": [
+    [
+     1,
+     2,
+     4,
+     5,
+     9
+    ]
+   ]
+  },
+  {
+   "query": "-7 days",
+   "error": null,
+   "groups": [
+    "-7 days"
+   ],
+   "matches": [
+    [
+     3
+    ]
+   ]
+  },
+  {
+   "query": "due before: 12 dec",
+   "error": null,
+   "groups": [
+    "due before: 12 dec"
+   ],
+   "matches": [
+    [
+     1,
+     2,
+     3,
+     4,
+     9
+    ]
+   ]
+  },
+  {
+   "query": "due after: +3 days",
+   "error": null,
+   "groups": [
+    "due after: +3 days"
+   ],
+   "matches": [
+    [
+     5,
+     6
+    ]
+   ]
+  },
+  {
+   "query": "due: fri",
+   "error": null,
+   "groups": [
+    "due: fri"
+   ],
+   "matches": [
+    [
+     9
+    ]
+   ]
+  },
+  {
+   "query": "date: today",
+   "error": null,
+   "groups": [
+    "date: today"
+   ],
+   "matches": [
+    [
+     1,
+     2
+    ]
+   ]
+  },
+  {
+   "query": "fri",
+   "error": null,
+   "groups": [
+    "fri"
+   ],
+   "matches": [
+    [
+     9
+    ]
+   ]
+  },
+  {
+   "query": "next week",
+   "error": null,
+   "groups": [
+    "next week"
+   ],
+   "matches": [
+    [
+     5
+    ]
+   ]
+  },
+  {
+   "query": "deadline: today",
+   "error": null,
+   "groups": [
+    "deadline: today"
+   ],
+   "matches": [
+    [
+     8
+    ]
+   ]
+  },
+  {
+   "query": "no deadline",
+   "error": null,
+   "groups": [
+    "no deadline"
+   ],
+   "matches": [
+    [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     9,
+     10
+    ]
+   ]
+  },
+  {
+   "query": "created: today",
+   "error": null,
+   "groups": [
+    "created: today"
+   ],
+   "matches": [
+    [
+     10
+    ]
+   ]
+  },
+  {
+   "query": "created before: -3 days",
+   "error": null,
+   "groups": [
+    "created before: -3 days"
+   ],
+   "matches": [
+    [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9
+    ]
+   ]
+  },
+  {
+   "query": "p1 & today",
+   "error": null,
+   "groups": [
+    "p1 & today"
+   ],
+   "matches": [
+    [
+     2
+    ]
+   ]
+  },
+  {
+   "query": "p1 | today",
+   "error": null,
+   "groups": [
+    "p1 | today"
+   ],
+   "matches": [
+    [
+     1,
+     2
+    ]
+   ]
+  },
+  {
+   "query": "!no date & !p4",
+   "error": null,
+   "groups": [
+    "!no date & !p4"
+   ],
+   "matches": [
+    [
+     2,
+     3,
+     9
+    ]
+   ]
+  },
+  {
+   "query": "(p1 | p2) & #work",
+   "error": null,
+   "groups": [
+    "(p1 | p2) & #work"
+   ],
+   "matches": [
+    [
+     2,
+     3
+    ]
+   ]
+  },
+  {
+   "query": "(p1 | p2) & !#work",
+   "error": null,
+   "groups": [
+    "(p1 | p2) & !#work"
+   ],
+   "matches": [
+    []
+   ]
+  },
+  {
+   "query": "p1 | p2 & no date",
+   "error": null,
+   "groups": [
+    "p1 | p2 & no date"
+   ],
+   "matches": [
+    [
+     2
+    ]
+   ]
+  },
+  {
+   "query": "!(today | overdue)",
+   "error": null,
+   "groups": [
+    "!(today | overdue)"
+   ],
+   "matches": [
+    [
+     0,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ]
+   ]
+  },
+  {
+   "query": "today & (@waiting | @next)",
+   "error": null,
+   "groups": [
+    "today & (@waiting | @next)"
+   ],
+   "matches": [
+    []
+   ]
+  },
+  {
+   "query": "overdue, today & p1",
+   "error": null,
+   "groups": [
+    "overdue",
+    "today & p1"
+   ],
+   "matches": [
+    [
+     3
+    ],
+    [
+     2
+    ]
+   ]
+  },
+  {
+   "query": "p1 &",
+   "error": "The filter ends where a term was expected",
+   "groups": null,
+   "matches": null
+  },
+  {
+   "query": "(p1",
+   "error": "Missing closing bracket",
+   "groups": null,
+   "matches": null
+  },
+  {
+   "query": "florp",
+   "error": "\"florp\" is not a date",
+   "groups": null,
+   "matches": null
+  },
+  {
+   "query": "due before: florp",
+   "error": "\"florp\" is not a date",
+   "groups": null,
+   "matches": null
+  },
+  {
+   "query": "",
+   "error": "The filter is empty",
+   "groups": null,
+   "matches": null
+  },
+  {
+   "query": "p1 )",
+   "error": "Unexpected \")\"",
+   "groups": null,
+   "matches": null
+  },
+  {
+   "query": "& p1",
+   "error": "Unexpected \"&\"",
+   "groups": null,
+   "matches": null
+  }
+ ]
+}

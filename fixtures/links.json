@@ -1,0 +1,377 @@
+{
+ "titles": {
+  "https://a.example/x": "Easy [Lasagna]\n Recipe",
+  "https://a.example": "A",
+  "https://a.example/1": "One",
+  "https://a.example/(x)": "Paren",
+  "https://en.wikipedia.org/wiki/Lasagna_(dish)": "Lasagna - Wikipedia"
+ },
+ "cases": [
+  {
+   "text": "see https://a.example/x, and [t](https://b.example) and <https://c.example> (https://d.example/y).",
+   "bare": [
+    {
+     "start": 4,
+     "end": 23,
+     "url": "https://a.example/x"
+    },
+    {
+     "start": 77,
+     "end": 96,
+     "url": "https://d.example/y"
+    }
+   ],
+   "titled": "see [Easy \\[Lasagna\\] Recipe](https://a.example/x), and [t](https://b.example) and <https://c.example> (https://d.example/y).",
+   "inline": [
+    {
+     "t": "text",
+     "text": "see "
+    },
+    {
+     "t": "link",
+     "text": "https://a.example/x",
+     "url": "https://a.example/x"
+    },
+    {
+     "t": "text",
+     "text": ", and "
+    },
+    {
+     "t": "link",
+     "text": "t",
+     "url": "https://b.example"
+    },
+    {
+     "t": "text",
+     "text": " and <"
+    },
+    {
+     "t": "link",
+     "text": "https://c.example",
+     "url": "https://c.example"
+    },
+    {
+     "t": "text",
+     "text": "> ("
+    },
+    {
+     "t": "link",
+     "text": "https://d.example/y",
+     "url": "https://d.example/y"
+    },
+    {
+     "t": "text",
+     "text": ")."
+    }
+   ],
+   "plain": "see https://a.example/x, and t and <https://c.example> (https://d.example/y)."
+  },
+  {
+   "text": "https://en.wikipedia.org/wiki/Lasagna_(dish)",
+   "bare": [
+    {
+     "start": 0,
+     "end": 44,
+     "url": "https://en.wikipedia.org/wiki/Lasagna_(dish)"
+    }
+   ],
+   "titled": "[Lasagna - Wikipedia](https://en.wikipedia.org/wiki/Lasagna_%28dish%29)",
+   "inline": [
+    {
+     "t": "link",
+     "text": "https://en.wikipedia.org/wiki/Lasagna_(dish)",
+     "url": "https://en.wikipedia.org/wiki/Lasagna_(dish)"
+    }
+   ],
+   "plain": "https://en.wikipedia.org/wiki/Lasagna_(dish)"
+  },
+  {
+   "text": "no links here",
+   "bare": [],
+   "titled": "no links here",
+   "inline": [
+    {
+     "t": "text",
+     "text": "no links here"
+    }
+   ],
+   "plain": "no links here"
+  },
+  {
+   "text": "https://a.example",
+   "bare": [
+    {
+     "start": 0,
+     "end": 17,
+     "url": "https://a.example"
+    }
+   ],
+   "titled": "[A](https://a.example)",
+   "inline": [
+    {
+     "t": "link",
+     "text": "https://a.example",
+     "url": "https://a.example"
+    }
+   ],
+   "plain": "https://a.example"
+  },
+  {
+   "text": "two https://a.example/1 https://a.example/2!",
+   "bare": [
+    {
+     "start": 4,
+     "end": 23,
+     "url": "https://a.example/1"
+    },
+    {
+     "start": 24,
+     "end": 43,
+     "url": "https://a.example/2"
+    }
+   ],
+   "titled": "two [One](https://a.example/1) https://a.example/2!",
+   "inline": [
+    {
+     "t": "text",
+     "text": "two "
+    },
+    {
+     "t": "link",
+     "text": "https://a.example/1",
+     "url": "https://a.example/1"
+    },
+    {
+     "t": "text",
+     "text": " "
+    },
+    {
+     "t": "link",
+     "text": "https://a.example/2",
+     "url": "https://a.example/2"
+    },
+    {
+     "t": "text",
+     "text": "!"
+    }
+   ],
+   "plain": "two https://a.example/1 https://a.example/2!"
+  },
+  {
+   "text": "a **b** [c \\[d\\]](https://e.example) `f` https://g.example.",
+   "bare": [
+    {
+     "start": 41,
+     "end": 58,
+     "url": "https://g.example"
+    }
+   ],
+   "titled": "a **b** [c \\[d\\]](https://e.example) `f` https://g.example.",
+   "inline": [
+    {
+     "t": "text",
+     "text": "a "
+    },
+    {
+     "t": "bold",
+     "children": [
+      {
+       "t": "text",
+       "text": "b"
+      }
+     ]
+    },
+    {
+     "t": "text",
+     "text": " "
+    },
+    {
+     "t": "link",
+     "text": "c [d]",
+     "url": "https://e.example"
+    },
+    {
+     "t": "text",
+     "text": " "
+    },
+    {
+     "t": "code",
+     "text": "f"
+    },
+    {
+     "t": "text",
+     "text": " "
+    },
+    {
+     "t": "link",
+     "text": "https://g.example",
+     "url": "https://g.example"
+    },
+    {
+     "t": "text",
+     "text": "."
+    }
+   ],
+   "plain": "a b c [d] f https://g.example."
+  },
+  {
+   "text": "[x](javascript:alert(1))",
+   "bare": [],
+   "titled": "[x](javascript:alert(1))",
+   "inline": [
+    {
+     "t": "text",
+     "text": "[x](javascript:alert(1))"
+    }
+   ],
+   "plain": "[x](javascript:alert(1))"
+  },
+  {
+   "text": "**450g** of [mozz](https://x.example)",
+   "bare": [],
+   "titled": "**450g** of [mozz](https://x.example)",
+   "inline": [
+    {
+     "t": "bold",
+     "children": [
+      {
+       "t": "text",
+       "text": "450g"
+      }
+     ]
+    },
+    {
+     "t": "text",
+     "text": " of "
+    },
+    {
+     "t": "link",
+     "text": "mozz",
+     "url": "https://x.example"
+    }
+   ],
+   "plain": "450g of mozz"
+  },
+  {
+   "text": "2 * 3 * 4",
+   "bare": [],
+   "titled": "2 * 3 * 4",
+   "inline": [
+    {
+     "t": "text",
+     "text": "2 * 3 * 4"
+    }
+   ],
+   "plain": "2 * 3 * 4"
+  },
+  {
+   "text": "*italic* and ~~gone~~ and **bold *both***",
+   "bare": [],
+   "titled": "*italic* and ~~gone~~ and **bold *both***",
+   "inline": [
+    {
+     "t": "italic",
+     "children": [
+      {
+       "t": "text",
+       "text": "italic"
+      }
+     ]
+    },
+    {
+     "t": "text",
+     "text": " and "
+    },
+    {
+     "t": "strike",
+     "children": [
+      {
+       "t": "text",
+       "text": "gone"
+      }
+     ]
+    },
+    {
+     "t": "text",
+     "text": " and "
+    },
+    {
+     "t": "bold",
+     "children": [
+      {
+       "t": "text",
+       "text": "bold *both"
+      }
+     ]
+    },
+    {
+     "t": "text",
+     "text": "*"
+    }
+   ],
+   "plain": "italic and gone and bold *both*"
+  },
+  {
+   "text": "some from https://a.example/x.",
+   "bare": [
+    {
+     "start": 10,
+     "end": 29,
+     "url": "https://a.example/x"
+    }
+   ],
+   "titled": "some from [Easy \\[Lasagna\\] Recipe](https://a.example/x).",
+   "inline": [
+    {
+     "t": "text",
+     "text": "some from "
+    },
+    {
+     "t": "link",
+     "text": "https://a.example/x",
+     "url": "https://a.example/x"
+    },
+    {
+     "t": "text",
+     "text": "."
+    }
+   ],
+   "plain": "some from https://a.example/x."
+  },
+  {
+   "text": "http://",
+   "bare": [],
+   "titled": "http://",
+   "inline": [
+    {
+     "t": "text",
+     "text": "http://"
+    }
+   ],
+   "plain": "http://"
+  },
+  {
+   "text": "trailing https://a.example/(x)",
+   "bare": [
+    {
+     "start": 9,
+     "end": 30,
+     "url": "https://a.example/(x)"
+    }
+   ],
+   "titled": "trailing [Paren](https://a.example/%28x%29)",
+   "inline": [
+    {
+     "t": "text",
+     "text": "trailing "
+    },
+    {
+     "t": "link",
+     "text": "https://a.example/(x)",
+     "url": "https://a.example/(x)"
+    }
+   ],
+   "plain": "trailing https://a.example/(x)"
+  }
+ ]
+}

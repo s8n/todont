@@ -1,0 +1,269 @@
+# Client protocol
+
+How a client (the web app, the Android app, or one you write) talks to a
+todont server. The server code is in `server/src`; the data model is in
+`packages/shared/src/model.ts`, which is the authority on field names.
+
+All request and response bodies are JSON. Errors have the shape
+`{ "error": "human-readable message", "code": "optional_code" }` with a 4xx or
+5xx status.
+
+## Signing in
+
+Accounts use passkeys only. A session is a bearer token.
+
+- Browsers get a `todont_session` cookie (HttpOnly). Cookie-authenticated
+  writes must come from one of the instance's own origins.
+- Apps pass `"kind": "app"` when verifying and get `{ "token": "tda_…" }`
+  back, then send `Authorization: Bearer tda_…` on every request.
+
+### Instance info
+
+`GET /api/instance` (no auth):
+
+```json
+{ "name": "todont", "needsSetup": false, "rpId": "todo.example.org",
+  "origins": ["https://todo.example.org", "https://todont.me.workers.dev"],
+  "attachments": true }
+```
+
+`rpId` is the passkey identity domain. Other origins use the same passkeys
+through `/.well-known/webauthn` (related origins). The Android app is linked
+through `/.well-known/assetlinks.json`, which the server builds from the
+`ANDROID_CERT_SHA256` setting.
+
+### Login
+
+1. `POST /api/auth/login/options` with `{ "related": true }`. `related` says
+   whether the client can use the canonical `rpId` from where it is. Native
+   apps always send `true`. Returns `{ "challengeId", "options" }`, where
+   `options` is a WebAuthn `PublicKeyCredentialRequestOptionsJSON`.
+2. Run the WebAuthn ceremony with `options`.
+3. `POST /api/auth/login/verify` with
+   `{ "challengeId", "response": <AuthenticationResponseJSON>, "kind": "app", "deviceName": "Pixel 9" }`.
+   Returns `{ "ok": true, "userId", "token" }` (`token` only for `kind: "app"`).
+
+### Registering a passkey
+
+`POST /api/auth/register/options` with one of:
+
+- `{ "token": "<setup token>", "name": "ave" }` when `needsSetup` is true.
+  The setup token is the server's `SETUP_TOKEN` secret.
+- `{ "token": "tde_…", "name": "kiwi" }` with an invite link's token (`name`
+  is optional if the invite fixed one) or a reset link's token.
+- `{}` while signed in, to add another passkey to one's own account.
+
+Returns `{ "challengeId", "options" }` (`PublicKeyCredentialCreationOptionsJSON`).
+Then `POST /api/auth/register/verify` with
+`{ "challengeId", "response": <RegistrationResponseJSON>, "passkeyName": "Phone", "kind": "app", "deviceName": "…" }`.
+For a new account the answer includes `"recoveryCodes": ["abcd-efgh-jkmn", …]`,
+shown once. If the caller was not already signed in as that user it also gets
+a session (cookie, or `token` for `kind: "app"`).
+
+`POST /api/auth/enroll/check` with `{ "token" }` describes an invite or reset
+link without using it: `{ "kind": "invite" | "reset", "name": "kiwi" | null }`.
+Links look like `https://host/enroll#tde_…`.
+
+### Recovery
+
+`POST /api/auth/recover` with `{ "name", "code" }` trades one recovery code for
+`{ "token": "tde_…" }`, a 30-minute reset token to register a new passkey with.
+
+### Other account calls
+
+| Call | Purpose |
+| --- | --- |
+| `GET /api/me` | user, current session, passkeys, sessions (including API tokens and OAuth grants), recovery codes left |
+| `PATCH /api/me` `{ name }` | rename the account |
+| `POST /api/auth/logout` | end this session |
+| `PATCH`, `DELETE /api/auth/passkeys/:id` | rename or remove a passkey (the last one cannot be removed) |
+| `POST /api/auth/recovery-codes` | replace the recovery codes |
+| `DELETE /api/auth/sessions/:id` | revoke a session, token or grant |
+| `POST /api/auth/tokens` `{ name, scope: "rw" \| "ro" }` | create a personal API token |
+
+## Data model
+
+Ten tables are synced: `projects`, `members`, `sections`, `tasks`, `labels`,
+`filters`, `comments`, `reminders`, `users`, `settings`. Every row has:
+
+| Field | Meaning |
+| --- | --- |
+| `id` | string, chosen by whoever creates the row (32 hex characters by convention) |
+| `seq` | the server's change counter when the row was last written |
+| `updatedAt` | ms since epoch |
+| `deletedAt` | ms since epoch if deleted, else null |
+
+Conventions:
+
+- Timestamps are ms since epoch. Due dates are local calendar dates
+  (`YYYY-MM-DD`) with an optional local time (`HH:MM`); they have no zone.
+- `priority` 1 is the highest (p1); 4 is the default.
+- `tasks.labels` is a list of label names. The `labels` table only holds each
+  user's colours and ordering for those names.
+- `sortOrder` is a number; rows sort ascending, ties by `createdAt` then `id`.
+  To insert between two rows use the midpoint.
+- A `members` row has id `<projectId>:<userId>` and carries that user's own
+  view of the project: `sortOrder` in their sidebar, `favorite`,
+  `showCompleted`.
+- A subtask is a task with `parentId`. It always has its parent's `projectId`
+  and `sectionId`; the server enforces this.
+- Each user has one project with `isInbox: true`.
+- `settings` has one row per user, with id equal to the user id and a `data`
+  object (see `SettingsData`). A put merges `data` key by key.
+- Titles, descriptions and comments are markdown. Only inline markup matters
+  in titles (links, bold, italic, code).
+
+`tasks.recurrence` is null or:
+
+```json
+{ "freq": "day" | "week" | "month" | "year", "interval": 1,
+  "weekdays": [0, 4], "monthDay": 15, "month": 12,
+  "fromCompletion": false, "until": "2027-01-01", "text": "every mon, fri" }
+```
+
+Weekdays count from Monday = 0. `monthDay` -1 is the last day of the month.
+`text` is what the user typed and is shown back to them.
+
+## Sync
+
+One endpoint pushes local changes and pulls remote ones:
+
+`POST /api/sync`
+
+```json
+{ "clientId": "9f3c…", "since": 1204,
+  "ops": [ { "mid": 17, "op": { "op": "put", "table": "tasks", "id": "ab12…", "fields": { "title": "green tea" } } } ] }
+```
+
+- `clientId` identifies this install. Generate it once and keep it.
+- `since` is the `seq` from the last response (0 the first time).
+- Each op has a mutation id `mid` that increases by one per op, per client.
+  The server remembers the highest `mid` it has applied for the client and
+  skips anything at or below it, so a request can be retried safely.
+- At most 1000 ops per request.
+
+Response:
+
+```json
+{ "seq": 1210, "reset": false, "lastMid": 17,
+  "rejected": [ { "mid": 16, "error": "No such project" } ],
+  "changes": { "tasks": [ { "id": "ab12…", "seq": 1210, "title": "green tea", … } ] } }
+```
+
+- `changes` holds whole rows, per table, for everything the user can see that
+  changed after `since`, including deleted rows (`deletedAt` set).
+- `reset: true` means the client's copy is too old (or from a different
+  database). Drop all local rows and take `changes` as the complete state.
+- `rejected` ops were refused and will not succeed on retry; drop them and
+  tell the user.
+- After a response, ops with `mid <= lastMid` can leave the outbox.
+
+### Client algorithm
+
+1. Apply a change locally at once and append its ops to a durable outbox.
+2. Sync: send the outbox with `since`. On success, store the returned rows,
+   set `since = seq`, drop acknowledged ops, then re-apply the ops still in
+   the outbox on top (they are newer than what the server sent).
+3. Sync again whenever the outbox is non-empty, when the live socket says so,
+   when the app comes to the foreground or regains its connection.
+
+Losing a project: the client receives its own `members` row with `deletedAt`
+set (the project was deleted, or the user was removed). It must then delete
+that project's project, section, task, comment and member rows locally; the
+server does not send tombstones for them.
+
+Gaining a project: all of its rows arrive in the next pull.
+
+### Ops
+
+`put` creates the row if the id is new, otherwise changes the given fields:
+
+```json
+{ "op": "put", "table": "tasks", "id": "…", "fields": { "projectId": "…", "title": "…" } }
+```
+
+`del` deletes: `{ "op": "del", "table": "tasks", "id": "…" }`.
+
+`complete` (tasks only) completes a task:
+`{ "op": "complete", "table": "tasks", "id": "…", "at": 1765152000000, "today": "2026-12-08" }`.
+`today` is the user's local date. If the task recurs and has a next date, it
+stays open and its `dueDate` moves there, and its subtasks are reopened.
+Otherwise it and its open subtasks get `completedAt = at`.
+To reopen, `put` with `{ "completedAt": null }`.
+
+`restore` (tasks only) undoes a delete, bringing back the subtasks that were
+deleted in the same step.
+
+What the server does beyond storing the fields, which a client must mirror
+when applying an op locally:
+
+| Op | Effect |
+| --- | --- |
+| create a project | also creates the creator's `members` row (role `owner`) |
+| `del` a project | owner only, never the inbox; everything in it is deleted |
+| `del` a section | its tasks are deleted |
+| `del` a task | its subtasks, at any depth, are deleted |
+| `put` a task with a new `projectId` | subtasks follow; `sectionId` and `parentId` reset to null unless given |
+| `put` a task with a new `sectionId` | subtasks follow |
+| `put` a task with `parentId` | takes the parent's section; refused if it would make a loop |
+| `put` a task with `completedAt` set | open subtasks are completed too; `completedBy` is set |
+| rename a label | the name changes on every task the user can see |
+| `del` a label | the name is removed from every task the user can see |
+| `del` own `members` row | leaves the project (not allowed for the owner) |
+
+Fields a client cannot set are ignored: `projects.isInbox`, `projects.ownerId`,
+`tasks.createdBy`, any `userId`, `reminders.fireAt`, `reminders.firedAt`.
+`users` rows are read-only through sync.
+
+Duplicating a task is not a server operation: the client sends one `put` per
+copied task with fresh ids (see `duplicateOps` in `packages/shared/src/tree.ts`).
+
+Link titles: when a put contains a bare URL in a task title, description or
+comment, the server fetches the page title afterwards and rewrites the URL as
+`[title](url)`. The changed row arrives through a later pull.
+
+### Live updates
+
+`GET /api/live` upgrades to a WebSocket (auth by cookie, `Authorization`
+header, or `?token=`). The server sends `{"t":"sync","seq":0}` when something
+the user can see has changed; the client then calls `/api/sync`. The client
+may send the text `ping` and gets `pong`. Reconnect with backoff.
+
+## Other endpoints
+
+| Call | Purpose |
+| --- | --- |
+| `POST /api/projects/:id/members` `{ name }` or `{ userId }` | share a project with another account |
+| `DELETE /api/projects/:id/members/:userId` | remove a member (owner), or leave |
+| `POST /api/projects/:id/owner` `{ userId }` | hand the project to another member |
+| `GET /api/activity?projectId=&taskId=&before=&limit=` | activity log, newest first |
+| `GET /api/stats?days=28` | tasks completed per day |
+| `POST /api/files?name=` (raw body) | upload an attachment; put the returned object in a comment's `attachment` |
+| `GET /api/files/<key>` | download an attachment |
+| `GET /api/push/key` | VAPID public key for Web Push |
+| `POST /api/push` `{ kind, endpoint, p256dh, auth }` | register a push subscription; `kind` is `webpush` or `unifiedpush` |
+| `DELETE /api/push` `{ endpoint }` | remove one |
+| `POST /api/push/test` | send a test notification |
+| `GET /api/export`, `POST /api/import` | single-file export and import |
+| `POST /api/import/todoist` `{ token, completedMonths }` | import a Todoist account |
+| `POST /api/calendar-feed` | create (or replace) the secret calendar feed URL |
+
+### Push messages
+
+Reminders are sent as Web Push messages (RFC 8291, `aes128gcm`), which
+UnifiedPush distributors deliver as-is. The decrypted payload is JSON:
+
+```json
+{ "type": "reminder", "title": "dentist", "body": "Due today 15:00",
+  "taskId": "…", "projectId": "…" }
+```
+
+`type` is `reminder` or `test`.
+
+## Shared logic
+
+Quick Add, natural-language dates, recurrence, the filter language and link
+handling live in `packages/shared/src`. A client in another language has to
+port them; `fixtures/*.json` holds inputs and expected outputs generated from
+the TypeScript, for a port to test itself against. Regenerate them with
+`UPDATE_FIXTURES=1 pnpm --filter @todont/shared test`.

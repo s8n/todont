@@ -1,0 +1,1189 @@
+{
+ "context": {
+  "today": "2026-12-08",
+  "projects": [
+   {
+    "id": "p-shop",
+    "name": "shopping list"
+   },
+   {
+    "id": "p-shop2",
+    "name": "shopping"
+   },
+   {
+    "id": "p-ham",
+    "name": "hamburg list"
+   },
+   {
+    "id": "p-why",
+    "name": "why 2025 (formerly emf camp 2024)"
+   }
+  ],
+  "sections": [
+   {
+    "id": "s-ikea",
+    "name": "ikea",
+    "projectId": "p-ham"
+   },
+   {
+    "id": "s-other",
+    "name": "other stores",
+    "projectId": "p-ham"
+   },
+   {
+    "id": "s-dairy",
+    "name": "dairy",
+    "projectId": "p-shop"
+   }
+  ],
+  "users": [
+   {
+    "id": "u-kiwi",
+    "name": "kiwi"
+   },
+   {
+    "id": "u-dx",
+    "name": "dx"
+   }
+  ],
+  "defaultProjectId": "p-inbox"
+ },
+ "cases": [
+  {
+   "text": "green tea",
+   "ctx": null,
+   "out": {
+    "title": "green tea",
+    "projectId": null,
+    "sectionId": null,
+    "labels": [],
+    "priority": null,
+    "dueDate": null,
+    "dueTime": null,
+    "recurrence": null,
+    "deadline": null,
+    "durationMin": null,
+    "assigneeId": null,
+    "reminders": [],
+    "spans": []
+   }
+  },
+  {
+   "text": "buy milk tomorrow 5pm #shopping list /dairy @errand p2 {fri} !30m for 20m +kiwi",
+   "ctx": null,
+   "out": {
+    "title": "buy milk",
+    "projectId": "p-shop",
+    "sectionId": "s-dairy",
+    "labels": [
+     "errand"
+    ],
+    "priority": 2,
+    "dueDate": "2026-12-09",
+    "dueTime": "17:00",
+    "recurrence": null,
+    "deadline": "2026-12-11",
+    "durationMin": 20,
+    "assigneeId": "u-kiwi",
+    "reminders": [
+     {
+      "kind": "before",
+      "at": null,
+      "minutesBefore": 30
+     }
+    ],
+    "spans": [
+     {
+      "start": 9,
+      "end": 21,
+      "kind": "date"
+     },
+     {
+      "start": 22,
+      "end": 36,
+      "kind": "project"
+     },
+     {
+      "start": 37,
+      "end": 43,
+      "kind": "section"
+     },
+     {
+      "start": 44,
+      "end": 51,
+      "kind": "label"
+     },
+     {
+      "start": 52,
+      "end": 54,
+      "kind": "priority"
+     },
+     {
+      "start": 55,
+      "end": 60,
+      "kind": "deadline"
+     },
+     {
+      "start": 61,
+      "end": 65,
+      "kind": "reminder"
+     },
+     {
+      "start": 66,
+      "end": 73,
+      "kind": "duration"
+     },
+     {
+      "start": 74,
+      "end": 79,
+      "kind": "assignee"
+     }
+    ]
+   }
+  },
+  {
+   "text": "eggs #shopping list",
+   "ctx": null,
+   "out": {
+    "title": "eggs",
+    "projectId": "p-shop",
+    "sectionId": null,
+    "labels": [],
+    "priority": null,
+    "dueDate": null,
+    "dueTime": null,
+    "recurrence": null,
+    "deadline": null,
+    "durationMin": null,
+    "assigneeId": null,
+    "reminders": [],
+    "spans": [
+     {
+      "start": 5,
+      "end": 19,
+      "kind": "project"
+     }
+    ]
+   }
+  },
+  {
+   "text": "eggs #shopping",
+   "ctx": null,
+   "out": {
+    "title": "eggs",
+    "projectId": "p-shop2",
+    "sectionId": null,
+    "labels": [],
+    "priority": null,
+    "dueDate": null,
+    "dueTime": null,
+    "recurrence": null,
+    "deadline": null,
+    "durationMin": null,
+    "assigneeId": null,
+    "reminders": [],
+    "spans": [
+     {
+      "start": 5,
+      "end": 14,
+      "kind": "project"
+     }
+    ]
+   }
+  },
+  {
+   "text": "eggs #Shopping List now",
+   "ctx": null,
+   "out": {
+    "title": "eggs now",
+    "projectId": "p-shop",
+    "sectionId": null,
+    "labels": [],
+    "priority": null,
+    "dueDate": null,
+    "dueTime": null,
+    "recurrence": null,
+    "deadline": null,
+    "durationMin": null,
+    "assigneeId": null,
+    "reminders": [],
+    "spans": [
+     {
+      "start": 5,
+      "end": 19,
+      "kind": "project"
+     }
+    ]
+   }
+  },
+  {
+   "text": "#hamburg list bedside lights?",
+   "ctx": null,
+   "out": {
+    "title": "bedside lights?",
+    "projectId": "p-ham",
+    "sectionId": null,
+    "labels": [],
+    "priority": null,
+    "dueDate": null,
+    "dueTime": null,
+    "recurrence": null,
+    "deadline": null,
+    "durationMin": null,
+    "assigneeId": null,
+    "reminders": [],
+    "spans": [
+     {
+      "start": 0,
+      "end": 13,
+      "kind": "project"
+     }
+    ]
+   }
+  },
+  {
+   "text": "tent #why 2025 (formerly emf camp 2024) p1",
+   "ctx": null,
+   "out": {
+    "title": "tent",
+    "projectId": "p-why",
+    "sectionId": null,
+    "labels": [],
+    "priority": 1,
+    "dueDate": null,
+    "dueTime": null,
+    "recurrence": null,
+    "deadline": null,
+    "durationMin": null,
+    "assigneeId": null,
+    "reminders": [],
+    "spans": [
+     {
+      "start": 5,
+      "end": 39,
+      "kind": "project"
+     },
+     {
+      "start": 40,
+      "end": 42,
+      "kind": "priority"
+     }
+    ]
+   }
+  },
+  {
+   "text": "shelf #hamburg list /other stores",
+   "ctx": null,
+   "out": {
+    "title": "shelf",
+    "projectId": "p-ham",
+    "sectionId": "s-other",
+    "labels": [],
+    "priority": null,
+    "dueDate": null,
+    "dueTime": null,
+    "recurrence": null,
+    "deadline": null,
+    "durationMin": null,
+    "assigneeId": null,
+    "reminders": [],
+    "spans": [
+     {
+      "start": 6,
+      "end": 19,
+      "kind": "project"
+     },
+     {
+      "start": 20,
+      "end": 33,
+      "kind": "section"
+     }
+    ]
+   }
+  },
+  {
+   "text": "shelf /ikea",
+   "ctx": null,
+   "out": {
+    "title": "shelf /ikea",
+    "projectId": null,
+    "sectionId": null,
+    "labels": [],
+    "priority": null,
+    "dueDate": null,
+    "dueTime": null,
+    "recurrence": null,
+    "deadline": null,
+    "durationMin": null,
+    "assigneeId": null,
+    "reminders": [],
+    "spans": []
+   }
+  },
+  {
+   "text": "shelf /ikea",
+   "ctx": {
+    "defaultProjectId": "p-ham"
+   },
+   "out": {
+    "title": "shelf",
+    "projectId": null,
+    "sectionId": "s-ikea",
+    "labels": [],
+    "priority": null,
+    "dueDate": null,
+    "dueTime": null,
+    "recurrence": null,
+    "deadline": null,
+    "durationMin": null,
+    "assigneeId": null,
+    "reminders": [],
+    "spans": [
+     {
+      "start": 6,
+      "end": 11,
+      "kind": "section"
+     }
+    ]
+   }
+  },
+  {
+   "text": "tent lamp #2",
+   "ctx": null,
+   "out": {
+    "title": "tent lamp #2",
+    "projectId": null,
+    "sectionId": null,
+    "labels": [],
+    "priority": null,
+    "dueDate": null,
+    "dueTime": null,
+    "recurrence": null,
+    "deadline": null,
+    "durationMin": null,
+    "assigneeId": null,
+    "reminders": [],
+    "spans": []
+   }
+  },
+  {
+   "text": "ask about p5 and 1/2 onion",
+   "ctx": null,
+   "out": {
+    "title": "ask about p5 and 1/2 onion",
+    "projectId": null,
+    "sectionId": null,
+    "labels": [],
+    "priority": null,
+    "dueDate": null,
+    "dueTime": null,
+    "recurrence": null,
+    "deadline": null,
+    "durationMin": null,
+    "assigneeId": null,
+    "reminders": [],
+    "spans": []
+   }
+  },
+  {
+   "text": "450g of \"meat\"",
+   "ctx": null,
+   "out": {
+    "title": "450g of \"meat\"",
+    "projectId": null,
+    "sectionId": null,
+    "labels": [],
+    "priority": null,
+    "dueDate": null,
+    "dueTime": null,
+    "recurrence": null,
+    "deadline": null,
+    "durationMin": null,
+    "assigneeId": null,
+    "reminders": [],
+    "spans": []
+   }
+  },
+  {
+   "text": "sun cream for kiwi",
+   "ctx": null,
+   "out": {
+    "title": "sun cream for kiwi",
+    "projectId": null,
+    "sectionId": null,
+    "labels": [],
+    "priority": null,
+    "dueDate": null,
+    "dueTime": null,
+    "recurrence": null,
+    "deadline": null,
+    "durationMin": null,
+    "assigneeId": null,
+    "reminders": [],
+    "spans": []
+   }
+  },
+  {
+   "text": "sat nav cable",
+   "ctx": null,
+   "out": {
+    "title": "sat nav cable",
+    "projectId": null,
+    "sectionId": null,
+    "labels": [],
+    "priority": null,
+    "dueDate": null,
+    "dueTime": null,
+    "recurrence": null,
+    "deadline": null,
+    "durationMin": null,
+    "assigneeId": null,
+    "reminders": [],
+    "spans": []
+   }
+  },
+  {
+   "text": "tom yum paste",
+   "ctx": null,
+   "out": {
+    "title": "tom yum paste",
+    "projectId": null,
+    "sectionId": null,
+    "labels": [],
+    "priority": null,
+    "dueDate": null,
+    "dueTime": null,
+    "recurrence": null,
+    "deadline": null,
+    "durationMin": null,
+    "assigneeId": null,
+    "reminders": [],
+    "spans": []
+   }
+  },
+  {
+   "text": "2 cans corn",
+   "ctx": null,
+   "out": {
+    "title": "2 cans corn",
+    "projectId": null,
+    "sectionId": null,
+    "labels": [],
+    "priority": null,
+    "dueDate": null,
+    "dueTime": null,
+    "recurrence": null,
+    "deadline": null,
+    "durationMin": null,
+    "assigneeId": null,
+    "reminders": [],
+    "spans": []
+   }
+  },
+  {
+   "text": "call mum sun",
+   "ctx": null,
+   "out": {
+    "title": "call mum",
+    "projectId": null,
+    "sectionId": null,
+    "labels": [],
+    "priority": null,
+    "dueDate": "2026-12-13",
+    "dueTime": null,
+    "recurrence": null,
+    "deadline": null,
+    "durationMin": null,
+    "assigneeId": null,
+    "reminders": [],
+    "spans": [
+     {
+      "start": 9,
+      "end": 12,
+      "kind": "date"
+     }
+    ]
+   }
+  },
+  {
+   "text": "sun 10am call mum",
+   "ctx": null,
+   "out": {
+    "title": "call mum",
+    "projectId": null,
+    "sectionId": null,
+    "labels": [],
+    "priority": null,
+    "dueDate": "2026-12-13",
+    "dueTime": "10:00",
+    "recurrence": null,
+    "deadline": null,
+    "durationMin": null,
+    "assigneeId": null,
+    "reminders": [],
+    "spans": [
+     {
+      "start": 0,
+      "end": 8,
+      "kind": "date"
+     }
+    ]
+   }
+  },
+  {
+   "text": "a fri p1",
+   "ctx": null,
+   "out": {
+    "title": "a",
+    "projectId": null,
+    "sectionId": null,
+    "labels": [],
+    "priority": 1,
+    "dueDate": "2026-12-11",
+    "dueTime": null,
+    "recurrence": null,
+    "deadline": null,
+    "durationMin": null,
+    "assigneeId": null,
+    "reminders": [],
+    "spans": [
+     {
+      "start": 2,
+      "end": 5,
+      "kind": "date"
+     },
+     {
+      "start": 6,
+      "end": 8,
+      "kind": "priority"
+     }
+    ]
+   }
+  },
+  {
+   "text": "water plants every 3 days",
+   "ctx": null,
+   "out": {
+    "title": "water plants",
+    "projectId": null,
+    "sectionId": null,
+    "labels": [],
+    "priority": null,
+    "dueDate": "2026-12-08",
+    "dueTime": null,
+    "recurrence": {
+     "freq": "day",
+     "interval": 3,
+     "text": "every 3 days"
+    },
+    "deadline": null,
+    "durationMin": null,
+    "assigneeId": null,
+    "reminders": [],
+    "spans": [
+     {
+      "start": 13,
+      "end": 25,
+      "kind": "date"
+     }
+    ]
+   }
+  },
+  {
+   "text": "bins every other mon at 7am @home",
+   "ctx": null,
+   "out": {
+    "title": "bins",
+    "projectId": null,
+    "sectionId": null,
+    "labels": [
+     "home"
+    ],
+    "priority": null,
+    "dueDate": "2026-12-14",
+    "dueTime": "07:00",
+    "recurrence": {
+     "freq": "week",
+     "interval": 2,
+     "weekdays": [
+      0
+     ],
+     "text": "every other mon at 7am"
+    },
+    "deadline": null,
+    "durationMin": null,
+    "assigneeId": null,
+    "reminders": [],
+    "spans": [
+     {
+      "start": 5,
+      "end": 27,
+      "kind": "date"
+     },
+     {
+      "start": 28,
+      "end": 33,
+      "kind": "label"
+     }
+    ]
+   }
+  },
+  {
+   "text": "read https://example.com/a#today @later",
+   "ctx": null,
+   "out": {
+    "title": "read https://example.com/a#today",
+    "projectId": null,
+    "sectionId": null,
+    "labels": [
+     "later"
+    ],
+    "priority": null,
+    "dueDate": null,
+    "dueTime": null,
+    "recurrence": null,
+    "deadline": null,
+    "durationMin": null,
+    "assigneeId": null,
+    "reminders": [],
+    "spans": [
+     {
+      "start": 33,
+      "end": 39,
+      "kind": "label"
+     }
+    ]
+   }
+  },
+  {
+   "text": "[notes](https://example.com/p1) p3",
+   "ctx": null,
+   "out": {
+    "title": "[notes](https://example.com/p1)",
+    "projectId": null,
+    "sectionId": null,
+    "labels": [],
+    "priority": 3,
+    "dueDate": null,
+    "dueTime": null,
+    "recurrence": null,
+    "deadline": null,
+    "durationMin": null,
+    "assigneeId": null,
+    "reminders": [],
+    "spans": [
+     {
+      "start": 32,
+      "end": 34,
+      "kind": "priority"
+     }
+    ]
+   }
+  },
+  {
+   "text": "lunch tomorrow",
+   "ctx": {
+    "dates": false
+   },
+   "out": {
+    "title": "lunch tomorrow",
+    "projectId": null,
+    "sectionId": null,
+    "labels": [],
+    "priority": null,
+    "dueDate": null,
+    "dueTime": null,
+    "recurrence": null,
+    "deadline": null,
+    "durationMin": null,
+    "assigneeId": null,
+    "reminders": [],
+    "spans": []
+   }
+  },
+  {
+   "text": "lunch tomorrow p1",
+   "ctx": {
+    "ignore": [
+     "tomorrow"
+    ]
+   },
+   "out": {
+    "title": "lunch tomorrow",
+    "projectId": null,
+    "sectionId": null,
+    "labels": [],
+    "priority": 1,
+    "dueDate": null,
+    "dueTime": null,
+    "recurrence": null,
+    "deadline": null,
+    "durationMin": null,
+    "assigneeId": null,
+    "reminders": [],
+    "spans": [
+     {
+      "start": 15,
+      "end": 17,
+      "kind": "priority"
+     }
+    ]
+   }
+  },
+  {
+   "text": "dentist fri 3pm !fri 2pm",
+   "ctx": null,
+   "out": {
+    "title": "dentist",
+    "projectId": null,
+    "sectionId": null,
+    "labels": [],
+    "priority": null,
+    "dueDate": "2026-12-11",
+    "dueTime": "15:00",
+    "recurrence": null,
+    "deadline": null,
+    "durationMin": null,
+    "assigneeId": null,
+    "reminders": [
+     {
+      "kind": "at",
+      "at": "2026-12-11T14:00",
+      "minutesBefore": null
+     }
+    ],
+    "spans": [
+     {
+      "start": 8,
+      "end": 15,
+      "kind": "date"
+     },
+     {
+      "start": 16,
+      "end": 24,
+      "kind": "reminder"
+     }
+    ]
+   }
+  },
+  {
+   "text": "dentist fri 3pm !1h !10m",
+   "ctx": null,
+   "out": {
+    "title": "dentist",
+    "projectId": null,
+    "sectionId": null,
+    "labels": [],
+    "priority": null,
+    "dueDate": "2026-12-11",
+    "dueTime": "15:00",
+    "recurrence": null,
+    "deadline": null,
+    "durationMin": null,
+    "assigneeId": null,
+    "reminders": [
+     {
+      "kind": "before",
+      "at": null,
+      "minutesBefore": 60
+     },
+     {
+      "kind": "before",
+      "at": null,
+      "minutesBefore": 10
+     }
+    ],
+    "spans": [
+     {
+      "start": 8,
+      "end": 15,
+      "kind": "date"
+     },
+     {
+      "start": 16,
+      "end": 19,
+      "kind": "reminder"
+     },
+     {
+      "start": 20,
+      "end": 24,
+      "kind": "reminder"
+     }
+    ]
+   }
+  },
+  {
+   "text": "pay rent {end of month} every 1st",
+   "ctx": null,
+   "out": {
+    "title": "pay rent",
+    "projectId": null,
+    "sectionId": null,
+    "labels": [],
+    "priority": null,
+    "dueDate": "2027-01-01",
+    "dueTime": null,
+    "recurrence": {
+     "freq": "month",
+     "interval": 1,
+     "monthDay": 1,
+     "text": "every 1st"
+    },
+    "deadline": "2026-12-31",
+    "durationMin": null,
+    "assigneeId": null,
+    "reminders": [],
+    "spans": [
+     {
+      "start": 9,
+      "end": 23,
+      "kind": "deadline"
+     },
+     {
+      "start": 24,
+      "end": 33,
+      "kind": "date"
+     }
+    ]
+   }
+  },
+  {
+   "text": "run for 45 min tomorrow",
+   "ctx": null,
+   "out": {
+    "title": "run",
+    "projectId": null,
+    "sectionId": null,
+    "labels": [],
+    "priority": null,
+    "dueDate": "2026-12-09",
+    "dueTime": null,
+    "recurrence": null,
+    "deadline": null,
+    "durationMin": 45,
+    "assigneeId": null,
+    "reminders": [],
+    "spans": [
+     {
+      "start": 4,
+      "end": 14,
+      "kind": "duration"
+     },
+     {
+      "start": 15,
+      "end": 23,
+      "kind": "date"
+     }
+    ]
+   }
+  },
+  {
+   "text": "wait for 2h",
+   "ctx": null,
+   "out": {
+    "title": "wait",
+    "projectId": null,
+    "sectionId": null,
+    "labels": [],
+    "priority": null,
+    "dueDate": null,
+    "dueTime": null,
+    "recurrence": null,
+    "deadline": null,
+    "durationMin": 120,
+    "assigneeId": null,
+    "reminders": [],
+    "spans": [
+     {
+      "start": 5,
+      "end": 11,
+      "kind": "duration"
+     }
+    ]
+   }
+  },
+  {
+   "text": "look for 3 apartments",
+   "ctx": null,
+   "out": {
+    "title": "look for 3 apartments",
+    "projectId": null,
+    "sectionId": null,
+    "labels": [],
+    "priority": null,
+    "dueDate": null,
+    "dueTime": null,
+    "recurrence": null,
+    "deadline": null,
+    "durationMin": null,
+    "assigneeId": null,
+    "reminders": [],
+    "spans": []
+   }
+  },
+  {
+   "text": "p1 p2 only the first counts",
+   "ctx": null,
+   "out": {
+    "title": "p2 only the first counts",
+    "projectId": null,
+    "sectionId": null,
+    "labels": [],
+    "priority": 1,
+    "dueDate": null,
+    "dueTime": null,
+    "recurrence": null,
+    "deadline": null,
+    "durationMin": null,
+    "assigneeId": null,
+    "reminders": [],
+    "spans": [
+     {
+      "start": 0,
+      "end": 2,
+      "kind": "priority"
+     }
+    ]
+   }
+  },
+  {
+   "text": "@a @b @a labels",
+   "ctx": null,
+   "out": {
+    "title": "labels",
+    "projectId": null,
+    "sectionId": null,
+    "labels": [
+     "a",
+     "b"
+    ],
+    "priority": null,
+    "dueDate": null,
+    "dueTime": null,
+    "recurrence": null,
+    "deadline": null,
+    "durationMin": null,
+    "assigneeId": null,
+    "reminders": [],
+    "spans": [
+     {
+      "start": 0,
+      "end": 2,
+      "kind": "label"
+     },
+     {
+      "start": 3,
+      "end": 5,
+      "kind": "label"
+     },
+     {
+      "start": 6,
+      "end": 8,
+      "kind": "label"
+     }
+    ]
+   }
+  },
+  {
+   "text": "email@example.com is not a label",
+   "ctx": null,
+   "out": {
+    "title": "email@example.com is not a label",
+    "projectId": null,
+    "sectionId": null,
+    "labels": [],
+    "priority": null,
+    "dueDate": null,
+    "dueTime": null,
+    "recurrence": null,
+    "deadline": null,
+    "durationMin": null,
+    "assigneeId": null,
+    "reminders": [],
+    "spans": []
+   }
+  },
+  {
+   "text": "for dx +dx",
+   "ctx": null,
+   "out": {
+    "title": "for dx",
+    "projectId": null,
+    "sectionId": null,
+    "labels": [],
+    "priority": null,
+    "dueDate": null,
+    "dueTime": null,
+    "recurrence": null,
+    "deadline": null,
+    "durationMin": null,
+    "assigneeId": "u-dx",
+    "reminders": [],
+    "spans": [
+     {
+      "start": 7,
+      "end": 10,
+      "kind": "assignee"
+     }
+    ]
+   }
+  },
+  {
+   "text": "  spaced   out   today  ",
+   "ctx": null,
+   "out": {
+    "title": "spaced out",
+    "projectId": null,
+    "sectionId": null,
+    "labels": [],
+    "priority": null,
+    "dueDate": "2026-12-08",
+    "dueTime": null,
+    "recurrence": null,
+    "deadline": null,
+    "durationMin": null,
+    "assigneeId": null,
+    "reminders": [],
+    "spans": [
+     {
+      "start": 17,
+      "end": 22,
+      "kind": "date"
+     }
+    ]
+   }
+  },
+  {
+   "text": "today",
+   "ctx": null,
+   "out": {
+    "title": "",
+    "projectId": null,
+    "sectionId": null,
+    "labels": [],
+    "priority": null,
+    "dueDate": "2026-12-08",
+    "dueTime": null,
+    "recurrence": null,
+    "deadline": null,
+    "durationMin": null,
+    "assigneeId": null,
+    "reminders": [],
+    "spans": [
+     {
+      "start": 0,
+      "end": 5,
+      "kind": "date"
+     }
+    ]
+   }
+  },
+  {
+   "text": "meet at 5",
+   "ctx": null,
+   "out": {
+    "title": "meet at 5",
+    "projectId": null,
+    "sectionId": null,
+    "labels": [],
+    "priority": null,
+    "dueDate": null,
+    "dueTime": null,
+    "recurrence": null,
+    "deadline": null,
+    "durationMin": null,
+    "assigneeId": null,
+    "reminders": [],
+    "spans": []
+   }
+  },
+  {
+   "text": "ikea meatballs",
+   "ctx": null,
+   "out": {
+    "title": "ikea meatballs",
+    "projectId": null,
+    "sectionId": null,
+    "labels": [],
+    "priority": null,
+    "dueDate": null,
+    "dueTime": null,
+    "recurrence": null,
+    "deadline": null,
+    "durationMin": null,
+    "assigneeId": null,
+    "reminders": [],
+    "spans": []
+   }
+  },
+  {
+   "text": "rundfunkbeitrag 15.1.",
+   "ctx": null,
+   "out": {
+    "title": "rundfunkbeitrag",
+    "projectId": null,
+    "sectionId": null,
+    "labels": [],
+    "priority": null,
+    "dueDate": "2027-01-15",
+    "dueTime": null,
+    "recurrence": null,
+    "deadline": null,
+    "durationMin": null,
+    "assigneeId": null,
+    "reminders": [],
+    "spans": [
+     {
+      "start": 16,
+      "end": 21,
+      "kind": "date"
+     }
+    ]
+   }
+  },
+  {
+   "text": "two dates tomorrow and fri",
+   "ctx": null,
+   "out": {
+    "title": "two dates and fri",
+    "projectId": null,
+    "sectionId": null,
+    "labels": [],
+    "priority": null,
+    "dueDate": "2026-12-09",
+    "dueTime": null,
+    "recurrence": null,
+    "deadline": null,
+    "durationMin": null,
+    "assigneeId": null,
+    "reminders": [],
+    "spans": [
+     {
+      "start": 10,
+      "end": 18,
+      "kind": "date"
+     }
+    ]
+   }
+  },
+  {
+   "text": "!nope and {nope} stay",
+   "ctx": null,
+   "out": {
+    "title": "!nope and {nope} stay",
+    "projectId": null,
+    "sectionId": null,
+    "labels": [],
+    "priority": null,
+    "dueDate": null,
+    "dueTime": null,
+    "recurrence": null,
+    "deadline": null,
+    "durationMin": null,
+    "assigneeId": null,
+    "reminders": [],
+    "spans": []
+   }
+  }
+ ]
+}
