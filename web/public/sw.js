@@ -1,7 +1,7 @@
 // Service worker: keeps the app shell available offline and shows reminders.
 // Data is not cached here; the app keeps its own copy in IndexedDB.
 
-const CACHE = 'todont-shell-v1';
+const CACHE = 'todont-shell-v2';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/icon.svg', '/manifest.webmanifest'])).then(() => self.skipWaiting()));
@@ -19,10 +19,11 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET' || url.origin !== location.origin) return;
   if (/^\/(api|mcp|oauth\/(token|register|revoke)|\.well-known|cal)(\/|$)/.test(url.pathname)) return;
 
-  // Pages: try the network so a new version shows up, fall back to the cached shell.
+  // Pages: ask the network, bypassing the browser's HTTP cache, so a new
+  // version shows up at once; fall back to the cached shell when offline.
   if (req.mode === 'navigate') {
     event.respondWith(
-      fetch(req)
+      fetch(url.pathname + url.search, { cache: 'no-store', credentials: 'same-origin' })
         .then((res) => {
           const copy = res.clone();
           caches.open(CACHE).then((c) => c.put('/', copy));

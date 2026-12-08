@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Menu as MenuIcon, Plus } from 'lucide-react';
+import { ArrowLeft, CalendarDays, CalendarRange, Inbox, Menu as MenuIcon, Plus } from 'lucide-react';
 import { useData, useSession } from '../session';
-import { getLocation, navigate, openTask, useLocation } from '../router';
+import { getLocation, navigate, onLinkClick, openTask, useLocation } from '../router';
 import { applyTheme } from '../theme';
 import { saveSettings } from '../actions';
 import { Sidebar } from './Sidebar';
@@ -16,6 +16,13 @@ import { Toasts } from './toasts';
 import { openQuickAdd } from './QuickAdd';
 import { openPalette } from './Palette';
 import { clearSelection, SelectionBar } from './tasks';
+
+const TABS = [
+  { name: 'inbox', label: 'Inbox', icon: <Inbox size={22} /> },
+  { name: 'today', label: 'Today', icon: <CalendarDays size={22} /> },
+  { name: 'upcoming', label: 'Upcoming', icon: <CalendarRange size={22} /> },
+  { name: 'browse', label: 'Browse', icon: <MenuIcon size={22} /> },
+] as const;
 
 function typing(e: KeyboardEvent): boolean {
   const el = e.target as HTMLElement | null;
@@ -69,6 +76,8 @@ function Main() {
     case 'inbox': return inbox ? <ProjectView id={inbox.id} /> : null;
     case 'project': return <ProjectView id={r.id} />;
     case 'upcoming': return <UpcomingView />;
+    // The phone's Browse tab. On a wide screen the sidebar is already there.
+    case 'browse': return <div className="browse"><Sidebar page /><div className="browse-wide"><TodayView /></div></div>;
     case 'filters': return <FiltersLabelsView />;
     case 'filter': return <FilterView id={r.id} />;
     case 'label': return <LabelView name={r.label} />;
@@ -82,7 +91,6 @@ function Main() {
 function Shell() {
   const d = useData();
   const loc = useLocation();
-  const [drawer, setDrawer] = useState(false);
   useShortcuts();
 
   // First load: go where the user asked to start, and pick up shared text.
@@ -111,25 +119,42 @@ function Shell() {
   }, [d.settings.timezone, !!d.inbox()]);
   useEffect(() => {
     clearSelection();
-    setDrawer(false);
   }, [loc.path]);
 
   if (loc.route.name === 'authorize') return <Authorize />;
   const wide = loc.route.name === 'project' ? d.project(loc.route.id)?.view !== 'list' : false;
+  const tab = TABS.find((t) => t.name === loc.route.name)?.name ?? null;
+  const inbox = d.inbox();
+  const inboxCount = inbox ? d.openCount(inbox.id) : 0;
+  const dueNow = d.openTasks().filter((t) => t.dueDate && t.dueDate <= d.today);
+  const dueCount = dueNow.length;
+  const overdue = dueNow.some((t) => t.dueDate! < d.today);
   return (
-    <div className={`app${drawer ? ' drawer-open' : ''}${loc.taskId ? ' has-detail' : ''}`}>
-      <Sidebar onNavigate={() => setDrawer(false)} />
-      <div className="scrim" onClick={() => setDrawer(false)} />
+    <div className={`app${loc.taskId ? ' has-detail' : ''}${tab ? ' is-tab' : ''}`}>
+      <Sidebar />
       <div className="main">
-        <header className="topbar">
-          <button className="icon-btn" aria-label="Open menu" onClick={() => setDrawer(true)}><MenuIcon size={20} /></button>
-          <Wordmark size={20} />
-          <span className="grow" />
-        </header>
+        {/* Phones only: screens reached from Browse get a way back to it. */}
+        {!tab && (
+          <header className="topbar">
+            <a className="icon-btn" href="/browse" onClick={onLinkClick} aria-label="Back to Browse"><ArrowLeft size={22} /></a>
+          </header>
+        )}
         <div className={`content${wide ? ' is-wide' : ''}`} id="content">
           <Main />
         </div>
         <SelectionBar />
+        <nav className="tabbar" aria-label="Main">
+          {TABS.map((t) => (
+            <a key={t.name} href={`/${t.name}`} onClick={onLinkClick} className={tab === t.name ? 'is-active' : ''} aria-current={tab === t.name ? 'page' : undefined}>
+              <span className="tab-icon">
+                {t.icon}
+                {t.name === 'inbox' && inboxCount > 0 && <span className="tab-count">{inboxCount}</span>}
+                {t.name === 'today' && dueCount > 0 && <span className={`tab-count${overdue ? ' is-alert' : ''}`}>{dueCount}</span>}
+              </span>
+              {t.label}
+            </a>
+          ))}
+        </nav>
       </div>
       {loc.taskId && (
         <>

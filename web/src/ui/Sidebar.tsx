@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  Activity, CalendarDays, CalendarRange, ChevronDown, CloudOff, Filter as FilterIcon, Hash, Inbox, LayoutGrid, LoaderCircle, LogOut, PanelLeft, Plus,
+  Activity, CalendarDays, CalendarRange, ChevronDown, CloudOff, Filter as FilterIcon, Hash, Inbox, LayoutGrid, LoaderCircle, LogOut, Plus,
   Search, Settings, Tag, TriangleAlert, Users,
 } from 'lucide-react';
 import { closestCenter, DndContext, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
@@ -90,11 +90,17 @@ function SyncNote() {
   return null;
 }
 
-export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
+/**
+ * The navigation. On a desktop it is the sidebar; on a phone the same list is
+ * the Browse page (`page`), where the bottom bar already covers Inbox, Today
+ * and Upcoming and the button for adding a task floats over the page.
+ */
+export function Sidebar({ page }: { page?: boolean }) {
   const d = useData();
   const loc = useLocation();
   const me = getMe();
   const [projectsOpen, setProjectsOpen] = useState(true);
+  const [favoritesOpen, setFavoritesOpen] = useState(true);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
   const r = loc.route;
   const inbox = d.inbox();
@@ -108,7 +114,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const isProject = (id: string) => r.name === 'project' && r.id === id;
 
   return (
-    <nav className="sidebar" aria-label="Main" onClick={(e) => (e.target as Element).closest('a') && onNavigate?.()}>
+    <nav className={page ? 'sidebar sidebar-page' : 'sidebar'} aria-label={page ? 'Browse' : 'Main'}>
       <div className="sidebar-top">
         <button
           className="user-btn"
@@ -125,12 +131,20 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           <span className="user-name">{me.user.name}</span>
           <ChevronDown size={14} />
         </button>
+        {page && (
+          <>
+            <span className="grow" />
+            <a className="icon-btn" href="/settings" onClick={onLinkClick} aria-label="Settings"><Settings size={20} /></a>
+          </>
+        )}
       </div>
 
-      <button className="add-btn" onClick={() => openQuickAdd()}>
-        <span className="add-plus"><Plus size={16} strokeWidth={3} /></span> Add task
-        <kbd>Q</kbd>
-      </button>
+      {!page && (
+        <button className="add-btn" onClick={() => openQuickAdd()}>
+          <span className="add-plus"><Plus size={16} strokeWidth={3} /></span> Add task
+          <kbd>Q</kbd>
+        </button>
+      )}
 
       <div className="nav-group">
         <button className="nav-item" onClick={() => openPalette()}>
@@ -138,20 +152,25 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           <span className="nav-label">Search</span>
           <kbd>/</kbd>
         </button>
-        {inbox && <NavItem href="/inbox" icon={<Inbox size={17} />} label="Inbox" count={d.openCount(inbox.id)} active={r.name === 'inbox'} />}
-        <NavItem href="/today" icon={<CalendarDays size={17} />} label="Today" count={dueNow.length} alert={overdue} active={r.name === 'today'} />
-        <NavItem href="/upcoming" icon={<CalendarRange size={17} />} label="Upcoming" active={r.name === 'upcoming'} />
+        {!page && inbox && <NavItem href="/inbox" icon={<Inbox size={17} />} label="Inbox" count={d.openCount(inbox.id)} active={r.name === 'inbox'} />}
+        {!page && <NavItem href="/today" icon={<CalendarDays size={17} />} label="Today" count={dueNow.length} alert={overdue} active={r.name === 'today'} />}
+        {!page && <NavItem href="/upcoming" icon={<CalendarRange size={17} />} label="Upcoming" active={r.name === 'upcoming'} />}
         <NavItem href="/filters" icon={<LayoutGrid size={17} />} label="Filters & Labels" active={r.name === 'filters'} />
+        {page && <NavItem href="/activity" icon={<Activity size={17} />} label="Activity" active={false} />}
       </div>
 
       {(favorites.length > 0 || favFilters.length > 0 || favLabels.length > 0) && (
         <div className="nav-group">
-          <h2 className="nav-head">Favourites</h2>
-          {favorites.map((p) => <ProjectItem key={p.id} project={p} active={isProject(p.id)} sortable={false} />)}
-          {favFilters.map((f) => (
+          <div className="nav-head-row">
+            <button className="nav-head-btn" aria-expanded={favoritesOpen} onClick={() => setFavoritesOpen(!favoritesOpen)}>
+              <h2 className="nav-head">Favourites</h2>
+            </button>
+          </div>
+          {favoritesOpen && favorites.map((p) => <ProjectItem key={p.id} project={p} active={isProject(p.id)} sortable={false} />)}
+          {favoritesOpen && favFilters.map((f) => (
             <NavItem key={f.id} href={`/filter/${f.id}`} icon={<FilterIcon size={17} className={`c-${f.color}`} />} label={f.name} active={r.name === 'filter' && r.id === f.id} />
           ))}
-          {favLabels.map((l) => (
+          {favoritesOpen && favLabels.map((l) => (
             <NavItem key={l.id} href={`/label/${encodeURIComponent(l.name)}`} icon={<Tag size={17} className={`c-${l.color}`} />} label={l.name} active={r.name === 'label' && r.label === l.name} />
           ))}
         </div>
@@ -194,5 +213,3 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
     </nav>
   );
 }
-
-export { PanelLeft };
