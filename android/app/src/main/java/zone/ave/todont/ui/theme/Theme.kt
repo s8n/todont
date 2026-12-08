@@ -11,8 +11,11 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -23,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import zone.ave.todont.R
+import zone.ave.todont.data.ACCENTS
 
 /** Colors the Material scheme has no slot for. */
 @Immutable
@@ -32,7 +36,7 @@ data class TodontColors(
     /** Hairline between rows; fainter than the outline used under section headers. */
     val lineSoft: Color,
     val muted: Color,
-    /** Lamp yellow as a fill, with [onAccent] on top. */
+    /** The account's accent as a fill, with [onAccent] on top. */
     val accent: Color,
     val onAccent: Color,
     /** The accent where it is used as text or an icon on the background. */
@@ -48,24 +52,27 @@ data class TodontColors(
     fun priority(p: Int): Color = when (p) { 1 -> p1; 2 -> p2; 3 -> p3; else -> p4 }
 }
 
-private val Accent = Color(0xFFF4C14F)
-private val OnAccent = Color(0xFF2A2206)
+private val Lamp = Color(0xFFF4C14F)
+private val OnAccentDark = Color(0xFF211E2B)
 
 private val DarkExtra = TodontColors(
-    dark = true, raised = Color(0xFF2F2B3C), lineSoft = Color(0xFF2C2938), muted = Color(0xFF9D97AE), accent = Accent, onAccent = OnAccent,
-    accentText = Accent, link = Color(0xFFA9B8FF), danger = Color(0xFFFF6B6B), done = Color(0xFF7FD1AE),
+    dark = true, raised = Color(0xFF2F2B3C), lineSoft = Color(0xFF2C2938), muted = Color(0xFF9D97AE), accent = Lamp, onAccent = OnAccentDark,
+    accentText = Lamp, link = Color(0xFFA9B8FF), danger = Color(0xFFFF6B6B), done = Color(0xFF7FD1AE),
     p1 = Color(0xFFFF6B6B), p2 = Color(0xFFF59E42), p3 = Color(0xFF6EA8FE), p4 = Color(0xFF7D7890),
 )
 
+// True black behind everything; surfaces are just far enough off it to read as surfaces.
+private val AmoledExtra = DarkExtra.copy(raised = Color(0xFF1D1C22), lineSoft = Color(0xFF1B1A20), muted = Color(0xFFA29DB2), p4 = Color(0xFF858096))
+
 private val LightExtra = TodontColors(
-    dark = false, raised = Color(0xFFEFECF6), lineSoft = Color(0xFFEBE8F2), muted = Color(0xFF6C6680), accent = Accent, onAccent = OnAccent,
+    dark = false, raised = Color(0xFFEFECF6), lineSoft = Color(0xFFEBE8F2), muted = Color(0xFF6C6680), accent = Lamp, onAccent = OnAccentDark,
     accentText = Color(0xFF7A5A00), link = Color(0xFF4353C9), danger = Color(0xFFC9302C), done = Color(0xFF2F8F68),
     p1 = Color(0xFFD63A3A), p2 = Color(0xFFC9720A), p3 = Color(0xFF2F6FD6), p4 = Color(0xFF9A95AA),
 )
 
 private val DarkScheme: ColorScheme = darkColorScheme(
-    primary = Accent, onPrimary = OnAccent, primaryContainer = Accent, onPrimaryContainer = OnAccent,
-    secondary = Accent, onSecondary = OnAccent, secondaryContainer = Color(0xFF3A3649), onSecondaryContainer = Color(0xFFECE9F2),
+    primary = Lamp, onPrimary = OnAccentDark, primaryContainer = Lamp, onPrimaryContainer = OnAccentDark,
+    secondary = Lamp, onSecondary = OnAccentDark, secondaryContainer = Color(0xFF3A3649), onSecondaryContainer = Color(0xFFECE9F2),
     tertiary = Color(0xFF7FD1AE), onTertiary = Color(0xFF0E2A20),
     background = Color(0xFF1C1A24), onBackground = Color(0xFFECE9F2),
     surface = Color(0xFF1C1A24), onSurface = Color(0xFFECE9F2),
@@ -79,8 +86,17 @@ private val DarkScheme: ColorScheme = darkColorScheme(
     scrim = Color(0xFF000000),
 )
 
+private val AmoledScheme: ColorScheme = DarkScheme.copy(
+    secondaryContainer = Color(0xFF26252C),
+    background = Color.Black, surface = Color.Black,
+    surfaceVariant = Color(0xFF1D1C22), onSurfaceVariant = Color(0xFFA29DB2),
+    surfaceContainerLowest = Color.Black, surfaceContainerLow = Color(0xFF121116), surfaceContainer = Color(0xFF121116),
+    surfaceContainerHigh = Color(0xFF1D1C22), surfaceContainerHighest = Color(0xFF1D1C22),
+    outline = Color(0xFF2B2A32), outlineVariant = Color(0xFF2B2A32),
+)
+
 private val LightScheme: ColorScheme = lightColorScheme(
-    primary = Color(0xFF7A5A00), onPrimary = Color(0xFFFFFFFF), primaryContainer = Accent, onPrimaryContainer = OnAccent,
+    primary = Color(0xFF7A5A00), onPrimary = Color(0xFFFFFFFF), primaryContainer = Lamp, onPrimaryContainer = OnAccentDark,
     secondary = Color(0xFF7A5A00), onSecondary = Color(0xFFFFFFFF), secondaryContainer = Color(0xFFEFECF6), onSecondaryContainer = Color(0xFF211E2B),
     tertiary = Color(0xFF2E8B67), onTertiary = Color(0xFFFFFFFF),
     background = Color(0xFFF7F5FB), onBackground = Color(0xFF211E2B),
@@ -91,9 +107,29 @@ private val LightScheme: ColorScheme = lightColorScheme(
     surfaceTint = Color.Transparent,
     outline = Color(0xFFDEDAE8), outlineVariant = Color(0xFFDEDAE8),
     error = Color(0xFFC93A3A), onError = Color(0xFFFFFFFF),
-    inverseSurface = Color(0xFF211E2B), inverseOnSurface = Color(0xFFF7F5FB), inversePrimary = Accent,
+    inverseSurface = Color(0xFF211E2B), inverseOnSurface = Color(0xFFF7F5FB), inversePrimary = Lamp,
     scrim = Color(0xFF000000),
 )
+
+/** The fill of an accent by its synced name; an unknown name is the default. */
+fun accentColor(name: String?): Color = Color(0xFF000000 or (ACCENTS[name] ?: ACCENTS.getValue("lamp")).toLong())
+
+/** Dark ink or white, whichever reads better on a fill (model.ts onColor). */
+fun onColor(fill: Color): Color = if (fill.luminance() > 0.36f) OnAccentDark else Color.White
+
+private fun contrast(a: Color, b: Color): Float {
+    val la = a.luminance() + 0.05f
+    val lb = b.luminance() + 0.05f
+    return if (la > lb) la / lb else lb / la
+}
+
+/** The accent as text on a light page: darkened until it reads (4.5:1), keeping its hue. */
+private fun accentInk(fill: Color, page: Color): Color {
+    var c = fill
+    var i = 0
+    while (contrast(c, page) < 4.5f && i++ < 40) c = lerp(c, Color.Black, 0.06f)
+    return c
+}
 
 val LocalTodontColors = staticCompositionLocalOf { DarkExtra }
 
@@ -114,14 +150,15 @@ val Atkinson = FontFamily(face(400), face(500), face(600), face(700), face(800),
 private fun style(size: Double, line: Int, weight: Int = 400) =
     TextStyle(fontFamily = Atkinson, fontSize = size.sp, lineHeight = line.sp, fontWeight = FontWeight(weight))
 
-// The same sizes as the web app's phone layout: 15 for task text, 13.5 for
-// secondary text, 12.5 for the line of dates and labels under a title.
+// One step up from the web app's phone layout, which read small on a phone
+// held at arm's length: 16 for task text, 14.5 for secondary text, 13.5 for
+// the line of dates and labels under a title.
 private val Type = Typography(
-    displayLarge = style(40.0, 48, 700), displayMedium = style(34.0, 42, 700), displaySmall = style(28.0, 36, 700),
-    headlineLarge = style(26.0, 34, 700), headlineMedium = style(22.0, 30, 700), headlineSmall = style(20.0, 26, 700),
-    titleLarge = style(20.0, 26, 700), titleMedium = style(15.0, 22, 700), titleSmall = style(15.0, 22, 700),
-    bodyLarge = style(15.0, 22), bodyMedium = style(13.5, 19), bodySmall = style(12.5, 17),
-    labelLarge = style(14.0, 20, 600), labelMedium = style(12.5, 16, 500), labelSmall = style(11.0, 16, 500),
+    displayLarge = style(41.0, 49, 700), displayMedium = style(35.0, 43, 700), displaySmall = style(29.0, 37, 700),
+    headlineLarge = style(27.0, 35, 700), headlineMedium = style(23.0, 31, 700), headlineSmall = style(21.0, 27, 700),
+    titleLarge = style(21.0, 28, 700), titleMedium = style(16.0, 23, 700), titleSmall = style(16.0, 23, 700),
+    bodyLarge = style(16.0, 23), bodyMedium = style(14.5, 20), bodySmall = style(13.5, 18),
+    labelLarge = style(15.0, 21, 600), labelMedium = style(13.5, 17, 500), labelSmall = style(12.0, 16, 500),
 )
 
 private val Forms = Shapes(
@@ -129,12 +166,31 @@ private val Forms = Shapes(
     large = RoundedCornerShape(16.dp), extraLarge = RoundedCornerShape(20.dp),
 )
 
-/** `theme` is the synced setting: "system", "dark" or "light". */
+/** False when the user has switched off motion that is only for show (the synced `animations` setting). */
+val LocalMotion = staticCompositionLocalOf { true }
+
+/** Whether the synced `theme` setting ("system", "dark", "light", "amoled") means a dark page right now. */
 @Composable
-fun TodontTheme(theme: String = "system", content: @Composable () -> Unit) {
-    val dark = when (theme) { "dark" -> true; "light" -> false; else -> isSystemInDarkTheme() }
-    CompositionLocalProvider(LocalTodontColors provides if (dark) DarkExtra else LightExtra) {
-        MaterialTheme(colorScheme = if (dark) DarkScheme else LightScheme, typography = Type, shapes = Forms, content = content)
+fun isDarkTheme(theme: String): Boolean = when (theme) { "dark", "amoled" -> true; "light" -> false; else -> isSystemInDarkTheme() }
+
+/** `theme` and `accent` are the synced settings: the look, and a name from ACCENTS. */
+@Composable
+fun TodontTheme(theme: String = "system", accent: String = "lamp", animations: Boolean = true, content: @Composable () -> Unit) {
+    val dark = isDarkTheme(theme)
+    val (colors, scheme) = remember(theme, dark, accent) {
+        val baseExtra = if (theme == "amoled") AmoledExtra else if (dark) DarkExtra else LightExtra
+        val baseScheme = if (theme == "amoled") AmoledScheme else if (dark) DarkScheme else LightScheme
+        val fill = accentColor(accent)
+        val on = onColor(fill)
+        // On a light page the fill itself is too pale to read as text; the default keeps the web's hand-picked ink.
+        val ink = if (dark) fill else if (fill == Lamp) LightExtra.accentText else accentInk(fill, baseScheme.background)
+        baseExtra.copy(accent = fill, onAccent = on, accentText = ink) to baseScheme.copy(
+            primary = ink, onPrimary = if (dark) on else Color.White, primaryContainer = fill, onPrimaryContainer = on,
+            secondary = ink, onSecondary = if (dark) on else Color.White, inversePrimary = if (dark) accentInk(fill, LightScheme.background) else fill,
+        )
+    }
+    CompositionLocalProvider(LocalTodontColors provides colors, LocalMotion provides animations) {
+        MaterialTheme(colorScheme = scheme, typography = Type, shapes = Forms, content = content)
     }
 }
 

@@ -27,6 +27,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -44,6 +47,7 @@ class App : Application() {
     val sync by lazy { SyncEngine(repo, api) }
     val actions by lazy { Actions(repo) }
     val reminders by lazy { Reminders(this) }
+    val avatars by lazy { zone.ave.todont.data.Avatars(java.io.File(cacheDir, "avatars"), api) }
     private val live by lazy { LiveSocket(api.client, prefs, scope) { sync.request() } }
 
     private val _signedIn = MutableStateFlow(false)
@@ -54,7 +58,7 @@ class App : Application() {
     @OptIn(FlowPreview::class)
     override fun onCreate() {
         super.onCreate()
-        Notifier.ensureChannel(this)
+        Notifier.ensureChannels(this)
         _signedIn.value = prefs.signedIn
         sync.start(scope)
 
@@ -104,6 +108,10 @@ class App : Application() {
                 if (prefs.signedIn) reminders.refresh()
             }
         }
+        // The launcher icon follows the accent, whether it was picked here or arrived by sync.
+        scope.launch {
+            repo.state.filter { it.userId.isNotEmpty() }.map { it.accent }.distinctUntilChanged().collect { LauncherIcon.apply(this@App, it) }
+        }
         if (prefs.signedIn) {
             SyncWorker.schedulePeriodic(this)
             scope.launch { ensureOpen() }
@@ -141,6 +149,7 @@ class App : Application() {
         withTimeoutOrNull(5000) { api.logout() }
         prefs.clearSession()
         repo.wipe()
+        avatars.clear()
         _signedIn.value = false
         updateWidgets(this)
     }

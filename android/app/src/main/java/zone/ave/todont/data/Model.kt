@@ -47,6 +47,8 @@ data class Project(
     val color: String = "charcoal",
     val description: String = "",
     val view: String = "list",
+    /** Completed tasks are listed too. Like the layout, the same for every member. */
+    val showCompleted: Boolean = false,
     val isInbox: Boolean = false,
     val ownerId: String = "",
     val archivedAt: Long? = null,
@@ -65,7 +67,9 @@ data class Member(
     val role: String = "member",
     val sortOrder: Double = 0.0,
     val favorite: Boolean = false,
-    val showCompleted: Boolean = false,
+    /** This member's own switches: be told when a task is added to, or completed in, the project. */
+    val notifyAdded: Boolean = false,
+    val notifyCompleted: Boolean = false,
     val joinedAt: Long = 0,
 ) : Row
 
@@ -202,6 +206,8 @@ data class User(
     val name: String = "",
     val isAdmin: Boolean = false,
     val createdAt: Long = 0,
+    /** When the account picture last changed; null if there is none. */
+    val avatarAt: Long? = null,
 ) : Row
 
 @Serializable
@@ -259,6 +265,24 @@ data class SyncResponse(
     val changes: Changes = Changes(),
     val lastMid: Long = 0,
     val rejected: List<Rejected> = emptyList(),
+)
+
+/** Account-level notification kinds, in the order settings lists them: key, label, hint (model.ts NOTIFY_EVENTS). */
+val NOTIFY_EVENTS: List<Triple<String, String, String>> = listOf(
+    Triple("comments", "Comments for you", "On tasks you created, are assigned or have commented on, and on a project's own comments"),
+    Triple("assigned", "Tasks assigned to you", ""),
+    Triple("completed", "Tasks completed", "Only tasks you created or are assigned"),
+    Triple("uncompleted", "Tasks reopened", "Only tasks you created or are assigned"),
+    Triple("projectArchived", "Project archived", ""),
+    Triple("memberAdded", "Added to a project", "You, or someone else joining a project you are in"),
+    Triple("memberLeft", "Someone left a project", ""),
+    Triple("memberRemoved", "Someone was removed from a project", ""),
+)
+
+/** Accent colors an account can choose: name and fill as 0xRRGGBB (model.ts ACCENTS). */
+val ACCENTS: Map<String, Int> = linkedMapOf(
+    "lamp" to 0xf4c14f, "orange" to 0xf0914a, "red" to 0xf0655c, "pink" to 0xee7fb4, "violet" to 0xc77dee, "grape" to 0x9b7bf5,
+    "blue" to 0x6f9bf7, "sky" to 0x5bb8e0, "teal" to 0x4cc0b5, "green" to 0x6cc070, "olive" to 0xb3bb55, "grey" to 0xb3b0be,
 )
 
 val PROJECT_COLORS = listOf(

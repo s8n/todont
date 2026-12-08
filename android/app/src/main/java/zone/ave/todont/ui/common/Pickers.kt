@@ -4,9 +4,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -22,12 +25,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Inbox
@@ -37,6 +42,11 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.ripple
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -60,9 +70,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import zone.ave.todont.data.PROJECT_COLORS
 import zone.ave.todont.data.Recurrence
@@ -250,29 +267,142 @@ fun DayPickerDialog(initial: String, onDismiss: () -> Unit, onPick: (String) -> 
     ) { DatePicker(state) }
 }
 
+/**
+ * The web app's chip: a thin outline, and when set, full-strength text on a
+ * slightly raised fill. It is drawn 34dp tall inside a 40dp touch target.
+ * `quiet` leaves the outline off, for the project chip at the foot of Quick Add.
+ */
 @Composable
-fun Pill(text: String, selected: Boolean = false, color: Color? = null, onClick: () -> Unit) {
-    // The web app's chip: a thin outline, and when set, full-strength text on a slightly raised fill.
-    val shape = RoundedCornerShape(7.dp)
+fun Chip(
+    text: String,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    iconTint: Color? = null,
+    selected: Boolean = false,
+    color: Color? = null,
+    quiet: Boolean = false,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(8.dp)
+    val interaction = remember { MutableInteractionSource() }
+    val content = color ?: if (selected || quiet) MaterialTheme.colorScheme.onSurface else extra.muted
     Box(
-        Modifier
-            .padding(vertical = 4.dp)
-            .clip(shape)
-            .background(if (selected) extra.raised else Color.Transparent)
-            .border(1.dp, if (selected) extra.muted else MaterialTheme.colorScheme.outline, shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 11.dp, vertical = 6.dp),
+        modifier.heightIn(min = 40.dp).clickable(interaction, indication = null, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
     ) {
-        Text(text, style = MaterialTheme.typography.bodyMedium, color = color ?: if (selected) MaterialTheme.colorScheme.onSurface else extra.muted, maxLines = 1)
+        Row(
+            Modifier
+                .height(34.dp)
+                .clip(shape)
+                .background(if (selected) extra.raised else Color.Transparent)
+                .then(if (quiet) Modifier else Modifier.border(1.dp, if (selected) extra.muted else MaterialTheme.colorScheme.outline, shape))
+                .indication(interaction, ripple())
+                .padding(start = if (icon != null) 9.dp else 12.dp, end = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (icon != null) {
+                Icon(icon, null, Modifier.size(16.dp), tint = iconTint ?: content)
+                Spacer(Modifier.width(6.dp))
+            }
+            Text(text, style = MaterialTheme.typography.bodyMedium, color = content, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+fun Pill(text: String, selected: Boolean = false, color: Color? = null, onClick: () -> Unit) =
+    Chip(text, selected = selected, color = color, onClick = onClick)
+
+/** A dropdown menu in the app's own shape and surface. Every item carries an icon, so the labels line up. */
+@Composable
+fun AppMenu(expanded: Boolean, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    DropdownMenu(
+        expanded, onDismiss,
+        // Kept off the screen edge, which the overflow buttons it hangs from sit right against.
+        offset = DpOffset((-8).dp, 0.dp),
+        shape = RoundedCornerShape(14.dp),
+        containerColor = extra.raised,
+        tonalElevation = 0.dp,
+        shadowElevation = 6.dp,
+        content = content,
+    )
+}
+
+@Composable
+fun MenuItem(text: String, icon: ImageVector, danger: Boolean = false, onClick: () -> Unit) {
+    val c = if (danger) extra.danger else MaterialTheme.colorScheme.onSurface
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 46.dp).clickable(role = Role.Button, onClick = onClick).padding(start = 16.dp, end = 24.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, Modifier.size(20.dp), tint = if (danger) c else extra.muted)
+        Spacer(Modifier.width(14.dp))
+        Text(text, style = MaterialTheme.typography.bodyLarge, color = c, maxLines = 1)
+    }
+}
+
+@Composable
+fun MenuDivider() {
+    HorizontalDivider(Modifier.padding(vertical = 6.dp), color = MaterialTheme.colorScheme.outline)
+}
+
+/** "Add task" as the last row of a list: the plus sits under the checkboxes and the words under the task titles. */
+@Composable
+fun AddTaskRow(label: String = "Add task", onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable(role = Role.Button, onClick = onClick).padding(start = 17.dp, end = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Outlined.Add, null, Modifier.size(18.dp), tint = extra.accentText)
+        Spacer(Modifier.width(11.dp))
+        Text(label, style = MaterialTheme.typography.bodyLarge, color = extra.muted)
+    }
+}
+
+/** A title, an optional hint under it, and a switch in the accent color. The whole row toggles. */
+@Composable
+fun SwitchRow(title: String, hint: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable(role = Role.Switch) { onChange(!checked) }.padding(horizontal = 20.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            if (hint.isNotEmpty()) Text(hint, style = MaterialTheme.typography.bodySmall, color = extra.muted)
+        }
+        Spacer(Modifier.width(16.dp))
+        Switch(
+            checked, onChange,
+            colors = SwitchDefaults.colors(
+                checkedTrackColor = extra.accent, checkedThumbColor = extra.onAccent,
+                uncheckedTrackColor = extra.raised, uncheckedBorderColor = MaterialTheme.colorScheme.outline, uncheckedThumbColor = extra.muted,
+            ),
+        )
+    }
+}
+
+/** A quiet rounded surface for what a screen says when it has nothing to list. */
+@Composable
+fun EmptyState(title: String, hint: String, modifier: Modifier = Modifier) {
+    Column(
+        modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp).clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 20.dp, vertical = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+        if (hint.isNotEmpty()) {
+            Spacer(Modifier.height(4.dp))
+            Text(hint, style = MaterialTheme.typography.bodyMedium, color = extra.muted, textAlign = TextAlign.Center)
+        }
     }
 }
 
 @Composable
 fun SettingRow(title: String, value: String, enabled: Boolean = true, onClick: (() -> Unit)? = null) {
     Row(
-        Modifier.fillMaxWidth()
+        Modifier.fillMaxWidth().heightIn(min = 50.dp)
             .then(if (onClick != null && enabled) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = 20.dp, vertical = 13.dp),
+            .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(title, style = MaterialTheme.typography.bodyLarge, color = if (enabled) MaterialTheme.colorScheme.onSurface else extra.muted)
@@ -300,6 +430,38 @@ fun PriorityDialog(current: Int?, onDismiss: () -> Unit, onPick: (Int) -> Unit) 
                         Text("Priority $p", Modifier.weight(1f))
                         if (current == p) Icon(Icons.Outlined.Check, "Selected", tint = extra.accentText)
                     }
+                }
+            }
+        },
+    )
+}
+
+/** Pick who a task is assigned to from the project's members, or nobody. */
+@Composable
+fun AssigneeDialog(s: Snapshot, projectId: String?, current: String?, onDismiss: () -> Unit, onPick: (String?) -> Unit) {
+    @Composable
+    fun row(user: zone.ave.todont.data.User?, text: String, selected: Boolean, onClick: () -> Unit) {
+        Row(
+            Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).background(if (selected) extra.raised else Color.Transparent)
+                .clickable(onClick = onClick).heightIn(min = 48.dp).padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (user != null) Avatar(user, size = 28.dp) else Spacer(Modifier.width(28.dp))
+            Spacer(Modifier.width(12.dp))
+            Text(text, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (selected) Icon(Icons.Outlined.Check, "Selected", Modifier.size(18.dp), tint = extra.accentText)
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Assignee") },
+        confirmButton = { TextButton(onDismiss) { Text("Cancel") } },
+        text = {
+            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                row(null, "Nobody", current == null) { onPick(null); onDismiss() }
+                for (m in projectId?.let { s.membersOf(it) }.orEmpty()) {
+                    val u = s.user(m.userId)
+                    row(u, u?.name ?: "Someone", current == m.userId) { onPick(m.userId); onDismiss() }
                 }
             }
         },
@@ -343,17 +505,44 @@ fun LabelsDialog(all: List<String>, current: List<String>, onDismiss: () -> Unit
     )
 }
 
+/** Rounded-square swatches that wrap onto as many lines as they need; the chosen one wears a ring. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ColorPicker(selected: String, onPick: (String) -> Unit) {
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    // Each cell is the 26dp swatch plus 4dp around it: the room for the ring, and together the 8dp gap.
+    FlowRow(Modifier.fillMaxWidth()) {
         for (c in PROJECT_COLORS) {
+            val on = c == selected
             Box(
-                Modifier.size(34.dp).clip(CircleShape)
-                    .border(2.dp, if (c == selected) MaterialTheme.colorScheme.onSurface else Color.Transparent, CircleShape)
-                    .clickable(onClickLabel = c) { onPick(c) },
+                Modifier.size(34.dp).clip(RoundedCornerShape(11.dp))
+                    .then(if (on) Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, RoundedCornerShape(11.dp)) else Modifier)
+                    .selectable(on, role = Role.RadioButton) { onPick(c) }
+                    .semantics { contentDescription = c },
                 contentAlignment = Alignment.Center,
             ) {
-                Box(Modifier.size(22.dp).clip(CircleShape).background(projectColor(c)))
+                Box(Modifier.size(26.dp).clip(RoundedCornerShape(8.dp)).background(projectColor(c)))
+            }
+        }
+    }
+}
+
+/** A row of choices of which one is on, as the web app's segmented control. */
+@Composable
+fun Segmented(options: List<Pair<String, String>>, value: String, modifier: Modifier = Modifier, onChange: (String) -> Unit) {
+    val shape = RoundedCornerShape(10.dp)
+    Row(modifier.fillMaxWidth().clip(shape).border(1.dp, MaterialTheme.colorScheme.outline, shape).padding(3.dp)) {
+        for ((v, label) in options) {
+            val on = v == value
+            Box(
+                Modifier.weight(1f).height(38.dp).clip(RoundedCornerShape(7.dp))
+                    .background(if (on) extra.raised else Color.Transparent)
+                    .selectable(on, role = Role.RadioButton) { onChange(v) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    label, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = if (on) FontWeight(600) else FontWeight(400)),
+                    color = if (on) MaterialTheme.colorScheme.onSurface else extra.muted,
+                )
             }
         }
     }

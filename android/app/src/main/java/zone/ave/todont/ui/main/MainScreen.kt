@@ -2,6 +2,7 @@ package zone.ave.todont.ui.main
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,7 +22,11 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.CloudUpload
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.CopyAll
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.PlaylistAdd
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.MoreVert
@@ -30,11 +35,9 @@ import androidx.compose.material.icons.outlined.Today
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -59,21 +62,34 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
+import kotlin.math.roundToInt
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import zone.ave.todont.App
 import zone.ave.todont.data.Snapshot
 import zone.ave.todont.sync.SyncState
 import zone.ave.todont.sync.SyncStatus
+import zone.ave.todont.ui.common.AppMenu
+import zone.ave.todont.ui.common.Avatar
 import zone.ave.todont.ui.common.DateSheet
+import zone.ave.todont.ui.common.MenuItem
 import zone.ave.todont.ui.common.DueChoice
 import zone.ave.todont.ui.common.PriorityDialog
 import zone.ave.todont.ui.common.ProjectPickerSheet
 import zone.ave.todont.ui.project.ActivityScreen
 import zone.ave.todont.ui.project.EditProjectDialog
 import zone.ave.todont.ui.project.EditSectionDialog
+import zone.ave.todont.ui.project.LayoutSheet
+import zone.ave.todont.ui.project.ProjectNotifySheet
 import zone.ave.todont.ui.project.ManageProjectsScreen
 import zone.ave.todont.ui.project.MembersSheet
 import zone.ave.todont.ui.project.ProjectActions
@@ -116,7 +132,7 @@ private fun tabOf(root: Screen?, s: Snapshot): Tab = when {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MainScreen(app: App, openTaskRequest: String?, onTaskRequestHandled: () -> Unit) {
+fun MainScreen(app: App, openTaskRequest: String?, openProjectRequest: String?, onRequestHandled: () -> Unit) {
     val s by app.repo.state.collectAsStateWithLifecycle()
     val status by app.sync.status.collectAsStateWithLifecycle()
     val pending by app.repo.pending.collectAsStateWithLifecycle()
@@ -138,10 +154,12 @@ fun MainScreen(app: App, openTaskRequest: String?, onTaskRequestHandled: () -> U
         }
     }
     LaunchedEffect(Unit) { snapshotFlow { ui.stack.toList() }.collect { st -> savedStack = st.map { it.encode() } } }
-    LaunchedEffect(openTaskRequest, loaded) {
-        if (openTaskRequest != null && loaded) {
+    // A tapped notification: the task it is about, or for an event without one, its project.
+    LaunchedEffect(openTaskRequest, openProjectRequest, loaded) {
+        if ((openTaskRequest != null || openProjectRequest != null) && loaded) {
             if (s.task(openTaskRequest) != null) ui.openTask = openTaskRequest
-            onTaskRequestHandled()
+            else if (s.project(openProjectRequest) != null) ui.openProject(openProjectRequest!!)
+            onRequestHandled()
         }
     }
     LaunchedEffect(Unit) { app.repo.refused.collect { ui.say("The server refused a change: $it") } }
@@ -164,7 +182,15 @@ fun MainScreen(app: App, openTaskRequest: String?, onTaskRequestHandled: () -> U
                 if (ui.selecting) SelectionBar(s)
                 else TopAppBar(
                     // Always the name of what is on screen; on Browse that is the account.
-                    title = { Text(titleOf(screen, s), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    title = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (screen == Screen.Browse) {
+                                Avatar(s.me, size = 30.dp)
+                                Spacer(Modifier.width(10.dp))
+                            }
+                            Text(titleOf(screen, s), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    },
                     navigationIcon = {
                         if (ui.stack.size > 1) IconButton({ ui.back() }) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back") }
                     },
@@ -227,9 +253,37 @@ fun MainScreen(app: App, openTaskRequest: String?, onTaskRequestHandled: () -> U
                 // A board has "Add task" at the foot of every column, where the button would sit on top of it.
                 val board = screen is Screen.Project && s.project(screen.id)?.view == "board"
                 if (!ui.selecting && !board && screen != Screen.Settings && screen !is Screen.Activity && screen != Screen.Projects) {
+                    // Where a list takes it, the button can also be dragged into the list to say where the new task goes.
+                    val dropHandler = ui.fabDropHandler
+                    var rest by remember { mutableStateOf(Rect.Zero) }
+                    var dragged by remember { mutableStateOf(Offset.Zero) }
                     FloatingActionButton(
                         onClick = { ui.sheet = Sheet.QuickAdd((screen as? Screen.Project)?.id) },
                         containerColor = extra.accent, contentColor = extra.onAccent,
+                        modifier = Modifier
+                            // Measured before the offset, so this stays the place the button rests at.
+                            .onGloballyPositioned { rest = Rect(it.positionInRoot(), it.size.toSize()) }
+                            .offset { IntOffset(dragged.x.roundToInt(), dragged.y.roundToInt()) }
+                            .pointerInput(dropHandler != null) {
+                                if (dropHandler == null) return@pointerInput
+                                // Where the finger went down, in root coordinates; the finger is there plus everything dragged since.
+                                var start = Offset.Zero
+                                detectDragGestures(
+                                    onDragStart = { start = rest.topLeft + it },
+                                    onDragEnd = {
+                                        // Let go back on its resting place: nothing happens.
+                                        val at = ui.fabDrag
+                                        if (at != null && !rest.contains(at)) ui.fabDropHandler?.invoke()
+                                        ui.fabDrag = null
+                                        dragged = Offset.Zero
+                                    },
+                                    onDragCancel = { ui.fabDrag = null; dragged = Offset.Zero },
+                                ) { change, amount ->
+                                    change.consume()
+                                    dragged += amount
+                                    ui.fabDrag = start + dragged
+                                }
+                            },
                     ) { Icon(Icons.Outlined.Add, "Add task") }
                 }
             },
@@ -267,8 +321,10 @@ fun MainScreen(app: App, openTaskRequest: String?, onTaskRequestHandled: () -> U
             }
             is Sheet.Priority -> PriorityDialog(sh.ids.singleOrNull()?.let { s.task(it)?.priority }, { ui.sheet = null }) { ui.setPriority(sh.ids, it) }
             is Sheet.QuickAdd -> QuickAddSheet(s, today, sh) { ui.sheet = null }
+            is Sheet.Layout -> LayoutSheet(sh.projectId, s) { ui.sheet = null }
+            is Sheet.ProjectNotify -> ProjectNotifySheet(sh.projectId, s) { ui.sheet = null }
             is Sheet.EditProject -> EditProjectDialog(sh.id?.let { s.project(it) }) { ui.sheet = null }
-            is Sheet.EditSection -> EditSectionDialog(sh.projectId, sh.id?.let { s.t.sections[it] }) { ui.sheet = null }
+            is Sheet.EditSection -> EditSectionDialog(sh.projectId, sh.id?.let { s.t.sections[it] }, sh.sortOrder) { ui.sheet = null }
             is Sheet.Members -> MembersSheet(sh.projectId, s) { ui.sheet = null }
             is Sheet.EditFilter -> EditFilterDialog(sh.id?.let { id -> s.filters.firstOrNull { it.id == id } }) { ui.sheet = null }
             is Sheet.EditLabel -> EditLabelDialog(sh.id?.let { id -> s.labels.firstOrNull { it.id == id } }) { ui.sheet = null }
@@ -336,13 +392,13 @@ private fun SelectionBar(s: Snapshot) {
             IconButton({ ui.sheet = Sheet.PickProject(ids, PickMode.Move) }) { Icon(Icons.AutoMirrored.Outlined.DriveFileMove, "Move to…") }
             Box {
                 IconButton({ more = true }) { Icon(Icons.Outlined.MoreVert, "More actions") }
-                DropdownMenu(more, { more = false }) {
-                    DropdownMenuItem({ Text("Duplicate") }, { more = false; ui.duplicateInPlace(ids) })
+                AppMenu(more, { more = false }) {
+                    MenuItem("Duplicate", Icons.Outlined.ContentCopy) { more = false; ui.duplicateInPlace(ids) }
                     if (ids.any { s.children[it].orEmpty().isNotEmpty() }) {
-                        DropdownMenuItem({ Text("Copy subtasks to…") }, { more = false; ui.sheet = Sheet.PickProject(ids, PickMode.CopySubtasks) })
+                        MenuItem("Copy subtasks to…", Icons.Outlined.PlaylistAdd) { more = false; ui.sheet = Sheet.PickProject(ids, PickMode.CopySubtasks) }
                     }
-                    DropdownMenuItem({ Text("Set priority…") }, { more = false; ui.sheet = Sheet.Priority(ids) })
-                    DropdownMenuItem({ Text("Delete", color = extra.danger) }, { more = false; ui.delete(ids) })
+                    MenuItem("Set priority…", Icons.Outlined.Flag) { more = false; ui.sheet = Sheet.Priority(ids) }
+                    MenuItem("Delete", Icons.Outlined.Delete, danger = true) { more = false; ui.delete(ids) }
                 }
             }
         },

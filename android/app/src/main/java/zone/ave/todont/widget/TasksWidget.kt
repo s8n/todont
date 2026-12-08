@@ -209,7 +209,7 @@ class WidgetConfigActivity : ComponentActivity() {
         }
         setContent {
             val s by app.repo.state.collectAsState()
-            TodontTheme(s.theme) {
+            TodontTheme(s.theme, s.accent, s.animations) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(vertical = 16.dp)) {
                         Text("Show in this widget", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))

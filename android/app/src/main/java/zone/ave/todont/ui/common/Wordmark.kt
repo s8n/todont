@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import zone.ave.todont.ui.theme.LocalMotion
 import zone.ave.todont.ui.theme.extra
 
 /**
@@ -29,7 +30,8 @@ import zone.ave.todont.ui.theme.extra
 fun Wordmark(modifier: Modifier = Modifier, size: TextUnit = 34.sp) {
     val accent = extra.accent
     val drawn = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { drawn.animateTo(1f, tween(700, delayMillis = 150, easing = CubicBezierEasing(0.3f, 0.7f, 0.2f, 1f))) }
+    val motion = LocalMotion.current
+    LaunchedEffect(Unit) { if (!motion) drawn.snapTo(1f) else drawn.animateTo(1f, tween(700, delayMillis = 150, easing = CubicBezierEasing(0.3f, 0.7f, 0.2f, 1f))) }
     Text(
         "todont",
         modifier = modifier.drawWithContent {

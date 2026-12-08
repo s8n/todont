@@ -74,8 +74,8 @@ class E2eSyncTest {
     private fun picture(s: Snapshot, projectIds: Set<String>): List<String> {
         val t = s.t
         val out = ArrayList<String>()
-        for (p in t.projects.values.filter { it.id in projectIds && it.isLive }) out.add("project ${p.id} ${p.name} ${p.color} ${p.view} ${p.ownerId} ${p.archivedAt != null}")
-        for (m in t.members.values.filter { it.projectId in projectIds && it.isLive }) out.add("member ${m.id} ${m.role} ${m.sortOrder} ${m.favorite} ${m.showCompleted}")
+        for (p in t.projects.values.filter { it.id in projectIds && it.isLive }) out.add("project ${p.id} ${p.name} ${p.color} ${p.view} ${p.showCompleted} ${p.ownerId} ${p.archivedAt != null}")
+        for (m in t.members.values.filter { it.projectId in projectIds && it.isLive }) out.add("member ${m.id} ${m.role} ${m.sortOrder} ${m.favorite} ${m.notifyAdded} ${m.notifyCompleted}")
         for (x in t.sections.values.filter { it.projectId in projectIds && it.isLive }) out.add("section ${x.id} ${x.projectId} ${x.name} ${x.sortOrder} ${x.collapsed}")
         for (x in t.tasks.values.filter { it.projectId in projectIds && it.isLive }) {
             out.add(
@@ -131,8 +131,8 @@ class E2eSyncTest {
         act.undo(gone)
         act.delete(listOf(sheets))
         act.deleteSection(later)
-        act.updateProject(recipes) { put("view", "board"); put("color", "berry") }
-        act.updateMembership(recipes) { put("favorite", true); put("showCompleted", true); put("sortOrder", 0.5) }
+        act.updateProject(recipes) { put("view", "board"); put("color", "berry"); put("showCompleted", true) }
+        act.updateMembership(recipes) { put("favorite", true); put("notifyAdded", true); put("sortOrder", 0.5) }
         act.saveLabel(null, "to buy ${newId().take(4)}", "teal")
         act.saveFilter(null, "urgent", "p1 & today, overdue", "red")
         act.setSetting("theme", JsonPrimitive("dark"))

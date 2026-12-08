@@ -1,6 +1,7 @@
 package zone.ave.todont.ui.project
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -17,6 +18,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DragHandle
 import androidx.compose.material.icons.outlined.Group
@@ -38,6 +43,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import zone.ave.todont.data.Project
@@ -48,52 +59,91 @@ import zone.ave.todont.logic.localParts
 import zone.ave.todont.logic.orderBetween
 import zone.ave.todont.sync.ActivityEntry
 import zone.ave.todont.ui.common.AccentButton
+import zone.ave.todont.ui.common.Avatar
+import zone.ave.todont.ui.common.EmptyState
 import zone.ave.todont.ui.common.ColorDot
 import zone.ave.todont.ui.common.ColorPicker
 import zone.ave.todont.ui.common.GroupHeader
+import zone.ave.todont.ui.common.Segmented
 import zone.ave.todont.ui.common.SheetTitle
 import zone.ave.todont.ui.common.TextPrompt
 import zone.ave.todont.ui.main.LocalUi
 import zone.ave.todont.ui.main.Screen
 import zone.ave.todont.ui.theme.extra
+import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.put
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
+private val LAYOUT_OPTIONS = listOf("list" to "List", "board" to "Board", "calendar" to "Calendar")
+
+/** Add a project, or edit one: name, color and layout, as in the web app's "New project". */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EditProjectDialog(project: Project?, onDismiss: () -> Unit) {
     val ui = LocalUi.current
-    var name by remember { mutableStateOf(project?.name ?: "") }
+    var name by remember { mutableStateOf(TextFieldValue(project?.name ?: "", TextRange((project?.name ?: "").length))) }
     var color by remember { mutableStateOf(project?.color ?: "charcoal") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (project == null) "Add project" else "Edit project") },
-        confirmButton = {
-            TextButton({
-                val n = name.trim()
-                ui.edit {
-                    if (project == null) ui.openProject(ui.app.actions.addProject(n, color))
-                    else ui.app.actions.updateProject(project.id) { put("name", n); put("color", color) }
-                }
-                onDismiss()
-            }, enabled = name.isNotBlank()) { Text(if (project == null) "Add" else "Save") }
-        },
-        dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
-        text = {
-            Column {
-                OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(16.dp))
-                Text("Color", style = MaterialTheme.typography.labelLarge, color = extra.muted)
-                Spacer(Modifier.height(6.dp))
-                ColorPicker(color) { color = it }
+    var view by remember { mutableStateOf(project?.view ?: "list") }
+    val focus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    // The field is not there to take focus until the sheet has been laid out.
+    LaunchedEffect(Unit) {
+        repeat(10) {
+            if (runCatching { focus.requestFocus() }.isSuccess) { keyboard?.show(); return@LaunchedEffect }
+            delay(50)
+        }
+    }
+    fun save() {
+        val n = name.text.trim()
+        if (n.isEmpty()) return
+        ui.edit {
+            if (project == null) ui.openProject(ui.app.actions.addProject(n, color, view))
+            else ui.app.actions.updateProject(project.id) {
+                // The inbox keeps its name; the server would drop the change anyway.
+                if (!project.isInbox && n != project.name) put("name", n)
+                if (color != project.color) put("color", color)
+                if (view != project.view) put("view", view)
             }
-        },
-    )
+        }
+        onDismiss()
+    }
+    @Composable
+    fun label(text: String) =
+        Text(text, style = MaterialTheme.typography.labelLarge, color = extra.muted, modifier = Modifier.padding(start = 4.dp, top = 18.dp, bottom = 6.dp))
+
+    ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().imePadding().padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+            Text(if (project == null) "New project" else "Edit project", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 4.dp, bottom = 12.dp))
+            OutlinedTextField(
+                name, { name = it }, label = { Text("Name") }, placeholder = { Text("shopping list") }, singleLine = true,
+                enabled = project?.isInbox != true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { save() }),
+                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+            )
+            label("Color")
+            ColorPicker(color) { color = it }
+            label("Layout")
+            Segmented(LAYOUT_OPTIONS, view) { view = it }
+            if (project != null && ui.app.repo.snapshot.isShared(project.id)) {
+                Text(
+                    "The layout is the same for every member.",
+                    style = MaterialTheme.typography.bodySmall, color = extra.muted, modifier = Modifier.padding(start = 4.dp, top = 6.dp),
+                )
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onDismiss) { Text("Cancel") }
+                Spacer(Modifier.width(8.dp))
+                AccentButton(if (project == null) "Add project" else "Save", { save() }, enabled = name.text.isNotBlank())
+            }
+        }
+    }
 }
 
 @Composable
-fun EditSectionDialog(projectId: String, section: Section?, onDismiss: () -> Unit) {
+fun EditSectionDialog(projectId: String, section: Section?, sortOrder: Double? = null, onDismiss: () -> Unit) {
     val ui = LocalUi.current
     TextPrompt(
         title = if (section == null) "Add section" else "Rename section",
@@ -101,7 +151,7 @@ fun EditSectionDialog(projectId: String, section: Section?, onDismiss: () -> Uni
         onDismiss = onDismiss,
     ) { name ->
         ui.edit {
-            if (section == null) ui.app.actions.addSection(projectId, name)
+            if (section == null) ui.app.actions.addSection(projectId, name, sortOrder)
             else ui.app.actions.updateSection(section.id) { put("name", name) }
         }
     }
@@ -121,7 +171,7 @@ fun MembersSheet(projectId: String, s: Snapshot, onDismiss: () -> Unit) {
             for (m in s.membersOf(projectId)) {
                 val u = s.user(m.userId)
                 Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    AvatarLetter(u?.name ?: "?")
+                    Avatar(u)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text((u?.name ?: "Someone") + if (m.userId == s.userId) " (you)" else "", style = MaterialTheme.typography.bodyLarge)
@@ -177,6 +227,8 @@ private fun describe(e: ActivityEntry, s: Snapshot): String {
         "project.added" -> "created project"
         "project.archived" -> "archived project"
         "project.unarchived" -> "unarchived project"
+        "member.added" -> "added a member to"
+        "member.removed" -> "removed a member from"
         "member.left" -> "left the project"
         else -> e.kind
     }
@@ -212,7 +264,7 @@ fun ActivityScreen(projectId: String?, s: Snapshot) {
                 item(key = "d$day") { GroupHeader(formatDue(day, today)) }
                 items(list, key = { it.id }) { e ->
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-                        Text(localParts(null, e.at).time, style = MaterialTheme.typography.bodySmall, color = extra.muted, modifier = Modifier.width(48.dp).padding(top = 2.dp))
+                        Text(localParts(null, e.at).time, style = MaterialTheme.typography.bodySmall, color = extra.muted, modifier = Modifier.width(52.dp).padding(top = 2.dp))
                         Column {
                             Text(describe(e, s), style = MaterialTheme.typography.bodyMedium)
                             if (projectId == null) s.project(e.projectId)?.let { Text(it.name, style = MaterialTheme.typography.bodySmall, color = extra.muted) }

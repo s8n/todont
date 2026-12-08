@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import zone.ave.todont.App
 import zone.ave.todont.data.Recurrence
 import zone.ave.todont.data.Snapshot
@@ -57,9 +58,22 @@ sealed interface Sheet {
     data class PickProject(val ids: Set<String>, val mode: PickMode) : Sheet
     data class Date(val ids: Set<String>) : Sheet
     data class Priority(val ids: Set<String>) : Sheet
-    data class QuickAdd(val projectId: String?, val sectionId: String? = null, val parentId: String? = null) : Sheet
+    /** `dueDate` presets the day, for "Add task" under a day in Upcoming or a project's calendar. */
+    data class QuickAdd(
+        val projectId: String?,
+        val sectionId: String? = null,
+        val parentId: String? = null,
+        val dueDate: String? = null,
+        /** A position among the siblings, when the task was placed by dragging the add button into the list. */
+        val sortOrder: Double? = null,
+    ) : Sheet
+    /** A project's layout and whether it lists completed tasks: both the same for every member. */
+    data class Layout(val projectId: String) : Sheet
+    /** This member's own notification switches for one project. */
+    data class ProjectNotify(val projectId: String) : Sheet
     data class EditProject(val id: String?) : Sheet
-    data class EditSection(val projectId: String, val id: String?) : Sheet
+    /** `sortOrder` places a new section between two others; null adds it at the end. */
+    data class EditSection(val projectId: String, val id: String?, val sortOrder: Double? = null) : Sheet
     data class Members(val projectId: String) : Sheet
     data class EditFilter(val id: String?) : Sheet
     data class EditLabel(val id: String?) : Sheet
@@ -77,6 +91,14 @@ class Ui(val app: App, val scope: CoroutineScope, val snackbar: SnackbarHostStat
     var selection by mutableStateOf<Set<String>>(emptySet())
     /** Tasks completed a moment ago, kept on screen long enough to watch the strike-through. */
     val lingering = mutableStateMapOf<String, Boolean>()
+
+    /** While the add button is being dragged into a list: where the finger is, in root coordinates. */
+    var fabDrag by mutableStateOf<Offset?>(null)
+    /**
+     * Set by a screen that lets the add button be dropped into its list; called
+     * when the button is let go there. Null where the button can only be tapped.
+     */
+    var fabDropHandler by mutableStateOf<(() -> Unit)?>(null)
 
     val screen: Screen get() = stack.lastOrNull() ?: Screen.Today
     val selecting: Boolean get() = selection.isNotEmpty()

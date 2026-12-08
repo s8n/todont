@@ -10,7 +10,9 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverter
 import androidx.room.TypeConverters
 import androidx.room.Upsert
+import androidx.room.migration.Migration
 import androidx.room.withTransaction
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.JsonObject
@@ -84,7 +86,7 @@ interface SyncDao {
         Project::class, Member::class, Section::class, Task::class, Label::class, Filter::class,
         Comment::class, Reminder::class, User::class, Settings::class, OutboxEntry::class, Meta::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)
@@ -94,9 +96,36 @@ abstract class TodontDatabase : RoomDatabase() {
     companion object {
         fun open(context: Context): TodontDatabase =
             Room.databaseBuilder(context.applicationContext, TodontDatabase::class.java, "todont.db")
-                // Everything here except the outbox can be fetched again.
+                .addMigrations(MIGRATION_1_2)
+                // Only for a version no migration knows (a downgrade): everything except the outbox can be fetched again.
                 .fallbackToDestructiveMigration(dropAllTables = true)
                 .build()
+
+        /**
+         * Version 2 follows the server's 0002 migration: showCompleted moved
+         * from the membership to the project, memberships gained the two
+         * notification switches, users gained avatarAt.
+         */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE projects ADD COLUMN showCompleted INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE users ADD COLUMN avatarAt INTEGER")
+                // SQLite on Android 8 cannot drop a column, so the table is rebuilt without showCompleted.
+                db.execSQL(
+                    "CREATE TABLE members_new (id TEXT NOT NULL, seq INTEGER NOT NULL, updatedAt INTEGER NOT NULL, deletedAt INTEGER, " +
+                        "projectId TEXT NOT NULL, userId TEXT NOT NULL, role TEXT NOT NULL, sortOrder REAL NOT NULL, favorite INTEGER NOT NULL, " +
+                        "notifyAdded INTEGER NOT NULL, notifyCompleted INTEGER NOT NULL, joinedAt INTEGER NOT NULL, PRIMARY KEY(id))",
+                )
+                db.execSQL(
+                    "INSERT INTO members_new (id, seq, updatedAt, deletedAt, projectId, userId, role, sortOrder, favorite, notifyAdded, notifyCompleted, joinedAt) " +
+                        "SELECT id, seq, updatedAt, deletedAt, projectId, userId, role, sortOrder, favorite, 0, 0, joinedAt FROM members",
+                )
+                db.execSQL("DROP TABLE members")
+                db.execSQL("ALTER TABLE members_new RENAME TO members")
+                // The old build pulled rows without keeping these fields, so the next sync fetches everything again.
+                db.execSQL("UPDATE meta SET value = '0' WHERE `key` = 'since'")
+            }
+        }
     }
 }
 

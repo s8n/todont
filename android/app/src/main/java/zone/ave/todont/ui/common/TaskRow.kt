@@ -1,6 +1,7 @@
 package zone.ave.todont.ui.common
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -38,8 +39,6 @@ import androidx.compose.material.icons.outlined.PlaylistAdd
 import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.SubdirectoryArrowRight
 import androidx.compose.material.icons.outlined.AccountTree
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -70,6 +69,7 @@ import zone.ave.todont.logic.formatDue
 import zone.ave.todont.ui.main.LocalUi
 import zone.ave.todont.ui.main.PickMode
 import zone.ave.todont.ui.main.Sheet
+import zone.ave.todont.ui.theme.LocalMotion
 import zone.ave.todont.ui.theme.extra
 import zone.ave.todont.ui.theme.projectColor
 
@@ -111,7 +111,7 @@ fun TaskCheckbox(done: Boolean, priority: Int, onClick: () -> Unit, modifier: Mo
  */
 @Composable
 fun StruckTitle(text: String, done: Boolean, style: TextStyle, modifier: Modifier = Modifier, maxLines: Int = Int.MAX_VALUE) {
-    val progress by animateFloatAsState(if (done) 1f else 0f, tween(if (done) 320 else 120), label = "strike")
+    val progress by animateFloatAsState(if (done) 1f else 0f, if (LocalMotion.current) tween(if (done) 320 else 120) else snap(), label = "strike")
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val color = if (done) extra.muted else MaterialTheme.colorScheme.onSurface
     val line = extra.muted
@@ -143,7 +143,7 @@ fun StruckTitle(text: String, done: Boolean, style: TextStyle, modifier: Modifie
 fun MetaItem(icon: ImageVector?, text: String, color: Color = extra.muted) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) {
-            Icon(icon, null, Modifier.size(13.dp), tint = color)
+            Icon(icon, null, Modifier.size(14.dp), tint = color)
             Spacer(Modifier.width(4.dp))
         }
         Text(text, style = MaterialTheme.typography.bodySmall, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -167,7 +167,7 @@ fun TaskMeta(task: Task, s: Snapshot, today: String, showProject: Boolean, modif
     val assignee = task.assigneeId?.let { s.user(it) }
     val project = if (showProject) s.project(task.projectId) else null
     if (task.dueDate == null && task.deadline == null && task.labels.isEmpty() && kids.isEmpty() && comments == 0 && assignee == null && project == null) return
-    FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp), itemVerticalAlignment = Alignment.CenterVertically) {
         if (kids.isNotEmpty()) MetaItem(Icons.Outlined.AccountTree, "${kids.count { it.completedAt != null }}/${kids.size}")
         task.dueDate?.let {
             MetaItem(if (task.recurrence != null) Icons.Outlined.Repeat else Icons.Outlined.CalendarToday, formatDue(it, today, task.dueTime), dueColor(task, today))
@@ -178,11 +178,7 @@ fun TaskMeta(task: Task, s: Snapshot, today: String, showProject: Boolean, modif
             MetaItem(null, "@$l", color)
         }
         if (comments > 0) MetaItem(Icons.Outlined.ChatBubbleOutline, "$comments")
-        if (assignee != null) {
-            Box(Modifier.size(16.dp).clip(CircleShape).background(extra.raised), contentAlignment = Alignment.Center) {
-                Text(assignee.name.take(1).uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurface)
-            }
-        }
+        if (assignee != null) Avatar(assignee, size = 18.dp)
         if (project != null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(7.dp).clip(CircleShape).background(projectColor(project.color)))
@@ -202,27 +198,21 @@ fun TaskMenu(task: Task, s: Snapshot, expanded: Boolean, onDismiss: () -> Unit) 
     val ui = LocalUi.current
     val ids = setOf(task.id)
     @Composable
-    fun item(text: String, icon: ImageVector, danger: Boolean = false, onClick: () -> Unit) {
-        val c = if (danger) extra.danger else MaterialTheme.colorScheme.onSurface
-        DropdownMenuItem(
-            text = { Text(text, color = c) },
-            leadingIcon = { Icon(icon, null, tint = if (danger) c else extra.muted) },
-            onClick = { onDismiss(); onClick() },
-        )
-    }
-    DropdownMenu(expanded, onDismiss) {
+    fun item(text: String, icon: ImageVector, danger: Boolean = false, onClick: () -> Unit) =
+        MenuItem(text, icon, danger) { onDismiss(); onClick() }
+    AppMenu(expanded, onDismiss) {
         item("Duplicate", Icons.Outlined.ContentCopy) { ui.duplicateInPlace(ids) }
         item("Duplicate to…", Icons.Outlined.CopyAll) { ui.sheet = Sheet.PickProject(ids, PickMode.Duplicate) }
         if (s.children[task.id].orEmpty().isNotEmpty()) {
             item("Copy subtasks to…", Icons.Outlined.PlaylistAdd) { ui.sheet = Sheet.PickProject(ids, PickMode.CopySubtasks) }
         }
         item("Move to…", Icons.AutoMirrored.Outlined.DriveFileMove) { ui.sheet = Sheet.PickProject(ids, PickMode.Move) }
-        HorizontalDivider()
+        MenuDivider()
         item("Add subtask", Icons.Outlined.SubdirectoryArrowRight) { ui.sheet = Sheet.QuickAdd(task.projectId, task.sectionId, task.id) }
         item("Set date…", Icons.Outlined.CalendarToday) { ui.sheet = Sheet.Date(ids) }
         item("Set priority…", Icons.Outlined.Flag) { ui.sheet = Sheet.Priority(ids) }
         item("Select", Icons.Outlined.CheckBox) { ui.toggleSelect(task.id) }
-        HorizontalDivider()
+        MenuDivider()
         item("Delete", Icons.Outlined.Delete, danger = true) { ui.delete(ids) }
     }
 }
@@ -281,7 +271,8 @@ fun TaskRow(
         verticalAlignment = Alignment.Top,
     ) {
         TaskCheckbox(done, task.priority, { ui.toggleComplete(task) })
-        Column(Modifier.weight(1f).padding(top = 9.dp, bottom = 10.dp, end = if (collapsed == null) 10.dp else 0.dp)) {
+        // 8.5 above a 23sp line puts the first line's middle on the checkbox's.
+        Column(Modifier.weight(1f).padding(top = 8.5.dp, bottom = 10.5.dp, end = if (collapsed == null) 10.dp else 0.dp)) {
             StruckTitle(task.title, done, MaterialTheme.typography.bodyLarge)
             if (task.description.isNotBlank()) {
                 Text(
@@ -290,7 +281,7 @@ fun TaskRow(
                     modifier = Modifier.padding(top = 1.dp),
                 )
             }
-            TaskMeta(task, s, today, showProject, Modifier.padding(top = 2.dp))
+            TaskMeta(task, s, today, showProject, Modifier.padding(top = 3.dp))
         }
         if (collapsed != null) {
             Box(

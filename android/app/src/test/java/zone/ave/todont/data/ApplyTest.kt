@@ -198,13 +198,51 @@ class ApplyTest {
 
     @Test
     fun settingsMergeKeyByKey() {
-        put("settings", me) { put("data", buildJsonObject { put("theme", "dark"); put("weekStart", 0) }) }
+        put("settings", me) { put("data", buildJsonObject { put("theme", "light"); put("themeAndroid", "dark"); put("weekStart", 0) }) }
         put("settings", me) { put("data", buildJsonObject { put("weekStart", 6); put("autoReminder", JsonNull) }) }
         val s = Snapshot(t, me)
         assertEquals("dark", s.theme)
         assertEquals(6, s.weekStart)
         assertNull(s.autoReminder)
         assertEquals(0, Snapshot(Tables(), me).autoReminder)
+    }
+
+    @Test
+    fun notifyChoicesAreSentWholeAndRead() {
+        put("settings", me) { put("data", buildJsonObject { put("notify", buildJsonObject { put("comments", false); put("assigned", true) }) }) }
+        assertEquals(setOf("comments"), Snapshot(t, me).notifyOff)
+        put("settings", me) { put("data", buildJsonObject { put("accent", "teal"); put("notify", buildJsonObject { }) }) }
+        val s = Snapshot(t, me)
+        assertEquals(emptySet<String>(), s.notifyOff)
+        assertEquals("teal", s.accent)
+        assertEquals("lamp", Snapshot(Tables(), me).accent)
+    }
+
+    @Test
+    fun showCompletedBelongsToTheProject() {
+        put("projects", "recipes") { put("showCompleted", true); put("view", "calendar") }
+        assertEquals(true, t.projects["recipes"]!!.showCompleted)
+        assertEquals("calendar", t.projects["recipes"]!!.view)
+        // A new project starts without it, and its membership with both notification switches off.
+        put("projects", "fresh") { put("name", "fresh") }
+        assertEquals(false, t.projects["fresh"]!!.showCompleted)
+        val m = t.members[memberId("fresh", me)]!!
+        assertEquals(false, m.notifyAdded)
+        assertEquals(false, m.notifyCompleted)
+    }
+
+    @Test
+    fun aMemberSetsTheirOwnNotificationSwitches() {
+        val id = memberId("recipes", me)
+        put("members", id) { put("notifyAdded", true); put("role", "member"); put("showCompleted", true) }
+        val m = t.members[id]!!
+        assertEquals(true, m.notifyAdded)
+        assertEquals(false, m.notifyCompleted)
+        assertEquals("owner", m.role)
+        // Someone else's membership is not theirs to change.
+        t.users["u2"] = User(id = "u2", name = "kiwi")
+        t.members[memberId("recipes", "u2")] = Member(id = memberId("recipes", "u2"), projectId = "recipes", userId = "u2")
+        assertThrows(OpError::class.java) { put("members", memberId("recipes", "u2")) { put("notifyCompleted", true) } }
     }
 
     @Test

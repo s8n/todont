@@ -83,6 +83,8 @@ import zone.ave.todont.logic.formatDue
 import zone.ave.todont.logic.localParts
 import zone.ave.todont.logic.orderBetween
 import zone.ave.todont.logic.parseDate
+import zone.ave.todont.ui.common.AssigneeDialog
+import zone.ave.todont.ui.common.Avatar
 import zone.ave.todont.ui.common.DayPickerDialog
 import zone.ave.todont.ui.common.DueChoice
 import zone.ave.todont.ui.common.LabelsDialog
@@ -213,18 +215,21 @@ private fun CommentRow(c: Comment, s: Snapshot, today: String) {
     val at = localParts(null, c.createdAt)
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            Avatar(s.user(c.userId), size = 24.dp)
+            Spacer(Modifier.width(8.dp))
             Text(s.user(c.userId)?.name ?: "Someone", style = MaterialTheme.typography.labelLarge)
             Spacer(Modifier.width(8.dp))
             Text(formatDue(at.date, today, at.time), style = MaterialTheme.typography.bodySmall, color = extra.muted)
             Spacer(Modifier.weight(1f))
             if (c.userId == s.userId) {
-                Text("Delete", style = MaterialTheme.typography.bodySmall, color = extra.muted, modifier = Modifier.clickable { ui.edit { ui.app.actions.deleteComment(c.id) } }.padding(4.dp))
+                Text("Delete", style = MaterialTheme.typography.bodySmall, color = extra.muted, modifier = Modifier.clip(MaterialTheme.shapes.small).clickable { ui.edit { ui.app.actions.deleteComment(c.id) } }.padding(horizontal = 8.dp, vertical = 11.dp))
             }
         }
-        if (c.content.isNotBlank()) Text(inlineMarkdown(c.content), style = MaterialTheme.typography.bodyMedium)
+        // The text starts under the name, clear of the picture.
+        if (c.content.isNotBlank()) Text(inlineMarkdown(c.content), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 32.dp, top = 2.dp))
         c.attachment?.let { a ->
             Row(
-                Modifier.padding(top = 4.dp).clip(MaterialTheme.shapes.small).background(extra.raised).clickable { openAttachment(ui, context, a) }.padding(horizontal = 10.dp, vertical = 6.dp),
+                Modifier.padding(start = 32.dp, top = 4.dp).clip(MaterialTheme.shapes.small).background(extra.raised).clickable { openAttachment(ui, context, a) }.padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(Icons.Outlined.AttachFile, null, Modifier.size(14.dp), tint = extra.muted)
@@ -239,10 +244,10 @@ private fun CommentRow(c: Comment, s: Snapshot, today: String) {
 @Composable
 private fun FieldRow(label: String, value: String, unset: Boolean, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp).heightIn(min = 40.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp).heightIn(min = 44.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, Modifier.width(100.dp), style = MaterialTheme.typography.bodyMedium, color = extra.muted)
+        Text(label, Modifier.width(104.dp), style = MaterialTheme.typography.bodyMedium, color = extra.muted)
         Text(
             value, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge,
             color = if (unset) extra.muted else MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis,
@@ -464,21 +469,9 @@ fun TaskDetailSheet(taskId: String, s: Snapshot, today: String) {
             val m = parseDuration(v)
             if (m == null) ui.say("\"$v\" is not a duration") else ui.edit { actions.update(taskId) { put("durationMin", m) } }
         }
-        "assignee" -> AlertDialog(
-            onDismissRequest = { dialog = "" },
-            title = { Text("Assignee") },
-            confirmButton = { TextButton({ dialog = "" }) { Text("Cancel") } },
-            text = {
-                Column {
-                    ChoiceRow("Nobody", task.assigneeId == null) { ui.edit { actions.update(taskId) { put("assigneeId", JsonNull) } }; dialog = "" }
-                    for (m in s.membersOf(task.projectId)) {
-                        ChoiceRow(s.user(m.userId)?.name ?: "Someone", task.assigneeId == m.userId) {
-                            ui.edit { actions.update(taskId) { put("assigneeId", m.userId) } }; dialog = ""
-                        }
-                    }
-                }
-            },
-        )
+        "assignee" -> AssigneeDialog(s, task.projectId, task.assigneeId, { dialog = "" }) { who ->
+            ui.edit { actions.update(taskId) { put("assigneeId", who) } }
+        }
         "parent" -> {
             val below = remember(s, taskId) { s.descendantsOf(taskId).map { it.id }.toSet() + taskId }
             val candidates = remember(s, taskId) {

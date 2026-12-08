@@ -24,8 +24,8 @@ class OpError(message: String) : Exception(message)
 
 /** Columns a client may set, per table (model.ts TABLES minus serverOnly). */
 private val WRITABLE: Map<String, Set<String>> = mapOf(
-    "projects" to setOf("name", "color", "description", "view", "archivedAt", "createdAt"),
-    "members" to setOf("sortOrder", "favorite", "showCompleted"),
+    "projects" to setOf("name", "color", "description", "view", "showCompleted", "archivedAt", "createdAt"),
+    "members" to setOf("sortOrder", "favorite", "notifyAdded", "notifyCompleted"),
     "sections" to setOf("projectId", "name", "sortOrder", "collapsed", "createdAt"),
     "tasks" to setOf(
         "projectId", "sectionId", "parentId", "title", "description", "priority", "labels", "dueDate", "dueTime",
@@ -231,7 +231,7 @@ private fun putProject(tx: Tx, id: String, raw: JsonObject?) {
         val mid = memberId(id, tx.userId)
         tx.t.members[mid] = Member(
             id = mid, projectId = id, userId = tx.userId, role = "owner", sortOrder = floor(order) + 1,
-            favorite = false, showCompleted = false, joinedAt = tx.now, updatedAt = tx.now,
+            favorite = false, notifyAdded = false, notifyCompleted = false, joinedAt = tx.now, updatedAt = tx.now,
         )
         return
     }

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -60,7 +61,8 @@ import zone.ave.todont.ui.common.TaskRow
 import zone.ave.todont.ui.main.LocalUi
 import zone.ave.todont.ui.main.Screen
 import zone.ave.todont.ui.main.Sheet
-import zone.ave.todont.ui.project.EmptyState
+import zone.ave.todont.ui.common.AddTaskRow
+import zone.ave.todont.ui.common.EmptyState
 import zone.ave.todont.ui.theme.extra
 import kotlinx.serialization.json.put
 
@@ -111,7 +113,7 @@ fun TodayScreen(s: Snapshot, today: String) {
     }
 }
 
-private fun dayTitle(date: String, today: String): String {
+fun dayTitle(date: String, today: String): String {
     val p = parts(date)
     val day = "${p.d} ${monthShort(p.m)}"
     return when (date) {
@@ -123,6 +125,7 @@ private fun dayTitle(date: String, today: String): String {
 
 @Composable
 fun UpcomingScreen(s: Snapshot, today: String) {
+    val ui = LocalUi.current
     val all = shown(s)
     val overdue = remember(all, today) { all.filter { it.dueDate != null && it.dueDate < today }.sortedWith(byDay) }
     val byDate = remember(all, today) { all.filter { it.dueDate != null && it.dueDate >= today }.groupBy { it.dueDate!! } }
@@ -140,6 +143,7 @@ fun UpcomingScreen(s: Snapshot, today: String) {
             val list = byDate[day].orEmpty().sortedWith(byDay)
             item(key = "h$day") { GroupHeader(dayTitle(day, today), count = list.size.takeIf { it > 0 }) }
             tasks(list, s, today)
+            item(key = "a$day") { AddTaskRow { ui.sheet = Sheet.QuickAdd(null, dueDate = day) } }
         }
     }
 }
@@ -192,7 +196,7 @@ fun SearchScreen(s: Snapshot, today: String) {
 
 @Composable
 private fun NameRow(name: String, onClick: () -> Unit, trailing: String? = null, starred: Boolean = false, leading: @Composable () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 50.dp).clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         leading()
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {

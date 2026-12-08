@@ -60,8 +60,27 @@ data class PasskeyInfo(val id: String, val name: String = "", val createdAt: Lon
 @Serializable
 data class MeUser(val id: String = "", val name: String = "", val isAdmin: Boolean = false)
 
+/** A sign-in on some device, an API token or an OAuth grant; `kind` tells which ("web", "app", "api", "oauth"). */
 @Serializable
-data class MeInfo(val user: MeUser = MeUser(), val passkeys: List<PasskeyInfo> = emptyList(), val recoveryCodesLeft: Int = 0)
+data class SessionInfo(
+    val id: String = "",
+    val kind: String = "",
+    val name: String? = null,
+    val createdAt: Long = 0,
+    val lastUsedAt: Long? = null,
+)
+
+@Serializable
+data class MeSession(val id: String = "", val kind: String = "")
+
+@Serializable
+data class MeInfo(
+    val user: MeUser = MeUser(),
+    val session: MeSession = MeSession(),
+    val passkeys: List<PasskeyInfo> = emptyList(),
+    val sessions: List<SessionInfo> = emptyList(),
+    val recoveryCodesLeft: Int = 0,
+)
 
 private val JSON_TYPE = "application/json".toMediaType()
 
@@ -186,6 +205,32 @@ class Api(private val prefs: Prefs) : SyncApi {
 
     suspend fun rename(name: String) {
         call("PATCH", "/api/me", json(buildJsonObject { put("name", name) }))
+    }
+
+    /** Sign another device out (or revoke a token or grant). */
+    suspend fun revokeSession(id: String) {
+        call("DELETE", "/api/auth/sessions/$id")
+    }
+
+    // ---- account picture ----------------------------------------------------
+
+    /** Set the account picture. Returns the new `avatarAt`, which the next sync also brings. */
+    suspend fun setAvatar(jpeg: ByteArray): Long =
+        (parse(call("PUT", "/api/me/avatar", jpeg.toRequestBody("image/jpeg".toMediaType())))["avatarAt"] as? JsonPrimitive)?.content?.toLongOrNull() ?: 0
+
+    suspend fun removeAvatar() {
+        call("DELETE", "/api/me/avatar")
+    }
+
+    /** Someone's picture as the server stores it. It needs the session, so an image loader cannot fetch it by URL. */
+    suspend fun avatar(userId: String, avatarAt: Long): ByteArray {
+        val req = Request.Builder().url(base() + "/api/users/$userId/avatar?v=$avatarAt")
+        prefs.token?.let { req.header("Authorization", "Bearer $it") }
+        val res = client.newCall(req.build()).await()
+        return res.use { r ->
+            if (!r.isSuccessful) throw ApiError(r.code, "The picture could not be fetched")
+            withContext(Dispatchers.IO) { r.body.bytes() }
+        }
     }
 
     // ---- data ---------------------------------------------------------------

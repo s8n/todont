@@ -39,6 +39,7 @@ class PushReceiver : PushService() {
         when (o.str("type")) {
             "reminder" -> Notifier.show(this, o.str("taskId"), o.str("title") ?: "Reminder", o.str("body") ?: "")
             "test" -> Notifier.show(this, null, o.str("title") ?: "todont", o.str("body") ?: "")
+            "event" -> Notifier.showEvent(this, o.str("title") ?: return, o.str("body") ?: "", o.str("projectId"), o.str("taskId"))
         }
     }
 

@@ -7,6 +7,7 @@ import zone.ave.todont.logic.childrenIndex
 import zone.ave.todont.logic.descendants
 import zone.ave.todont.logic.todayIn
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.intOrNull
@@ -24,8 +25,17 @@ class Snapshot(val t: Tables, val userId: String) {
     val timezone: String? get() = setting("timezone")?.content
     val weekStart: Int get() = setting("weekStart")?.intOrNull ?: 0
     val unfurl: Boolean get() = setting("unfurl")?.booleanOrNull ?: true
-    val theme: String get() = setting("theme")?.content ?: "system"
+    /** The Android app's own theme; `theme` without the suffix is the web app's and is not read here. */
+    val theme: String get() = setting("themeAndroid")?.content ?: "system"
     val home: String get() = setting("home")?.content ?: "today"
+    /** False when the user switched off motion that is only for show. */
+    val animations: Boolean get() = setting("animations")?.booleanOrNull ?: true
+    val accent: String get() = setting("accent")?.content ?: "lamp"
+
+    /** The account-level notification kinds that are switched off; a kind that is not listed is on. */
+    val notifyOff: Set<String>
+        get() = (settingsData?.get("notify") as? JsonObject).orEmpty()
+            .filterValues { (it as? JsonPrimitive)?.booleanOrNull == false }.keys
 
     /** Minutes before a timed task to remind automatically; null means off. Absent means 0. */
     val autoReminder: Int?

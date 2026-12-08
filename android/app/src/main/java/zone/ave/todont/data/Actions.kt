@@ -150,24 +150,50 @@ class Actions(private val repo: Repository, private val clock: () -> Long = Syst
 
     // ---- structure --------------------------------------------------------------
 
-    suspend fun addProject(name: String, color: String): String {
+    suspend fun addProject(name: String, color: String, view: String = "list"): String {
         val id = newId()
-        repo.submit(listOf(put("projects", id) { put("name", name); put("color", color) }))
+        repo.submit(listOf(put("projects", id) { put("name", name); put("color", color); put("view", view) }))
         return id
+    }
+
+    /** Copy a project: its sections and every open task with its subtasks. Returns the copy's id. */
+    suspend fun duplicateProject(id: String): String? {
+        val snap = s
+        val p = snap.project(id) ?: return null
+        val copy = newId()
+        val now = clock()
+        val ops = ArrayList<Op>()
+        ops.add(put("projects", copy) { put("name", "${p.name} copy"); put("color", p.color); put("view", p.view); put("description", p.description) })
+        val sectionMap = LinkedHashMap<String?, String?>()
+        sectionMap[null] = null
+        for (sec in snap.sections(id)) {
+            val sid = newId()
+            sectionMap[sec.id] = sid
+            ops.add(put("sections", sid) { put("projectId", copy); put("name", sec.name); put("sortOrder", sec.sortOrder) })
+        }
+        for ((from, to) in sectionMap) {
+            for (t in snap.topLevel(id, from)) {
+                if (t.completedAt != null) continue
+                ops.addAll(duplicateOps(t, snap.children, DuplicateTarget(copy, to, null, t.sortOrder), now, false))
+            }
+        }
+        repo.submit(ops)
+        return copy
     }
 
     suspend fun updateProject(id: String, build: JsonObjectBuilder.() -> Unit) = repo.submit(listOf(put("projects", id, build)))
     suspend fun deleteProject(id: String) = repo.submit(listOf(Op("del", "projects", id)))
     suspend fun leaveProject(id: String) = repo.submit(listOf(Op("del", "members", memberId(id, s.userId))))
 
-    /** This user's own view of a project: favorite, show completed, position in the sidebar. */
+    /** This user's own view of a project: favorite, position in the sidebar, the two notification switches. */
     suspend fun updateMembership(projectId: String, build: JsonObjectBuilder.() -> Unit) =
         repo.submit(listOf(put("members", memberId(projectId, s.userId), build)))
 
-    suspend fun addSection(projectId: String, name: String): String {
+    /** `sortOrder` places the section between two others; without it the section goes last. */
+    suspend fun addSection(projectId: String, name: String, sortOrder: Double? = null): String {
         val id = newId()
         repo.submit(listOf(put("sections", id) {
-            put("projectId", projectId); put("name", name); put("sortOrder", orderAfter(s.sections(projectId).map { it.sortOrder }))
+            put("projectId", projectId); put("name", name); put("sortOrder", sortOrder ?: orderAfter(s.sections(projectId).map { it.sortOrder }))
         }))
         return id
     }
@@ -211,4 +237,14 @@ class Actions(private val repo: Repository, private val clock: () -> Long = Syst
 
     suspend fun setSetting(key: String, value: JsonElement) =
         repo.submit(listOf(put("settings", s.userId) { put("data", JsonObject(mapOf(key to value))) }))
+
+    /**
+     * Switch one account-level notification kind on or off. A put replaces
+     * `notify` as a whole, so the map is sent complete; only the kinds that
+     * are off are listed.
+     */
+    suspend fun setNotify(event: String, on: Boolean) {
+        val off = if (on) s.notifyOff - event else s.notifyOff + event
+        setSetting("notify", JsonObject(off.associateWith { JsonPrimitive(false) }))
+    }
 }

@@ -52,7 +52,7 @@ class QuickAddActivity : ComponentActivity() {
         val projectId = intent.getStringExtra(EXTRA_PROJECT_ID)
         setContent {
             val s by app.repo.state.collectAsStateWithLifecycle()
-            TodontTheme(s.theme) {
+            TodontTheme(s.theme, s.accent, s.animations) {
                 Box(
                     Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, indication = null) { finish() },
                     contentAlignment = Alignment.BottomCenter,

@@ -35,11 +35,23 @@ class DemoReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.Default).launch {
             try {
                 app.onSignedIn("https://demo.invalid", ME, "tda_demo")
+                // There is no server to fetch kiwi's picture from, so one is put straight into the cache.
+                app.avatars.put("kiwi", 1, demoPicture())
                 app.repo.applyResponse(SyncResponse(seq = 1, changes = sample()))
             } finally {
                 done.finish()
             }
         }
+    }
+
+    private fun demoPicture(): ByteArray {
+        val b = android.graphics.Bitmap.createBitmap(64, 64, android.graphics.Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(b)
+        c.drawColor(0xFF6CC070.toInt())
+        c.drawCircle(32f, 36f, 20f, android.graphics.Paint().apply { color = 0xFF7A5230.toInt(); isAntiAlias = true })
+        val out = java.io.ByteArrayOutputStream()
+        b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, out)
+        return out.toByteArray()
     }
 
     private fun sample(): Changes {
@@ -88,7 +100,7 @@ class DemoReceiver : BroadcastReceiver() {
             t("w2", "why", "pack `usb-c` cables and *spare* batteries") { copy(dueDate = addDays(today, 20)) },
         )
         return Changes(
-            users = listOf(User(id = ME, name = "ave", seq = 1), User(id = "kiwi", name = "kiwi", seq = 1)),
+            users = listOf(User(id = ME, name = "ave", seq = 1), User(id = "kiwi", name = "kiwi", avatarAt = 1, seq = 1)),
             projects = projects,
             members = members,
             sections = listOf(

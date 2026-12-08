@@ -34,6 +34,8 @@ The unit tests run on the JVM without a device:
   change there, these tests say where the port has fallen behind.
 - `data/ApplyTest` covers applying ops locally: cascades, recurring
   completion, restore, duplicate, undo.
+- `logic/InsertTest` covers where a new task or section goes when the add
+  button is dragged into a list (see "Dragging the add button" below).
 - `data/SyncTest` runs the sync algorithm against a fake server: acknowledged
   and refused ops, retries, reset, losing and gaining a project.
 - `data/E2eSyncTest` does the same against a real server and then checks
@@ -168,6 +170,56 @@ change, so it works in either mode.
 FCM (Google's push service) is not implemented; UnifiedPush was chosen first.
 It may be added later as a third option.
 
+### Notifications about what others do
+
+The server also sends push messages of type `event` when another member
+comments, assigns, completes, or joins or leaves a project. They are shown on
+their own notification channel, "Activity"; tapping one opens the task, or the
+project when the event is not about one task. Which kinds are sent is chosen
+in Settings, Notifications (`settings.notify`, shared with the web app), and
+per project under its menu, Notifications… (the member's `notifyAdded` and
+`notifyCompleted`). These only reach the phone in UnifiedPush mode: nothing on
+the phone can know what someone else did without a push.
+
+## Look
+
+- **Theme.** System, dark, light or AMOLED (true black). It is the synced
+  setting `themeAndroid`, so it follows the account to its other phones; the
+  web app has its own (`theme`), which this app ignores.
+- **Accent.** `settings.accent`, shared with the web app, recolors buttons,
+  the add button and the selected tab. The launcher icon follows it too: the
+  manifest has one `<activity-alias>` of `MainActivity` per accent
+  (`IconLamp`, `IconOrange`, …), each with its own icon, and `LauncherIcon.kt`
+  enables the one that matches whenever the setting changes. Everything else
+  (notifications, the widget, Quick Add) starts `MainActivity` itself. The
+  icons share `ic_launcher_box` and differ in `ic_launcher_strike_<accent>`;
+  a new accent needs a strike, a foreground layer list, a mipmap and an alias.
+- **Animations.** `settings.animations` set to false turns off the line drawn
+  through a finished task and the wordmark's flourish.
+- **Account pictures** are fetched with the session from
+  `/api/users/<id>/avatar` and kept in the cache directory under
+  `<user>-<avatarAt>`. Settings picks one with the system photo picker, crops
+  it to a 256 px square JPEG and uploads it.
+
+## Dragging the add button
+
+In a project shown as a list (the Inbox included), the add button can be
+dragged into the list. A line shows where the new task would go; moving the
+finger right makes it a subtask of the row above, moving left takes it back
+out. Below a section's "Add task" row, below a folded section, and in the
+empty space under the list, the line turns into "Add section". Letting go
+opens Quick Add (or the section prompt) with that position; letting go back
+on the button's own place, or outside the list, does nothing. The decision is
+`logic/Insert.kt`, which knows nothing about pixels.
+
+## Local database
+
+Room, version 2. Version 1 to 2 is a real migration (`MIGRATION_1_2` in
+`data/Database.kt`): it keeps the rows and the outbox, and resets the pull
+position so the next sync fetches every row again with the fields the old
+build did not store. A destructive fallback remains only for a version no
+migration knows about, such as a downgrade.
+
 ## Code layout
 
 ```
@@ -205,6 +257,9 @@ It is licensed under the SIL Open Font License; the text is in `licenses/`.
 - **UnifiedPush.** Registration and receiving a push have not been run
   against a distributor. Local alarms, the notification and its buttons have,
   on an emulator.
+- **Account pictures, the list of signed-in devices and `event` pushes**
+  against a real server. The picture is shown from the cache in the sample
+  data; uploading one and the photo picker have not run.
 - **The live socket, attachments, members and the activity log** against a
   real server. Sync itself has (`E2eSyncTest`, against `wrangler dev`).
 - The release (minified) build compiles; only debug builds were run.

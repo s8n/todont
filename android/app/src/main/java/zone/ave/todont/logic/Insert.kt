@@ -1,0 +1,96 @@
+// Where a new item goes when the add button is dragged into a project's
+// list. Pure: the screen turns its lines into InsertRows and a pointer
+// position into a boundary, and gets back what to create and next to what.
+
+package zone.ave.todont.logic
+
+enum class InsertRowKind { Task, Section, AddTask }
+
+/** One line of a project's list as the insert logic sees it. */
+data class InsertRow(
+    val kind: InsertRowKind,
+    /** The task's or the section's id; null for a section's "Add task" line. */
+    val id: String? = null,
+    /** 0 for a top-level task, 1 for its subtasks, and so on. */
+    val depth: Int = 0,
+    /** The section a task or an "Add task" line belongs to. */
+    val sectionId: String? = null,
+    /** A section header whose tasks are folded away. */
+    val collapsed: Boolean = false,
+)
+
+sealed interface InsertTarget {
+    /**
+     * A new task. `afterId` and `beforeId` are the siblings it lands between
+     * (null where there is none); `asSubtask` says it becomes a subtask of
+     * the row right above the guide rather than a sibling further out.
+     */
+    data class Task(
+        val sectionId: String?,
+        val parentId: String?,
+        val depth: Int,
+        val afterId: String?,
+        val beforeId: String?,
+        val asSubtask: Boolean,
+    ) : InsertTarget
+
+    /** A new section between two others (null where there is none). */
+    data class Section(val afterId: String?, val beforeId: String?) : InsertTarget
+}
+
+/**
+ * The target for a guide between `rows[boundary - 1]` and `rows[boundary]`.
+ *
+ * `depthShift` is how many levels the finger has moved right (positive) or
+ * left of the row above; the result is kept between the shallowest depth the
+ * position allows (the row below must stay where it is in the tree) and one
+ * level under the row above. `pastEnd` means the finger is in the empty space
+ * under the last row.
+ *
+ * Below a section's "Add task" line, below a folded section, and past the end
+ * of the list the target is a new section.
+ */
+fun insertTarget(rows: List<InsertRow>, boundary: Int, depthShift: Int = 0, pastEnd: Boolean = false): InsertTarget {
+    val b = boundary.coerceIn(0, rows.size)
+    val above = rows.getOrNull(b - 1)
+    val below = rows.getOrNull(b)
+    fun sectionId(r: InsertRow?) = r?.takeIf { it.kind == InsertRowKind.Section }?.id
+    fun taskId(r: InsertRow?, depth: Int, section: String?) = r?.takeIf { it.kind == InsertRowKind.Task && it.depth == depth && it.sectionId == section }?.id
+
+    return when {
+        above == null -> InsertTarget.Task(null, null, 0, null, taskId(below, 0, null), false)
+        above.kind == InsertRowKind.AddTask -> InsertTarget.Section(above.sectionId, sectionId(below))
+        above.kind == InsertRowKind.Section ->
+            if (above.collapsed) InsertTarget.Section(above.id, sectionId(below))
+            else InsertTarget.Task(above.id, null, 0, null, taskId(below, 0, above.id), false)
+        below == null && pastEnd -> InsertTarget.Section(rows.lastOrNull { it.kind == InsertRowKind.Section }?.id, null)
+        else -> {
+            val min = if (below?.kind == InsertRowKind.Task) below.depth else 0
+            val depth = (above.depth + depthShift).coerceIn(minOf(min, above.depth + 1), above.depth + 1)
+            // Walking up from the guide: the first row at the new depth is the previous sibling, the first one shallower is the parent.
+            var afterId: String? = null
+            var parentId: String? = null
+            for (i in b - 1 downTo 0) {
+                val r = rows[i]
+                if (r.kind != InsertRowKind.Task) break
+                if (r.depth == depth && afterId == null) afterId = r.id
+                if (r.depth < depth) { parentId = r.id; break }
+            }
+            var beforeId: String? = null
+            for (i in b until rows.size) {
+                val r = rows[i]
+                if (r.kind != InsertRowKind.Task || r.depth < depth) break
+                if (r.depth == depth) { beforeId = r.id; break }
+            }
+            InsertTarget.Task(above.sectionId, parentId, depth, afterId, beforeId, depth == above.depth + 1)
+        }
+    }
+}
+
+/**
+ * The sortOrder for a row placed right after the sibling with `afterOrder`
+ * (null: before all of them), given every sibling's sortOrder, shown or not.
+ */
+fun insertOrder(afterOrder: Double?, siblingOrders: Collection<Double>): Double =
+    if (afterOrder == null) orderBetween(null, siblingOrders.minOrNull())
+    else orderBetween(afterOrder, siblingOrders.filter { it > afterOrder }.minOrNull())

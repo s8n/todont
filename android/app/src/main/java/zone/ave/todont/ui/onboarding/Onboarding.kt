@@ -2,17 +2,18 @@ package zone.ave.todont.ui.onboarding
 
 import android.app.Activity
 import android.os.Build
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
@@ -32,7 +33,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -127,38 +136,45 @@ fun OnboardingScreen(app: App) {
     // Coming back with a server already known (signed out, or a session that ended): look it up straight away.
     LaunchedEffect(Unit) { if (step == "connect" && info == null) run { connect() } }
 
+    val uriHandler = LocalUriHandler.current
+    // Loose text is set 4dp in from the fields and buttons it sits with, like a Material field's own label.
+    val inset = Modifier.padding(horizontal = 4.dp)
+    fun continueFromServer() {
+        if (!busy && server.isNotBlank()) run { if (connect() != null) step = "connect" }
+    }
+
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(
-            Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Column(Modifier.widthIn(max = 440.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Spacer(Modifier.height(32.dp))
-                Wordmark()
+        Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(
+                Modifier.weight(1f).widthIn(max = 440.dp).verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, top = 40.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Wordmark(inset.padding(bottom = 12.dp))
                 when (step) {
                     "server" -> {
-                        Text("Where is your todont server?", style = MaterialTheme.typography.titleMedium)
+                        Text("Where is your todont server?", inset, style = MaterialTheme.typography.titleMedium)
                         OutlinedTextField(
                             server, { server = it }, label = { Text("Server address") }, placeholder = { Text("todo.example.org") }, singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, capitalization = KeyboardCapitalization.None),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, capitalization = KeyboardCapitalization.None, imeAction = ImeAction.Go),
+                            keyboardActions = KeyboardActions(onAny = { continueFromServer() }),
                             modifier = Modifier.fillMaxWidth(),
                         )
-                        AccentButton("Continue", { run { if (connect() != null) step = "connect" } }, enabled = !busy && server.isNotBlank())
+                        AccentButton("Continue", { continueFromServer() }, enabled = !busy && server.isNotBlank())
                     }
                     "connect" -> {
                         val i = info
                         if (i == null) {
-                            Text(server, style = MaterialTheme.typography.bodyMedium, color = extra.muted)
+                            Text(server, inset, style = MaterialTheme.typography.bodyMedium, color = extra.muted)
                             AccentButton("Connect", { run { connect() } }, enabled = !busy)
                         } else if (i.needsSetup) {
-                            Text("Set up ${i.name}", style = MaterialTheme.typography.titleMedium)
-                            Text("This server has no accounts yet. Enter its setup token (the SETUP_TOKEN secret) to create the first one.", color = extra.muted)
+                            Text("Set up ${i.name}", inset, style = MaterialTheme.typography.titleMedium)
+                            Text("This server has no accounts yet. Enter its setup token (the SETUP_TOKEN secret) to create the first one.", inset, color = extra.muted)
                             OutlinedTextField(token, { token = it }, label = { Text("Setup token") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                             OutlinedTextField(name, { name = it }, label = { Text("Your name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                             AccentButton("Create account with a passkey", { run { register(server, token.trim(), name) } }, enabled = !busy && token.isNotBlank() && name.isNotBlank())
                         } else {
-                            Text("Sign in to ${i.name}", style = MaterialTheme.typography.titleMedium)
-                            Text(server, style = MaterialTheme.typography.bodySmall, color = extra.muted)
+                            Text("Sign in to ${i.name}", inset, style = MaterialTheme.typography.titleMedium)
+                            Text(server, inset, style = MaterialTheme.typography.bodySmall, color = extra.muted)
                             AccentButton("Sign in with a passkey", {
                                 run {
                                     val opts = app.api.loginOptions(server)
@@ -173,8 +189,8 @@ fun OnboardingScreen(app: App) {
                         TextButton({ step = "server"; info = null; error = null }) { Text("Use a different server") }
                     }
                     "invite" -> {
-                        Text("Invite or reset link", style = MaterialTheme.typography.titleMedium)
-                        Text("Paste the link you were sent. It looks like https://…/enroll#tde_…", color = extra.muted)
+                        Text("Invite or reset link", inset, style = MaterialTheme.typography.titleMedium)
+                        Text("Paste the link you were sent. It looks like https://…/enroll#tde_…", inset, color = extra.muted)
                         OutlinedTextField(token, { token = it; inviteKind = null }, label = { Text("Link or token") }, modifier = Modifier.fillMaxWidth(), maxLines = 3)
                         if (inviteKind == null) {
                             AccentButton("Continue", {
@@ -189,15 +205,15 @@ fun OnboardingScreen(app: App) {
                             if (inviteKind == "invite" && inviteName == null) {
                                 OutlinedTextField(name, { name = it }, label = { Text("Choose a name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                             } else {
-                                Text(if (inviteKind == "reset") "This adds a new passkey to the account \"$inviteName\"." else "You are joining as \"$inviteName\".")
+                                Text(if (inviteKind == "reset") "This adds a new passkey to the account \"$inviteName\"." else "You are joining as \"$inviteName\".", modifier = inset)
                             }
                             AccentButton("Create a passkey", { run { register(server, enrollToken(token), name.ifBlank { null }) } }, enabled = !busy && (inviteName != null || name.isNotBlank()))
                         }
                         TextButton({ step = "connect"; error = null }) { Text("Back") }
                     }
                     "recover" -> {
-                        Text("Recover an account", style = MaterialTheme.typography.titleMedium)
-                        Text("A recovery code lets you add a new passkey. Each code works once.", color = extra.muted)
+                        Text("Recover an account", inset, style = MaterialTheme.typography.titleMedium)
+                        Text("A recovery code lets you add a new passkey. Each code works once.", inset, color = extra.muted)
                         OutlinedTextField(name, { name = it }, label = { Text("Account name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(
                             code, { code = it }, label = { Text("Recovery code") }, placeholder = { Text("abcd-efgh-jkmn") }, singleLine = true,
@@ -212,10 +228,10 @@ fun OnboardingScreen(app: App) {
                         TextButton({ step = "connect"; error = null }) { Text("Back") }
                     }
                     "codes" -> {
-                        Text("Your recovery codes", style = MaterialTheme.typography.titleMedium)
-                        Text("Keep these somewhere safe. If you lose every passkey, one of them gets you back in. They are not shown again.", color = extra.muted)
+                        Text("Your recovery codes", inset, style = MaterialTheme.typography.titleMedium)
+                        Text("Keep these somewhere safe. If you lose every passkey, one of them gets you back in. They are not shown again.", inset, color = extra.muted)
                         SelectionContainer {
-                            Column {
+                            Column(inset) {
                                 for (c in codes) Text(c, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(vertical = 2.dp))
                             }
                         }
@@ -224,9 +240,25 @@ fun OnboardingScreen(app: App) {
                         }, enabled = !busy)
                     }
                 }
-                if (busy) Text("Working…", color = extra.muted, style = MaterialTheme.typography.bodySmall)
-                error?.let { Text(it, color = extra.danger, style = MaterialTheme.typography.bodyMedium) }
+                if (busy) Text("Working…", inset, color = extra.muted, style = MaterialTheme.typography.bodyMedium)
+                error?.let { Text(it, inset, color = extra.danger, style = MaterialTheme.typography.bodyMedium) }
+            }
+            if (step == "server") {
+                val text = buildAnnotatedString {
+                    append("Don't have a todont instance yet? See ")
+                    withStyle(SpanStyle(color = extra.link, textDecoration = TextDecoration.Underline)) { append("the repo") }
+                    append(" for setup instructions.")
+                }
+                Text(
+                    text, style = MaterialTheme.typography.bodyMedium, color = extra.muted,
+                    modifier = Modifier.widthIn(max = 440.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+                        .clip(MaterialTheme.shapes.small)
+                        .clickable(onClickLabel = "Open the todont repository", role = Role.Button) { runCatching { uriHandler.openUri(REPO_URL) } }
+                        .heightIn(min = 44.dp).padding(horizontal = 12.dp, vertical = 10.dp),
+                )
             }
         }
     }
 }
+
+private const val REPO_URL = "https://github.com/s8n/todont"

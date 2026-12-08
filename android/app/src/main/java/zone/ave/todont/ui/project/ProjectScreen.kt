@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
@@ -17,6 +18,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,35 +29,68 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ViewList
+import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Archive
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.ChevronLeft
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.NotificationsNone
+import androidx.compose.material.icons.outlined.Star
+import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.ViewKanban
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import kotlin.math.roundToInt
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextOverflow
@@ -61,9 +99,29 @@ import zone.ave.todont.data.Project
 import zone.ave.todont.data.Section
 import zone.ave.todont.data.Snapshot
 import zone.ave.todont.data.Task
+import zone.ave.todont.logic.addDays
+import zone.ave.todont.logic.addMonths
+import zone.ave.todont.logic.InsertRow
+import zone.ave.todont.logic.InsertRowKind
+import zone.ave.todont.logic.InsertTarget
 import zone.ave.todont.logic.bySortOrder
+import zone.ave.todont.logic.insertOrder
+import zone.ave.todont.logic.insertTarget
+import zone.ave.todont.logic.parts
+import zone.ave.todont.logic.startOfWeek
+import zone.ave.todont.logic.weekday
+import zone.ave.todont.notify.ReminderMode
 import zone.ave.todont.logic.orderBetween
+import zone.ave.todont.ui.common.AddTaskRow
+import zone.ave.todont.ui.common.AppMenu
 import zone.ave.todont.ui.common.ConfirmDialog
+import zone.ave.todont.ui.common.LEVEL_INDENT
+import zone.ave.todont.ui.common.EmptyState
+import zone.ave.todont.ui.common.GroupHeader
+import zone.ave.todont.ui.common.MenuDivider
+import zone.ave.todont.ui.common.MenuItem
+import zone.ave.todont.ui.common.SheetTitle
+import zone.ave.todont.ui.common.SwitchRow
 import zone.ave.todont.ui.common.StruckTitle
 import zone.ave.todont.ui.common.TaskCheckbox
 import zone.ave.todont.ui.common.TaskMeta
@@ -73,6 +131,7 @@ import zone.ave.todont.ui.main.LocalUi
 import zone.ave.todont.ui.main.Sheet
 import zone.ave.todont.ui.main.Ui
 import zone.ave.todont.ui.theme.extra
+import zone.ave.todont.ui.views.dayTitle
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.put
@@ -133,12 +192,15 @@ private fun buildLines(s: Snapshot, projectId: String, showCompleted: Boolean, l
 fun ProjectScreen(projectId: String, s: Snapshot, today: String) {
     val project = s.project(projectId) ?: return
     val ui = LocalUi.current
-    val showCompleted = s.myMembers[projectId]?.showCompleted == true
+    val showCompleted = project.showCompleted
     if (project.view == "board") {
         BoardView(project, s, today, showCompleted)
         return
     }
-    // "calendar" has no layout of its own here yet and shows as a list.
+    if (project.view == "calendar") {
+        CalendarView(project, s, today, showCompleted)
+        return
+    }
     val lingering = ui.lingering.keys.toSet()
     val built = remember(s, projectId, showCompleted, lingering) { buildLines(s, projectId, showCompleted, lingering) }
     // While a row is being dragged the list on screen runs ahead of the data.
@@ -154,6 +216,70 @@ fun ProjectScreen(projectId: String, s: Snapshot, today: String) {
         EmptyState(if (project.isInbox) "Nothing in your inbox." else "No tasks here yet.", "Tap + to add one.")
         return
     }
+
+    // The add button dragged into the list: a guide shows where the new task (or section) would go.
+    val density = LocalDensity.current
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    var extent by remember { mutableStateOf(IntSize.Zero) }
+    val tracker = remember { DepthTracker() }
+    val drag = ui.fabDrag
+    val guide: InsertGuide? = if (drag == null) null else with(density) {
+        // The guide sits above the finger, where it can be seen.
+        val x = drag.x - origin.x
+        val y = drag.y - origin.y - 44.dp.toPx()
+        val items = listState.layoutInfo.visibleItemsInfo
+        if (items.isEmpty() || x < 0 || x > extent.width || y < 0 || y > extent.height) null
+        else {
+            var boundary = items.last().index + 1
+            var at = items.last().offset + items.last().size
+            for (item in items) {
+                if (y < item.offset + item.size / 2) { boundary = item.index; at = item.offset; break }
+            }
+            val pastEnd = boundary >= lines.size && y > at + 28.dp.toPx()
+            val shift = tracker.shift(boundary, x, LEVEL_INDENT.toPx())
+            val target = insertTarget(lines.map { it.toInsertRow() }, boundary, shift, pastEnd)
+            if (target is InsertTarget.Task) (lines.getOrNull(boundary - 1) as? Line.Item)?.let { tracker.settle(target.depth - it.depth, x, LEVEL_INDENT.toPx()) }
+            InsertGuide(target, if (pastEnd) at + 14.dp.toPx() else at.toFloat())
+        }
+    }
+    val kind = when (val t = guide?.target) { null -> ""; is InsertTarget.Section -> "section"; is InsertTarget.Task -> if (t.asSubtask) "subtask" else "task" }
+    LaunchedEffect(kind) { if (kind.isNotEmpty()) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+    val latestGuide by rememberUpdatedState(guide)
+    val latest by rememberUpdatedState(s)
+    DisposableEffect(projectId) {
+        ui.fabDropHandler = {
+            val s = latest
+            when (val t = latestGuide?.target) {
+                null -> {}
+                is InsertTarget.Task -> {
+                    val siblings = if (t.parentId != null) s.children[t.parentId].orEmpty() else s.topLevel(projectId, t.sectionId)
+                    val order = insertOrder(siblings.firstOrNull { it.id == t.afterId }?.sortOrder, siblings.map { it.sortOrder })
+                    ui.sheet = Sheet.QuickAdd(projectId, t.sectionId, t.parentId, sortOrder = order)
+                }
+                is InsertTarget.Section -> {
+                    val sections = s.sections(projectId)
+                    val after = sections.firstOrNull { it.id == t.afterId }?.sortOrder
+                    // With no section to go after, the new one simply comes last.
+                    ui.sheet = Sheet.EditSection(projectId, null, sortOrder = after?.let { insertOrder(it, sections.map { sec -> sec.sortOrder }) })
+                }
+            }
+        }
+        onDispose { ui.fabDropHandler = null }
+    }
+    // Near the top or bottom edge the list scrolls under the finger.
+    LaunchedEffect(drag != null) {
+        if (drag == null) return@LaunchedEffect
+        val edge = with(density) { 88.dp.toPx() }
+        val fastest = with(density) { 12.dp.toPx() }
+        while (true) {
+            withFrameNanos { }
+            val y = (ui.fabDrag ?: break).y - origin.y
+            if (y in 0f..edge) listState.scrollBy(-fastest * (1 - y / edge))
+            else if (y in (extent.height - edge)..extent.height.toFloat()) listState.scrollBy(fastest * (1 - (extent.height - y) / edge))
+        }
+    }
+
+    Box(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInRoot(); extent = it.size }) {
     LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 96.dp)) {
         items(lines, key = { it.key }) { line ->
             ReorderableItem(reorder, key = line.key, enabled = line is Line.Item) { dragging ->
@@ -183,6 +309,68 @@ fun ProjectScreen(projectId: String, s: Snapshot, today: String) {
                     )
                 }
             }
+        }
+    }
+    if (guide != null) InsertGuideLine(guide)
+    }
+}
+
+private class InsertGuide(val target: InsertTarget, val y: Float)
+
+/**
+ * Turns sideways movement into levels. The count starts over at each new
+ * place in the list, and never runs past what that place allows, so a small
+ * move back the other way always takes effect at once.
+ */
+private class DepthTracker {
+    private var boundary = -1
+    private var anchor = 0f
+
+    fun shift(at: Int, x: Float, step: Float): Int {
+        if (at != boundary) { boundary = at; anchor = x }
+        return ((x - anchor) / step).toInt()
+    }
+
+    /** `shift` is what the position allowed; anything the finger moved beyond it is forgotten. */
+    fun settle(shift: Int, x: Float, step: Float) {
+        if (((x - anchor) / step).toInt() != shift) anchor = x - shift * step
+    }
+}
+
+private fun Line.toInsertRow(): InsertRow = when (this) {
+    is Line.Head -> InsertRow(InsertRowKind.Section, section.id, collapsed = section.collapsed)
+    is Line.Item -> InsertRow(InsertRowKind.Task, task.id, depth, task.sectionId)
+    is Line.Add -> InsertRow(InsertRowKind.AddTask, sectionId = sectionId)
+}
+
+/**
+ * The line that shows where the dragged add button would put something: thin
+ * and indented to its depth for a task, thick, full-width and labelled for a
+ * new section.
+ */
+@Composable
+private fun InsertGuideLine(guide: InsertGuide) {
+    val accent = extra.accent
+    when (val t = guide.target) {
+        is InsertTarget.Task -> Box(
+            Modifier.fillMaxSize().drawBehind {
+                // Starts where a checkbox of that depth starts: for a subtask, under the title of the row above.
+                val x = (16.dp + LEVEL_INDENT * t.depth).toPx()
+                drawCircle(accent, 4.dp.toPx(), Offset(x + 4.dp.toPx(), guide.y))
+                drawLine(accent, Offset(x + 4.dp.toPx(), guide.y), Offset(size.width - 16.dp.toPx(), guide.y), strokeWidth = 2.5.dp.toPx(), cap = StrokeCap.Round)
+            },
+        )
+        is InsertTarget.Section -> Box(
+            Modifier.fillMaxSize().drawBehind {
+                drawLine(accent, Offset(16.dp.toPx(), guide.y), Offset(size.width - 16.dp.toPx(), guide.y), strokeWidth = 5.dp.toPx(), cap = StrokeCap.Round)
+            },
+        ) {
+            Text(
+                "Add section", style = MaterialTheme.typography.labelLarge, color = extra.onAccent,
+                modifier = Modifier.align(Alignment.TopCenter)
+                    .offset { IntOffset(0, (guide.y - 14.dp.toPx()).roundToInt()) }
+                    .height(28.dp).clip(RoundedCornerShape(14.dp)).background(accent).padding(horizontal = 12.dp).wrapContentHeight(),
+            )
         }
     }
 }
@@ -225,36 +413,13 @@ private fun dropped(ui: Ui, lines: List<Line>, at: Int) {
 }
 
 @Composable
-fun EmptyState(title: String, hint: String) {
-    Column(Modifier.fillMaxSize().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Spacer(Modifier.size(64.dp))
-        Text(title, style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.size(4.dp))
-        Text(hint, style = MaterialTheme.typography.bodyMedium, color = extra.muted)
-    }
-}
-
-@Composable
-private fun AddTaskRow(onClick: () -> Unit) {
-    Row(
-        // The plus sits under the checkboxes and the words under the task titles.
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 17.dp, top = 9.dp, bottom = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(Icons.Outlined.Add, null, Modifier.size(18.dp), tint = extra.accentText)
-        Spacer(Modifier.width(11.dp))
-        Text("Add task", style = MaterialTheme.typography.bodyLarge, color = extra.muted)
-    }
-}
-
-@Composable
 private fun SectionMenu(section: Section, expanded: Boolean, onDismiss: () -> Unit) {
     val ui = LocalUi.current
     var confirm by remember { mutableStateOf(false) }
-    DropdownMenu(expanded, onDismiss) {
-        DropdownMenuItem({ Text("Add task") }, { onDismiss(); ui.sheet = Sheet.QuickAdd(section.projectId, section.id) })
-        DropdownMenuItem({ Text("Rename") }, { onDismiss(); ui.sheet = Sheet.EditSection(section.projectId, section.id) })
-        DropdownMenuItem({ Text("Delete", color = extra.danger) }, { onDismiss(); confirm = true })
+    AppMenu(expanded, onDismiss) {
+        MenuItem("Add task", Icons.Outlined.Add) { onDismiss(); ui.sheet = Sheet.QuickAdd(section.projectId, section.id) }
+        MenuItem("Rename", Icons.Outlined.Edit) { onDismiss(); ui.sheet = Sheet.EditSection(section.projectId, section.id) }
+        MenuItem("Delete", Icons.Outlined.Delete, danger = true) { onDismiss(); confirm = true }
     }
     if (confirm) {
         ConfirmDialog("Delete \"${section.name}\"?", "Its tasks are deleted with it.", "Delete", { confirm = false }) {
@@ -316,7 +481,7 @@ private fun BoardCard(task: Task, s: Snapshot, today: String) {
             ),
     ) {
         TaskCheckbox(task.completedAt != null, task.priority, { ui.toggleComplete(task) })
-        Column(Modifier.weight(1f).padding(top = 9.dp, bottom = 10.dp, end = 12.dp)) {
+        Column(Modifier.weight(1f).padding(top = 8.5.dp, bottom = 10.5.dp, end = 12.dp)) {
             StruckTitle(task.title, task.completedAt != null, MaterialTheme.typography.bodyLarge)
             if (task.description.isNotBlank()) {
                 Text(
@@ -324,7 +489,7 @@ private fun BoardCard(task: Task, s: Snapshot, today: String) {
                     style = MaterialTheme.typography.bodyMedium, color = extra.muted, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
             }
-            TaskMeta(task, s, today, showProject = false, Modifier.padding(top = 2.dp))
+            TaskMeta(task, s, today, showProject = false, Modifier.padding(top = 3.dp))
         }
     }
 }
@@ -415,14 +580,161 @@ private fun BoardView(project: Project, s: Snapshot, today: String, showComplete
     }
 }
 
+// ---- calendar ----------------------------------------------------------------
+
+private val MONTHS = listOf("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
+private val DOW = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+
+/**
+ * A month of the project's dated tasks. Each day shows a dot per task (up to
+ * three); tapping a day lists its tasks underneath, with "Add task" for that
+ * day. Tasks without a date follow, so nothing in the project is out of reach.
+ */
+@Composable
+private fun CalendarView(project: Project, s: Snapshot, today: String, showCompleted: Boolean) {
+    val ui = LocalUi.current
+    var month by rememberSaveable(project.id) { mutableStateOf(today.substring(0, 7) + "-01") }
+    var selected by rememberSaveable(project.id) { mutableStateOf(today) }
+    val lingering = ui.lingering.keys.toSet()
+    val all = remember(s, project.id, showCompleted, lingering) { s.tasksByProject[project.id].orEmpty().filter { visible(it, showCompleted, lingering) } }
+    val byDay = remember(all) { all.filter { it.dueDate != null }.groupBy { it.dueDate!! } }
+    val undated = remember(all) { all.filter { it.dueDate == null && it.parentId == null }.sortedWith(bySortOrder) }
+    val weekStart = s.weekStart.coerceIn(0, 6)
+    val cells = remember(month, weekStart) {
+        var start = startOfWeek(month)
+        if (weekStart > 0) start = addDays(start, weekStart - if (weekday(month) < weekStart) 7 else 0)
+        val days = (0 until 42).map { addDays(start, it) }
+        // Drop the sixth week when the month fits in five.
+        if (days[35].startsWith(month.substring(0, 7))) days else days.take(35)
+    }
+    val p = parts(month)
+    val dayTasks = byDay[selected].orEmpty().sortedWith(compareBy<Task> { it.completedAt != null }.thenBy { it.dueTime ?: "99:99" }.thenBy { it.priority }.thenBy { it.sortOrder })
+
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
+        item(key = "head") {
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("${MONTHS[p.m - 1]} ${p.y}", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                TextButton({ month = today.substring(0, 7) + "-01"; selected = today }) { Text("Today", style = MaterialTheme.typography.bodyLarge, color = extra.muted) }
+                IconButton({ month = addMonths(month, -1) }) { Icon(Icons.Outlined.ChevronLeft, "Previous month", tint = extra.muted) }
+                IconButton({ month = addMonths(month, 1) }) { Icon(Icons.Outlined.ChevronRight, "Next month", tint = extra.muted) }
+            }
+        }
+        item(key = "grid") {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                Row(Modifier.fillMaxWidth().padding(bottom = 2.dp)) {
+                    for (i in 0 until 7) {
+                        Text(
+                            DOW[(i + weekStart) % 7], Modifier.weight(1f), style = MaterialTheme.typography.labelSmall,
+                            color = extra.muted, textAlign = TextAlign.Center,
+                        )
+                    }
+                }
+                for (week in cells.chunked(7)) {
+                    Row(Modifier.fillMaxWidth()) {
+                        for (day in week) {
+                            val list = byDay[day].orEmpty()
+                            val inMonth = day.startsWith(month.substring(0, 7))
+                            val isSelected = day == selected
+                            Column(
+                                Modifier.weight(1f).height(50.dp).padding(2.dp).clip(RoundedCornerShape(10.dp))
+                                    .background(if (isSelected) extra.raised else Color.Transparent)
+                                    .then(if (day == today) Modifier.border(1.dp, extra.accentText, RoundedCornerShape(10.dp)) else Modifier)
+                                    .clickable(onClickLabel = "Show this day") { selected = day; if (!inMonth) month = day.substring(0, 7) + "-01" },
+                                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+                            ) {
+                                Text(
+                                    "${parts(day).d}",
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = if (day == today) FontWeight(700) else FontWeight(400)),
+                                    color = if (day == today) extra.accentText else if (inMonth) MaterialTheme.colorScheme.onSurface else extra.muted.copy(alpha = 0.55f),
+                                )
+                                Row(Modifier.height(7.dp).padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    for (t in list.take(3)) {
+                                        Box(Modifier.size(5.dp).clip(CircleShape).background(if (t.completedAt != null) extra.p4 else if (t.priority < 4) extra.priority(t.priority) else extra.muted))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        item(key = "day") { GroupHeader(dayTitle(selected, today), count = dayTasks.size.takeIf { it > 0 }) }
+        items(dayTasks, key = { it.id }) { TaskRow(it, s, today) }
+        item(key = "add") { AddTaskRow { ui.sheet = Sheet.QuickAdd(project.id, dueDate = selected) } }
+        if (undated.isNotEmpty()) {
+            item(key = "nodate") { GroupHeader("No date", count = undated.count { it.completedAt == null }) }
+            items(undated, key = { "u" + it.id }) { TaskRow(it, s, today) }
+        }
+    }
+}
+
 // ---- top bar actions -----------------------------------------------------------
+
+private class LayoutChoice(val view: String, val label: String, val icon: ImageVector)
+
+private val LAYOUTS = listOf(
+    LayoutChoice("list", "List", Icons.AutoMirrored.Outlined.ViewList),
+    LayoutChoice("board", "Board", Icons.Outlined.ViewKanban),
+    LayoutChoice("calendar", "Calendar", Icons.Outlined.CalendarMonth),
+)
+
+/** The dialogs that stand between "Delete project" or "Leave project" and the deed. `ask` is "delete", "leave" or "". */
+@Composable
+private fun ProjectConfirm(project: Project, s: Snapshot, ask: String, onDismiss: () -> Unit) {
+    val ui = LocalUi.current
+    when (ask) {
+        "delete" -> ConfirmDialog(
+            "Delete \"${project.name}\"?",
+            "All of its sections and tasks are deleted" + (if (s.isShared(project.id)) " for every member." else "."),
+            "Delete", onDismiss,
+        ) { ui.edit { ui.app.actions.deleteProject(project.id) } }
+        "leave" -> ConfirmDialog("Leave \"${project.name}\"?", "You will no longer see this project.", "Leave", onDismiss) {
+            ui.edit { ui.app.actions.leaveProject(project.id) }
+        }
+    }
+}
+
+private fun archive(ui: Ui, project: Project) = ui.edit {
+    ui.app.actions.updateProject(project.id) { put("archivedAt", JsonPrimitive(System.currentTimeMillis())) }
+    ui.say("\"${project.name}\" archived. Find it under Projects.")
+}
+
+private fun duplicateProject(ui: Ui, project: Project) = ui.edit {
+    ui.app.actions.duplicateProject(project.id)?.let { ui.openProject(it) }
+}
+
+/** What can be done to a project from its row in Browse (long press). */
+@Composable
+fun ProjectRowMenu(project: Project, s: Snapshot, expanded: Boolean, onDismiss: () -> Unit) {
+    val ui = LocalUi.current
+    var ask by remember { mutableStateOf("") }
+    val favorite = s.myMembers[project.id]?.favorite == true
+    val shared = s.isShared(project.id)
+    AppMenu(expanded, onDismiss) {
+        @Composable
+        fun item(text: String, icon: ImageVector, danger: Boolean = false, onClick: () -> Unit) =
+            MenuItem(text, icon, danger) { onDismiss(); onClick() }
+
+        item(if (favorite) "Remove from favorites" else "Add to favorites", if (favorite) Icons.Outlined.Star else Icons.Outlined.StarBorder) {
+            ui.edit { ui.app.actions.updateMembership(project.id) { put("favorite", !favorite) } }
+        }
+        item("Edit", Icons.Outlined.Edit) { ui.sheet = Sheet.EditProject(project.id) }
+        item(if (shared) "Members" else "Share", if (shared) Icons.Outlined.Group else Icons.Outlined.PersonAdd) { ui.sheet = Sheet.Members(project.id) }
+        if (shared) item("Notifications…", Icons.Outlined.NotificationsNone) { ui.sheet = Sheet.ProjectNotify(project.id) }
+        item("Duplicate project", Icons.Outlined.ContentCopy) { duplicateProject(ui, project) }
+        MenuDivider()
+        item("Archive", Icons.Outlined.Archive) { archive(ui, project) }
+        if (project.ownerId == s.userId) item("Delete", Icons.Outlined.Delete, danger = true) { ask = "delete" }
+        else item("Leave", Icons.AutoMirrored.Outlined.Logout, danger = true) { ask = "leave" }
+    }
+    ProjectConfirm(project, s, ask) { ask = "" }
+}
 
 @Composable
 fun ProjectActions(project: Project, s: Snapshot) {
     val ui = LocalUi.current
     var menu by remember { mutableStateOf(false) }
-    var confirmDelete by remember { mutableStateOf(false) }
-    var confirmLeave by remember { mutableStateOf(false) }
+    var ask by remember { mutableStateOf("") }
     val member = s.myMembers[project.id]
     val owner = project.ownerId == s.userId
     if (!project.isInbox) {
@@ -430,58 +742,103 @@ fun ProjectActions(project: Project, s: Snapshot) {
             Icon(if (s.isShared(project.id)) Icons.Outlined.Group else Icons.Outlined.PersonAdd, if (s.isShared(project.id)) "Members" else "Share")
         }
     }
-    IconButton({ ui.edit { ui.app.actions.updateProject(project.id) { put("view", if (project.view == "board") "list" else "board") } } }) {
-        if (project.view == "board") Icon(Icons.AutoMirrored.Outlined.ViewList, "View as list") else Icon(Icons.Outlined.ViewKanban, "View as board")
-    }
+    val layout = LAYOUTS.firstOrNull { it.view == project.view } ?: LAYOUTS[0]
+    IconButton({ ui.sheet = Sheet.Layout(project.id) }) { Icon(layout.icon, "Layout: ${layout.label}") }
     Box {
         IconButton({ menu = true }) { Icon(Icons.Outlined.MoreVert, "Project actions") }
-        DropdownMenu(menu, { menu = false }) {
+        AppMenu(menu, { menu = false }) {
             @Composable
-            fun item(text: String, danger: Boolean = false, onClick: () -> Unit) =
-                DropdownMenuItem({ Text(text, color = if (danger) extra.danger else MaterialTheme.colorScheme.onSurface) }, { menu = false; onClick() })
+            fun item(text: String, icon: ImageVector, danger: Boolean = false, onClick: () -> Unit) =
+                MenuItem(text, icon, danger) { menu = false; onClick() }
 
-            item("Add section") { ui.sheet = Sheet.EditSection(project.id, null) }
-            item(if (member?.showCompleted == true) "Hide completed tasks" else "Show completed tasks") {
-                ui.edit { ui.app.actions.updateMembership(project.id) { put("showCompleted", member?.showCompleted != true) } }
-            }
-            HorizontalDivider()
+            item("Add section", Icons.Outlined.Add) { ui.sheet = Sheet.EditSection(project.id, null) }
             if (!project.isInbox) {
-                item("Edit project") { ui.sheet = Sheet.EditProject(project.id) }
-                item(if (member?.favorite == true) "Remove from favorites" else "Add to favorites") {
+                item("Edit project", Icons.Outlined.Edit) { ui.sheet = Sheet.EditProject(project.id) }
+                item(if (member?.favorite == true) "Remove from favorites" else "Add to favorites", if (member?.favorite == true) Icons.Outlined.Star else Icons.Outlined.StarBorder) {
                     ui.edit { ui.app.actions.updateMembership(project.id) { put("favorite", member?.favorite != true) } }
                 }
+                item("Duplicate project", Icons.Outlined.ContentCopy) { duplicateProject(ui, project) }
             }
-            item("Activity") { ui.go(zone.ave.todont.ui.main.Screen.Activity(project.id)) }
+            MenuDivider()
+            item("Notifications…", Icons.Outlined.NotificationsNone) { ui.sheet = Sheet.ProjectNotify(project.id) }
+            item("Activity", Icons.Outlined.History) { ui.go(zone.ave.todont.ui.main.Screen.Activity(project.id)) }
             if (!project.isInbox) {
-                HorizontalDivider()
-                item("Archive") {
-                    ui.edit {
-                        ui.app.actions.updateProject(project.id) { put("archivedAt", JsonPrimitive(System.currentTimeMillis())) }
-                        ui.say("\"${project.name}\" archived. Find it under Projects.")
-                    }
-                }
-                if (owner) item("Delete project", danger = true) { confirmDelete = true }
-                else item("Leave project", danger = true) { confirmLeave = true }
+                MenuDivider()
+                item("Archive", Icons.Outlined.Archive) { archive(ui, project) }
+                if (owner) item("Delete project", Icons.Outlined.Delete, danger = true) { ask = "delete" }
+                else item("Leave project", Icons.AutoMirrored.Outlined.Logout, danger = true) { ask = "leave" }
             }
         }
     }
-    if (confirmDelete) {
-        ConfirmDialog(
-            "Delete \"${project.name}\"?",
-            "All of its sections and tasks are deleted" + (if (s.isShared(project.id)) " for every member." else "."),
-            "Delete", { confirmDelete = false },
-        ) { ui.edit { ui.app.actions.deleteProject(project.id) } }
-    }
-    if (confirmLeave) {
-        ConfirmDialog("Leave \"${project.name}\"?", "You will no longer see this project.", "Leave", { confirmLeave = false }) {
-            ui.edit { ui.app.actions.leaveProject(project.id) }
+    ProjectConfirm(project, s, ask) { ask = "" }
+}
+
+/**
+ * How a project is shown: its layout, and whether completed tasks are
+ * listed. Both are fields of the project, so they change for every member.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LayoutSheet(projectId: String, s: Snapshot, onDismiss: () -> Unit) {
+    val ui = LocalUi.current
+    val project = s.project(projectId) ?: return
+    ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 16.dp)) {
+            SheetTitle("Layout")
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (l in LAYOUTS) {
+                    val on = project.view == l.view || (l.view == "list" && LAYOUTS.none { it.view == project.view })
+                    val shape = RoundedCornerShape(12.dp)
+                    Column(
+                        Modifier.weight(1f).height(76.dp).clip(shape)
+                            .background(if (on) extra.raised else Color.Transparent)
+                            .border(if (on) 1.5.dp else 1.dp, if (on) extra.accentText else MaterialTheme.colorScheme.outline, shape)
+                            .selectable(on, role = Role.RadioButton) { ui.edit { ui.app.actions.updateProject(projectId) { put("view", l.view) } } },
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+                    ) {
+                        Icon(l.icon, null, Modifier.size(22.dp), tint = if (on) extra.accentText else extra.muted)
+                        Spacer(Modifier.height(6.dp))
+                        Text(l.label, style = MaterialTheme.typography.bodyMedium, color = if (on) MaterialTheme.colorScheme.onSurface else extra.muted)
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            SwitchRow("Show completed tasks", "", project.showCompleted) { v ->
+                ui.edit { ui.app.actions.updateProject(projectId) { put("showCompleted", v) } }
+            }
+            if (s.isShared(projectId)) {
+                Text(
+                    "Both belong to the project: changing them changes it for every member.",
+                    style = MaterialTheme.typography.bodySmall, color = extra.muted, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                )
+            }
         }
     }
 }
 
+/** The two notifications a member can ask for per project. They are that member's own choice. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AvatarLetter(name: String, modifier: Modifier = Modifier) {
-    Box(modifier.size(32.dp).clip(CircleShape).background(extra.raised), contentAlignment = Alignment.Center) {
-        Text(name.take(1).uppercase(), style = MaterialTheme.typography.titleSmall)
+fun ProjectNotifySheet(projectId: String, s: Snapshot, onDismiss: () -> Unit) {
+    val ui = LocalUi.current
+    val project = s.project(projectId) ?: return
+    val member = s.myMembers[projectId]
+    ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 16.dp)) {
+            SheetTitle("Notifications for ${project.name}")
+            Text("Notify me when, in this project:", style = MaterialTheme.typography.bodyMedium, color = extra.muted, modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 4.dp))
+            SwitchRow("A task is added", "", member?.notifyAdded == true) { v ->
+                ui.edit { ui.app.actions.updateMembership(projectId) { put("notifyAdded", v) } }
+            }
+            SwitchRow("A task is completed", "", member?.notifyCompleted == true) { v ->
+                ui.edit { ui.app.actions.updateMembership(projectId) { put("notifyCompleted", v) } }
+            }
+            Text(
+                "You are not told about what you do yourself. " +
+                    if (ui.app.reminders.mode == ReminderMode.UnifiedPush) "These arrive through UnifiedPush."
+                    else "These are sent as push messages, which this phone only receives with UnifiedPush (Settings, Reminders).",
+                style = MaterialTheme.typography.bodySmall, color = extra.muted, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+            )
+        }
     }
 }
