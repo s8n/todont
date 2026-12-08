@@ -305,7 +305,18 @@ export interface RestoreOp {
   table: 'tasks';
   id: string;
 }
-export type Op = PutOp | DelOp | RestoreOp;
+/**
+ * Complete a task. A recurring task moves to its next date instead and stays
+ * open; `today` is the completing user's local date, which decides that date.
+ */
+export interface CompleteOp {
+  op: 'complete';
+  table: 'tasks';
+  id: string;
+  at: number;
+  today: string;
+}
+export type Op = PutOp | DelOp | RestoreOp | CompleteOp;
 
 export interface SyncRequest {
   /** Stable id of this client install; pairs with mutation ids for idempotency. */

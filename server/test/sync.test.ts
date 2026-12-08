@@ -1,0 +1,233 @@
+import { describe, expect, it } from 'vitest';
+import { duplicateOps, childrenIndex, memberId, newId, type Task } from '@todont/shared';
+import { E, api, del, json, makeUser, put, rows, syncOps } from './helpers';
+
+describe('sync', () => {
+  it('gives a new user their inbox', async () => {
+    const u = await makeUser('ave');
+    const r = await syncOps(u);
+    expect(r.reset).toBe(false);
+    expect(r.changes.projects).toHaveLength(1);
+    expect(r.changes.projects![0]).toMatchObject({ name: 'Inbox', isInbox: true, ownerId: u.id });
+    expect(r.changes.members![0]).toMatchObject({ userId: u.id, role: 'owner' });
+    expect(r.changes.users!.some((x) => x.id === u.id)).toBe(true);
+    expect((await syncOps(u)).changes).toEqual({});
+  });
+
+  it('refuses requests without a session', async () => {
+    expect((await api(null, 'POST', '/api/sync', { clientId: 'x', since: 0, ops: [] })).status).toBe(401);
+  });
+
+  it('creates projects, sections, tasks and subtasks', async () => {
+    const u = await makeUser('ave');
+    await syncOps(u);
+    const [p, s, t, sub] = [newId(), newId(), newId(), newId()];
+    const r = await syncOps(
+      u,
+      put('projects', p, { name: 'recipes', color: 'red' }),
+      put('sections', s, { projectId: p, name: 'mains', sortOrder: 1 }),
+      put('tasks', t, { projectId: p, sectionId: s, title: 'lasagna', sortOrder: 1, labels: ['food', 'food', ' x '] }),
+      put('tasks', sub, { projectId: p, parentId: t, title: '450g of mozz', sortOrder: 1 }),
+    );
+    expect(r.rejected).toEqual([]);
+    expect(r.lastMid).toBe(4);
+    expect(r.changes.projects![0]).toMatchObject({ id: p, name: 'recipes', ownerId: u.id, isInbox: false, view: 'list' });
+    expect(r.changes.members![0]).toMatchObject({ id: memberId(p, u.id), role: 'owner' });
+    const tasks = Object.fromEntries(r.changes.tasks!.map((x) => [x.id, x]));
+    expect(tasks[t]).toMatchObject({ title: 'lasagna', sectionId: s, labels: ['food', 'x'], priority: 4, createdBy: u.id });
+    // A subtask takes its parent's section.
+    expect(tasks[sub]).toMatchObject({ parentId: t, sectionId: s, completedAt: null });
+    // Every row written by one push carries the same seq.
+    expect(new Set(r.changes.tasks!.map((x) => x.seq)).size).toBe(1);
+  });
+
+  it('applies a retried push only once', async () => {
+    const u = await makeUser('ave');
+    const t = newId();
+    const body = { clientId: u.clientId, since: 0, ops: [{ mid: 1, op: put('tasks', t, { projectId: u.inboxId, title: 'once' }) }] };
+    const a = await json(u, 'POST', '/api/sync', body);
+    await json(u, 'POST', '/api/sync', { ...body, ops: [{ mid: 1, op: put('tasks', t, { projectId: u.inboxId, title: 'twice' }) }] });
+    const b = await json(u, 'POST', '/api/sync', { ...body, since: a.seq });
+    expect(b.lastMid).toBe(1);
+    expect(b.changes).toEqual({});
+    expect(await rows('SELECT title FROM tasks WHERE id = ?1', t)).toEqual([{ title: 'once' }]);
+  });
+
+  it('rejects bad ops without stopping the rest', async () => {
+    const u = await makeUser('ave');
+    const other = await makeUser('kiwi');
+    const [a, b] = [newId(), newId()];
+    const r = await syncOps(
+      u,
+      put('tasks', a, { projectId: other.inboxId, title: 'sneaky' }),
+      put('tasks', newId(), { projectId: u.inboxId, title: '   ' }),
+      put('tasks', newId(), { projectId: u.inboxId, title: 5 as any }),
+      put('tasks', b, { projectId: u.inboxId, title: 'fine', dueDate: '2026-12-08', dueTime: '17:00' }),
+      del('projects', u.inboxId),
+    );
+    expect(r.rejected.map((x) => x.mid)).toEqual([1, 2, 3, 5]);
+    expect(r.rejected[0]!.error).toMatch(/No such project/);
+    expect(r.changes.tasks).toHaveLength(1);
+    expect(r.changes.tasks![0]).toMatchObject({ id: b, dueTime: '17:00' });
+  });
+
+  it('completes and deletes subtasks with their parent, and restores them', async () => {
+    const u = await makeUser('ave');
+    const [t, s1, s2, s3] = [newId(), newId(), newId(), newId()];
+    await syncOps(
+      u,
+      put('tasks', t, { projectId: u.inboxId, title: 'parent' }),
+      put('tasks', s1, { projectId: u.inboxId, parentId: t, title: 'a' }),
+      put('tasks', s2, { projectId: u.inboxId, parentId: s1, title: 'b' }),
+      put('tasks', s3, { projectId: u.inboxId, parentId: t, title: 'c' }),
+    );
+    await syncOps(u, del('tasks', s3));
+    let r = await syncOps(u, { op: 'complete', table: 'tasks', id: t, at: 1234, today: '2026-12-08' });
+    expect(r.changes.tasks!.map((x) => [x.title, x.completedAt, x.completedBy]).sort()).toEqual([
+      ['a', 1234, u.id], ['b', 1234, u.id], ['parent', 1234, u.id],
+    ]);
+    r = await syncOps(u, del('tasks', t));
+    expect(r.changes.tasks!.filter((x) => x.deletedAt).length).toBe(3);
+    r = await syncOps(u, { op: 'restore', table: 'tasks', id: t });
+    // c was deleted on its own earlier and stays deleted.
+    expect(r.changes.tasks!.map((x) => x.title).sort()).toEqual(['a', 'b', 'parent']);
+    expect(r.changes.tasks!.every((x) => !x.deletedAt)).toBe(true);
+    const acts = await rows<{ kind: string }>('SELECT kind FROM activity WHERE taskId = ?1 ORDER BY id', t);
+    expect(acts.map((a) => a.kind)).toEqual(['task.added', 'task.completed', 'task.deleted', 'task.restored']);
+  });
+
+  it('moves a recurring task on instead of completing it', async () => {
+    const u = await makeUser('ave');
+    const [t, s] = [newId(), newId()];
+    await syncOps(
+      u,
+      put('tasks', t, { projectId: u.inboxId, title: 'water plants', dueDate: '2026-12-01', recurrence: { freq: 'day', interval: 3, text: 'every 3 days' } }),
+      put('tasks', s, { projectId: u.inboxId, parentId: t, title: 'balcony', completedAt: 5 }),
+    );
+    const r = await syncOps(u, { op: 'complete', table: 'tasks', id: t, at: 99, today: '2026-12-08' });
+    const byId = Object.fromEntries(r.changes.tasks!.map((x) => [x.id, x]));
+    expect(byId[t]).toMatchObject({ dueDate: '2026-12-10', completedAt: null });
+    expect(byId[s]).toMatchObject({ completedAt: null });
+  });
+
+  it('moves a task with its subtasks to another project', async () => {
+    const u = await makeUser('ave');
+    const [p, sec, t, s1] = [newId(), newId(), newId(), newId()];
+    await syncOps(
+      u,
+      put('projects', p, { name: 'shopping list' }),
+      put('sections', sec, { projectId: p, name: 'dairy' }),
+      put('tasks', t, { projectId: u.inboxId, title: 'lasagna' }),
+      put('tasks', s1, { projectId: u.inboxId, parentId: t, title: 'mozz' }),
+    );
+    const r = await syncOps(u, put('tasks', t, { projectId: p, sectionId: sec }));
+    expect(r.rejected).toEqual([]);
+    expect(r.changes.tasks!.map((x) => [x.title, x.projectId, x.sectionId, x.parentId]).sort()).toEqual([
+      ['lasagna', p, sec, null], ['mozz', p, sec, t],
+    ]);
+    // Moving under one's own subtask is refused.
+    const bad = await syncOps(u, put('tasks', t, { parentId: s1 }));
+    expect(bad.rejected[0]!.error).toMatch(/own subtask/);
+  });
+
+  it('duplicates a recipe into the shopping list with one push', async () => {
+    const u = await makeUser('ave');
+    const [recipes, shopping, lasagna] = [newId(), newId(), newId()];
+    const ingredients = ['450g of mozz', '450g of "meat"', '250g of ricotta', '60g of parmesan', '1 onion', '1 jar aglio sauce', 'lasagna sheets'];
+    await syncOps(
+      u,
+      put('projects', recipes, { name: 'recipes' }),
+      put('projects', shopping, { name: 'shopping list' }),
+      put('tasks', lasagna, { projectId: recipes, title: 'lasagna', description: 'https://example.com/lasagna' }),
+      ...ingredients.map((title, i) => put('tasks', newId(), { projectId: recipes, parentId: lasagna, title, sortOrder: i + 1 })),
+    );
+    const all = (await rows('SELECT * FROM tasks WHERE projectId = ?1', recipes)).map(
+      (r: any) => ({ ...r, labels: JSON.parse(r.labels), collapsed: !!r.collapsed }) as Task,
+    );
+    const root = all.find((t) => t.id === lasagna)!;
+    const target = { projectId: shopping, sectionId: null, parentId: null, sortOrder: 1 };
+
+    const r = await syncOps(u, ...duplicateOps(root, childrenIndex(all), target, { now: Date.now(), userId: u.id }));
+    expect(r.rejected).toEqual([]);
+    const copies = r.changes.tasks!.filter((t) => t.projectId === shopping);
+    expect(copies).toHaveLength(8);
+    const copyRoot = copies.find((t) => !t.parentId)!;
+    expect(copyRoot.title).toBe('lasagna');
+    expect(copies.filter((t) => t.parentId === copyRoot.id).map((t) => t.title).sort()).toEqual([...ingredients].sort());
+    // The originals are untouched.
+    expect((await rows('SELECT count(*) AS n FROM tasks WHERE projectId = ?1 AND deletedAt IS NULL', recipes))[0].n).toBe(8);
+
+    const r2 = await syncOps(u, ...duplicateOps(root, childrenIndex(all), { ...target, sortOrder: 50 }, { now: Date.now(), userId: u.id, subtasksOnly: true }));
+    const flat = r2.changes.tasks!.filter((t) => t.projectId === shopping);
+    expect(flat).toHaveLength(7);
+    expect(flat.every((t) => t.parentId === null)).toBe(true);
+    expect(flat.map((t) => t.sortOrder).sort((a, b) => a - b)).toEqual([50, 51, 52, 53, 54, 55, 56]);
+  });
+
+  it('keeps other people out and deletes project contents with the project', async () => {
+    const ave = await makeUser('ave');
+    const kiwi = await makeUser('kiwi');
+    const [p, s, t] = [newId(), newId(), newId()];
+    await syncOps(ave, put('projects', p, { name: 'private' }), put('sections', s, { projectId: p, name: 's' }), put('tasks', t, { projectId: p, sectionId: s, title: 'secret' }));
+    const k = await syncOps(kiwi);
+    expect(k.changes.projects!.map((x) => x.name)).toEqual(['Inbox']);
+    expect(k.changes.tasks).toBeUndefined();
+    const r = await syncOps(kiwi, put('tasks', t, { title: 'hacked' }), del('tasks', t), del('projects', p), put('sections', s, { name: 'x' }));
+    expect(r.rejected).toHaveLength(4);
+
+    // A client learns that a project is gone from its own membership row;
+    // it then drops the project and everything in it locally.
+    const gone = await syncOps(ave, del('projects', p));
+    expect(gone.changes.members).toHaveLength(1);
+    expect(gone.changes.members![0]!.deletedAt).toBeTruthy();
+    expect(gone.changes.projects).toBeUndefined();
+    const left = await rows('SELECT (SELECT count(*) FROM tasks WHERE projectId = ?1 AND deletedAt IS NULL) AS t, (SELECT count(*) FROM sections WHERE projectId = ?1 AND deletedAt IS NULL) AS s', p);
+    expect(left[0]).toEqual({ t: 0, s: 0 });
+  });
+
+  it('renames and removes labels on tasks', async () => {
+    const u = await makeUser('ave');
+    const [l, t] = [newId(), newId()];
+    await syncOps(u, put('labels', l, { name: 'wait ing' }), put('tasks', t, { projectId: u.inboxId, title: 'x', labels: ['wait_ing', 'other'] }));
+    let r = await syncOps(u, put('labels', l, { name: 'blocked' }));
+    expect(r.changes.tasks![0]!.labels).toEqual(['blocked', 'other']);
+    r = await syncOps(u, del('labels', l));
+    expect(r.changes.tasks![0]!.labels).toEqual(['other']);
+  });
+
+  it('stores settings, filters, comments and reminders', async () => {
+    const u = await makeUser('ave');
+    const [t, f, c, rem] = [newId(), newId(), newId(), newId()];
+    const r = await syncOps(
+      u,
+      put('settings', u.id, { data: { timezone: 'Europe/Berlin' } }),
+      put('settings', u.id, { data: { weekStart: 0 } }),
+      put('tasks', t, { projectId: u.inboxId, title: 'dentist', dueDate: '2027-01-11', dueTime: '15:00' }),
+      put('filters', f, { name: 'urgent', query: 'p1 & today' }),
+      put('comments', c, { taskId: t, content: 'bring the card' }),
+      put('reminders', rem, { taskId: t, kind: 'before', minutesBefore: 30 }),
+    );
+    expect(r.rejected).toEqual([]);
+    expect(r.changes.settings![0]!.data).toEqual({ timezone: 'Europe/Berlin', weekStart: 0 });
+    expect(r.changes.comments![0]).toMatchObject({ projectId: u.inboxId, userId: u.id });
+    // 15:00 in Berlin in January is 14:00 UTC; half an hour before that.
+    expect(new Date(r.changes.reminders![0]!.fireAt!).toISOString()).toBe('2027-01-11T13:30:00.000Z');
+    const moved = await syncOps(u, put('tasks', t, { dueTime: '16:00' }));
+    expect(new Date(moved.changes.reminders![0]!.fireAt!).toISOString()).toBe('2027-01-11T14:30:00.000Z');
+    const done = await syncOps(u, { op: 'complete', table: 'tasks', id: t, at: 1, today: '2026-12-08' });
+    expect(done.changes.reminders![0]!.fireAt).toBeNull();
+  });
+
+  it('asks a client with a stale or impossible cursor to start over', async () => {
+    const u = await makeUser('ave');
+    await syncOps(u, put('tasks', newId(), { projectId: u.inboxId, title: 'x' }));
+    u.since = 999_999;
+    const r = await syncOps(u);
+    expect(r.reset).toBe(true);
+    expect(r.changes.tasks).toHaveLength(1);
+    await E.DB.prepare("UPDATE meta SET value = ?1 WHERE key = 'floor'").bind(r.seq).run();
+    u.since = r.seq - 1;
+    expect((await syncOps(u)).reset).toBe(true);
+    await E.DB.prepare("UPDATE meta SET value = 0 WHERE key = 'floor'").run();
+  });
+});

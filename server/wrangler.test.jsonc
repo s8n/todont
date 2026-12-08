@@ -1,0 +1,26 @@
+// Used by the test suite only: no static assets, and an R2 bucket so attachments can be tested.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "todont-test",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+
+  "d1_databases": [
+    { "binding": "DB", "database_name": "todont", "database_id": "test", "migrations_dir": "migrations" }
+  ],
+
+  // One Durable Object holds the open WebSockets and tells clients when to sync.
+  "durable_objects": { "bindings": [{ "name": "HUB", "class_name": "Hub" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Hub"] }],
+
+  // Every minute: send due reminders. Housekeeping and backups hang off the same trigger.
+  "triggers": { "crons": ["* * * * *"] },
+
+  "vars": {
+    "INSTANCE_NAME": "todont"
+  }
+
+  ,"r2_buckets": [{ "binding": "FILES", "bucket_name": "todont-files" }]
+}

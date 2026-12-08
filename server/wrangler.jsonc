@@ -1,0 +1,35 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "todont",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+
+  // The web app. Everything that is not one of the paths below is answered
+  // from these files, falling back to index.html.
+  "assets": {
+    "directory": "../web/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/mcp", "/oauth/token", "/oauth/register", "/oauth/revoke", "/.well-known/*", "/cal/*"]
+  },
+
+  "d1_databases": [
+    { "binding": "DB", "database_name": "todont", "migrations_dir": "migrations" }
+  ],
+
+  // One Durable Object holds the open WebSockets and tells clients when to sync.
+  "durable_objects": { "bindings": [{ "name": "HUB", "class_name": "Hub" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Hub"] }],
+
+  // Every minute: send due reminders. Housekeeping and backups hang off the same trigger.
+  "triggers": { "crons": ["* * * * *"] },
+
+  "vars": {
+    "INSTANCE_NAME": "todont"
+  }
+
+  // Optional. Attachments and automatic backups need an R2 bucket:
+  // "r2_buckets": [{ "binding": "FILES", "bucket_name": "todont-files" }]
+}
