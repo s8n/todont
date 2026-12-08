@@ -52,7 +52,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -72,6 +72,18 @@ import zone.ave.todont.ui.main.Sheet
 import zone.ave.todont.ui.theme.LocalMotion
 import zone.ave.todont.ui.theme.extra
 import zone.ave.todont.ui.theme.projectColor
+
+/** Space between the screen's sides and a block of task rows. */
+val ROW_MARGIN = 12.dp
+
+/** The strip of page between two rows of a block. */
+val ROW_GAP = 3.dp
+
+/** Rounded fully at the block's outer corners, slightly where it meets the next row. */
+fun blockShape(first: Boolean, last: Boolean) = RoundedCornerShape(
+    topStart = if (first) 12.dp else 4.dp, topEnd = if (first) 12.dp else 4.dp,
+    bottomStart = if (last) 12.dp else 4.dp, bottomEnd = if (last) 12.dp else 4.dp,
+)
 
 /** How far one level of subtasks is indented: a checkbox plus its gap, so a subtask's box starts under its parent's title. */
 val LEVEL_INDENT = 30.dp
@@ -132,7 +144,7 @@ fun StruckTitle(text: String, done: Boolean, style: TextStyle, modifier: Modifie
                 if (remaining <= 0f) break
                 val w = minOf(widths[i], remaining)
                 val y = (l.getLineTop(i) + l.getLineBottom(i)) / 2f + 1.dp.toPx()
-                drawLine(line, Offset(l.getLineLeft(i), y), Offset(l.getLineLeft(i) + w, y), strokeWidth = 1.5.dp.toPx())
+                drawLine(line, Offset(l.getLineLeft(i), y), Offset(l.getLineLeft(i) + w, y), strokeWidth = 1.dp.toPx())
                 remaining -= w
             }
         },
@@ -218,16 +230,20 @@ fun TaskMenu(task: Task, s: Snapshot, expanded: Boolean, onDismiss: () -> Unit) 
 }
 
 /**
- * One task in a list: a flat row with a hairline under it, as in the web app.
+ * One task in a list. Rows that belong together (a section's tasks and their
+ * subtasks) read as one block: each row has the container color, a 3dp gap
+ * of page shows between rows, and only the block's outer corners are fully
+ * rounded. `first` and `last` say where in its block the row is.
  *
- * Subtasks are indented so their checkbox starts under the parent's title.
+ * Subtasks are indented inside the block so their checkbox starts under the
+ * parent's title.
  * A task with subtasks has its collapse chevron at the right end; a task
  * without has none and keeps no room for one.
  *
  * Tap opens the task; long press starts multi-select, where the action bar
  * offers Duplicate to…, Move to… and the rest (or, where a list passes
- * `dragModifier`, picks the row up to reorder and selects it if it is put
- * down where it was). In multi-select a tap toggles.
+ * `dragModifier`, picks the row up to move it, and selects it only if it is
+ * let go without moving). In multi-select a tap toggles.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -241,8 +257,10 @@ fun TaskRow(
     /** Non-null for a task with subtasks in a tree: whether they are folded away. */
     collapsed: Boolean? = null,
     dragModifier: Modifier? = null,
-    /** Set while the row is being dragged, when it needs a background of its own to float over the list. */
-    surface: Color = Color.Transparent,
+    /** Picked up to be dragged: raised and shadowed, to stand out over the list. */
+    lifted: Boolean = false,
+    first: Boolean = true,
+    last: Boolean = true,
 ) {
     val ui = LocalUi.current
     val selected = task.id in ui.selection
@@ -255,19 +273,18 @@ fun TaskRow(
         Modifier.combinedClickable(onClick = { ui.openTask = task.id }, onLongClick = { ui.toggleSelect(task.id) }, onLongClickLabel = "Select")
     }
     val indent = LEVEL_INDENT * depth
-    val hairline = extra.lineSoft
+    val shape = blockShape(first, last)
     Row(
         modifier
             .fillMaxWidth()
-            .background(surface)
+            .padding(start = ROW_MARGIN, end = ROW_MARGIN, bottom = if (last) 0.dp else ROW_GAP)
+            .then(if (lifted) Modifier.shadow(6.dp, shape) else Modifier)
+            .clip(shape)
+            .background(if (lifted) extra.raised else MaterialTheme.colorScheme.surfaceContainer)
             .background(if (selected) extra.accent.copy(alpha = 0.14f) else Color.Transparent)
             .then(press)
-            // The hairline starts under the checkbox and stops at the page margin.
-            .drawBehind {
-                val y = size.height - 0.5.dp.toPx()
-                drawLine(hairline, Offset((16.dp + indent).toPx(), y), Offset(size.width - 16.dp.toPx(), y), strokeWidth = 1.dp.toPx())
-            }
-            .padding(start = 6.dp + indent, end = 6.dp),
+            // 4 + the checkbox's own 10 puts the box 14dp in from the row's edge.
+            .padding(start = 4.dp + indent, end = 4.dp, top = 7.dp, bottom = 7.dp),
         verticalAlignment = Alignment.Top,
     ) {
         TaskCheckbox(done, task.priority, { ui.toggleComplete(task) })
@@ -297,11 +314,11 @@ fun TaskRow(
 }
 
 @Composable
-fun GroupHeader(title: String, modifier: Modifier = Modifier, count: Int? = null, action: (@Composable () -> Unit)? = null) {
+fun GroupHeader(title: String, modifier: Modifier = Modifier, count: Int? = null, inset: Dp = 16.dp, action: (@Composable () -> Unit)? = null) {
     Column(modifier.fillMaxWidth().padding(top = 14.dp)) {
         Row(
             // Every header is as tall as one that carries a button, so groups are evenly spaced.
-            Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp).heightIn(min = 40.dp),
+            Modifier.fillMaxWidth().padding(start = inset, end = 6.dp).heightIn(min = 40.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
@@ -312,6 +329,11 @@ fun GroupHeader(title: String, modifier: Modifier = Modifier, count: Int? = null
             Spacer(Modifier.weight(1f))
             action?.invoke()
         }
-        HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outline)
+        HorizontalDivider(Modifier.padding(horizontal = inset), color = MaterialTheme.colorScheme.outline)
     }
 }
+
+/** A header over a block of task rows: its text and rule line up with the block's edge. */
+@Composable
+fun TaskGroupHeader(title: String, modifier: Modifier = Modifier, count: Int? = null, action: (@Composable () -> Unit)? = null) =
+    GroupHeader(title, modifier.padding(bottom = 6.dp), count, ROW_MARGIN, action)

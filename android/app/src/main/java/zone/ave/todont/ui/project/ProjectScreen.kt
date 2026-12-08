@@ -90,7 +90,19 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import kotlin.math.roundToInt
-import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.lazy.LazyListItemInfo
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.PinnableContainer
+import androidx.compose.ui.layout.LocalPinnableContainer
+import androidx.compose.ui.layout.layout
+import zone.ave.todont.logic.moveTarget
+import zone.ave.todont.logic.startShift
+import zone.ave.todont.logic.subtreeEnd
+import zone.ave.todont.logic.withoutSubtree
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -116,11 +128,15 @@ import zone.ave.todont.logic.parts
 import zone.ave.todont.logic.startOfWeek
 import zone.ave.todont.logic.weekday
 import zone.ave.todont.notify.ReminderMode
-import zone.ave.todont.logic.orderBetween
 import zone.ave.todont.ui.common.AddTaskRow
 import zone.ave.todont.ui.common.AppMenu
 import zone.ave.todont.ui.common.ConfirmDialog
 import zone.ave.todont.ui.common.LEVEL_INDENT
+import zone.ave.todont.ui.common.ROW_GAP
+import zone.ave.todont.ui.common.ROW_MARGIN
+import zone.ave.todont.ui.common.TaskGroupHeader
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.ui.unit.Density
 import zone.ave.todont.ui.common.EmptyState
 import zone.ave.todont.ui.common.GroupHeader
 import zone.ave.todont.ui.common.MenuDivider
@@ -140,8 +156,6 @@ import zone.ave.todont.ui.views.dayTitle
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.put
-import sh.calvin.reorderable.ReorderableItem
-import sh.calvin.reorderable.rememberReorderableLazyListState
 
 /** One line of the project list. */
 private sealed interface Line {
@@ -207,25 +221,23 @@ fun ProjectScreen(projectId: String, s: Snapshot, today: String) {
         return
     }
     val lingering = ui.lingering.keys.toSet()
-    val built = remember(s, projectId, showCompleted, lingering) { buildLines(s, projectId, showCompleted, lingering) }
-    // While a row is being dragged the list on screen runs ahead of the data.
-    var lines by remember(built) { mutableStateOf(built) }
-    var dragStart by remember { mutableStateOf(-1) }
+    val lines = remember(s, projectId, showCompleted, lingering) { buildLines(s, projectId, showCompleted, lingering) }
+    val rows = remember(lines) { lines.map { it.toInsertRow() } }
     val haptics = LocalHapticFeedback.current
     val listState = rememberLazyListState()
-    val reorder = rememberReorderableLazyListState(listState) { from, to ->
-        lines = lines.toMutableList().apply { add(to.index, removeAt(from.index)) }
-    }
 
-    if (built.isEmpty()) {
+    if (lines.isEmpty()) {
         EmptyState(if (project.isInbox) "Nothing in your inbox." else "No tasks here yet.", "Tap + to add one.")
         return
     }
 
-    // The add button dragged into the list: a guide shows where the new task (or section) would go.
     val density = LocalDensity.current
     var origin by remember { mutableStateOf(Offset.Zero) }
     var extent by remember { mutableStateOf(IntSize.Zero) }
+    // About 21dp of sideways travel per level: enough not to trigger by accident, short enough for a thumb.
+    val step = with(density) { LEVEL_INDENT.toPx() * 0.7f }
+
+    // The add button dragged into the list: a guide shows where the new task (or section) would go.
     val tracker = remember { DepthTracker() }
     val hold = remember { BoundaryHold() }
     val drag = ui.fabDrag
@@ -236,24 +248,12 @@ fun ProjectScreen(projectId: String, s: Snapshot, today: String) {
         val items = listState.layoutInfo.visibleItemsInfo
         if (items.isEmpty() || x < 0 || x > extent.width || y < 0 || y > extent.height) null
         else {
-            // Hysteresis: the guide leaves its gap only once the finger is well past the middle of the
-            // neighboring row, so it doesn't flick between two gaps while the finger hovers near one.
-            val margin = 14.dp.toPx()
-            var boundary = items.last().index + 1
-            var at = items.last().offset + items.last().size
-            for (item in items) {
-                val mid = item.offset + item.size / 2f
-                val threshold = if (hold.current >= 0 && item.index < hold.current) mid - margin else if (hold.current >= 0) mid + margin else mid
-                if (y < threshold) { boundary = item.index; at = item.offset; break }
-            }
-            hold.current = boundary
-            val pastEnd = boundary >= lines.size && y > at + 36.dp.toPx()
-            // About 21dp of sideways travel per level: enough not to trigger by accident, short enough for a thumb.
-            val step = LEVEL_INDENT.toPx() * 0.7f
-            val shift = tracker.shift(boundary, x, step)
-            val target = insertTarget(lines.map { it.toInsertRow() }, boundary, shift, pastEnd)
-            if (target is InsertTarget.Task) (lines.getOrNull(boundary - 1) as? Line.Item)?.let { tracker.settle(target.depth - it.depth, x, step) }
-            InsertGuide(target, if (pastEnd) at + 14.dp.toPx() else at.toFloat())
+            val gap = gapAt(items, listState.layoutInfo.beforeContentPadding, y, hold, 14.dp.toPx())
+            val pastEnd = gap.index >= lines.size && y > gap.y + 36.dp.toPx()
+            val shift = tracker.shift(gap.index, x, step)
+            val target = insertTarget(rows, gap.index, shift, pastEnd)
+            if (target is InsertTarget.Task) (lines.getOrNull(gap.index - 1) as? Line.Item)?.let { tracker.settle(target.depth - it.depth, x, step) }
+            InsertGuide(target, if (pastEnd) gap.y + 14.dp.toPx() else gap.y - between(lines, gap.index))
         }
     }
     val kind = when (val t = guide?.target) { null -> ""; is InsertTarget.Section -> "section"; is InsertTarget.Task -> if (t.asSubtask) "subtask" else "task" }
@@ -280,52 +280,208 @@ fun ProjectScreen(projectId: String, s: Snapshot, today: String) {
         }
         onDispose { ui.fabDropHandler = null }
     }
+
+    // A task held and dragged: the same guide, now for where the task (with its subtasks) moves to.
+    var moving by remember { mutableStateOf<TaskDrag?>(null) }
+    val pointer = remember { PointerSpot() }
+    val moveTracker = remember { DepthTracker() }
+    val moveHold = remember { BoundaryHold() }
+    val m = moving
+    val from = if (m == null) -1 else lines.indexOfFirst { it.key == m.id }
+    val end = if (from < 0) -1 else subtreeEnd(rows, from)
+    val moveGuide: InsertGuide? = if (m == null || from < 0 || !m.travelled) null else with(density) {
+        val x = m.finger.x
+        val y = m.finger.y
+        // The dragged rows are folded away; the gaps are counted as if they were gone.
+        val items = listState.layoutInfo.visibleItemsInfo.filter { it.index !in from until end }
+        if (items.isEmpty()) null
+        else {
+            val gap = gapAt(items, listState.layoutInfo.beforeContentPadding, y, moveHold, 14.dp.toPx()) { if (it >= end) it - (end - from) else it }
+            val shift = moveTracker.shift(gap.index, x, step)
+            moveTarget(rows, from, gap.index, shift)?.let { target ->
+                (withoutSubtree(rows, from).getOrNull(gap.index - 1))?.takeIf { it.kind == InsertRowKind.Task }?.let { moveTracker.settle(target.depth - it.depth, x, step) }
+                InsertGuide(target, gap.y - between(lines.subList(0, from) + lines.subList(end, lines.size), gap.index))
+            }
+        }
+    }
+    LaunchedEffect(moveGuide?.target) { if (moveGuide != null) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+    val latestMove by rememberUpdatedState(moveGuide)
+    // Rows just dropped stay folded until the list has them in their new place.
+    var settling by remember(lines) { mutableStateOf(emptySet<String>()) }
+    val hooks = remember { DragHooks() }
+    hooks.start = start@{ id ->
+        val at = lines.indexOfFirst { it.key == id }
+        val item = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == id } ?: return@start
+        if (at < 0) return@start
+        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        val p = pointer.at
+        moveHold.current = at
+        moveTracker.start(at, p.x, startShift(rows, at), step)
+        moving = TaskDrag(id, p, p.y - item.offset)
+    }
+    hooks.stop = stop@{ cancelled ->
+        val d = moving ?: return@stop
+        moving = null
+        d.pin?.release()
+        if (cancelled) return@stop
+        val at = lines.indexOfFirst { it.key == d.id }
+        val task = (lines.getOrNull(at) as? Line.Item)?.task ?: return@stop
+        // Held without moving: that was a long press, which selects. Any drag, even back to where it began, does not.
+        if (!d.travelled) { ui.toggleSelect(task.id); return@stop }
+        val target = latestMove?.target as? InsertTarget.Task ?: return@stop
+        // Put back in its own place: nothing to do.
+        if (target == moveTarget(rows, at, at, startShift(rows, at))) return@stop
+        settling = lines.subList(at, subtreeEnd(rows, at)).map { it.key }.toSet()
+        moved(ui, s, task, target)
+    }
+
     // Near the top or bottom edge the list scrolls under the finger.
-    LaunchedEffect(drag != null) {
-        if (drag == null) return@LaunchedEffect
+    val scrolling = drag != null || m?.travelled == true
+    LaunchedEffect(scrolling) {
+        if (!scrolling) return@LaunchedEffect
         val edge = with(density) { 88.dp.toPx() }
         val fastest = with(density) { 12.dp.toPx() }
         while (true) {
             withFrameNanos { }
-            val y = (ui.fabDrag ?: break).y - origin.y
+            val y = ui.fabDrag?.let { it.y - origin.y } ?: moving?.finger?.y ?: break
             if (y in 0f..edge) listState.scrollBy(-fastest * (1 - y / edge))
             else if (y in (extent.height - edge)..extent.height.toFloat()) listState.scrollBy(fastest * (1 - (extent.height - y) / edge))
         }
     }
 
-    Box(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInRoot(); extent = it.size }) {
-    LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 96.dp)) {
-        items(lines, key = { it.key }) { line ->
-            ReorderableItem(reorder, key = line.key, enabled = line is Line.Item, animateItemModifier = itemMotion()) { dragging ->
+    val folded = if (m?.travelled == true && from >= 0) lines.subList(from, end).map { it.key }.toSet() + settling else settling
+    Box(
+        Modifier.fillMaxSize()
+            .onGloballyPositioned { origin = it.positionInRoot(); extent = it.size }
+            // Watches the finger without taking it from the rows, so a drag keeps its place even while the list scrolls.
+            .pointerInput(Unit) {
+                val slop = 8.dp.toPx()
+                awaitPointerEventScope {
+                    while (true) {
+                        val e = awaitPointerEvent(PointerEventPass.Initial)
+                        val p = e.changes.firstOrNull()?.position ?: continue
+                        pointer.at = p
+                        val d = moving ?: continue
+                        d.finger = p
+                        if (!d.travelled && (p - d.start).getDistance() > slop) d.travelled = true
+                    }
+                }
+            },
+    ) {
+    LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(top = 6.dp, bottom = 96.dp)) {
+        itemsIndexed(lines, key = { _, line -> line.key }) { index, line ->
+            val fold by animateFloatAsState(if (line.key in folded) 0f else 1f, if (LocalMotion.current) spring(stiffness = 900f) else snap(), label = "fold")
+            Box(itemMotion().then(if (fold < 1f) Modifier.foldHeight(fold) else Modifier)) {
                 when (line) {
                     is Line.Head -> SectionHeader(line.section, line.count)
                     is Line.Add -> AddTaskRow { ui.sheet = Sheet.QuickAdd(projectId, line.sectionId) }
-                    is Line.Item -> TaskRow(
-                        line.task, s, today,
-                        modifier = Modifier
-                            .then(if (dragging) Modifier.shadow(6.dp, RoundedCornerShape(10.dp)) else Modifier),
-                        surface = if (dragging) extra.raised else androidx.compose.ui.graphics.Color.Transparent,
-                        depth = line.depth,
-                        collapsed = line.collapsed,
-                        dragModifier = Modifier.longPressDraggableHandle(
-                            enabled = !ui.selecting,
-                            onDragStarted = {
-                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                dragStart = lines.indexOfFirst { it.key == line.key }
+                    is Line.Item -> {
+                        val lifted = m != null && !m.travelled && m.id == line.key
+                        val pinnable = LocalPinnableContainer.current
+                        TaskRow(
+                            line.task, s, today,
+                            lifted = lifted,
+                            first = lines.getOrNull(index - 1) !is Line.Item,
+                            last = lines.getOrNull(index + 1) !is Line.Item,
+                            depth = line.depth,
+                            collapsed = line.collapsed,
+                            dragModifier = Modifier.pointerInput(line.key, ui.selecting) {
+                                if (ui.selecting) return@pointerInput
+                                detectDragGesturesAfterLongPress(
+                                    onDragStart = {
+                                        hooks.start(line.key)
+                                        // Keeps the row alive while it is scrolled out of sight, or the drag would end there.
+                                        moving?.takeIf { it.id == line.key }?.pin = pinnable?.pin()
+                                    },
+                                    onDragEnd = { hooks.stop(false) },
+                                    onDragCancel = { hooks.stop(true) },
+                                    onDrag = { change, _ -> change.consume() },
+                                )
                             },
-                            onDragStopped = {
-                                val at = lines.indexOfFirst { it.key == line.key }
-                                // Put down where it was picked up: that was a long press, which selects.
-                                if (at == dragStart) ui.toggleSelect(line.task.id) else dropped(ui, lines, at)
-                                dragStart = -1
-                            },
-                        ),
-                    )
+                        )
+                    }
                 }
             }
         }
     }
-    if (guide != null) InsertGuideLine(guide)
+    // The dragged task hangs under the guide, indented to the depth it would land at, so the line
+    // never crosses its title (which would read as done). Between sections it simply follows the finger.
+    if (m != null && m.travelled && from >= 0) {
+        val item = lines[from] as Line.Item
+        val target = moveGuide?.target as? InsertTarget.Task
+        val spec = if (LocalMotion.current) spring<Float>(dampingRatio = 0.85f, stiffness = 900f) else snap()
+        val y by animateFloatAsState(moveGuide?.y ?: (m.finger.y - m.grab), spec, label = "card y")
+        val depth by animateFloatAsState((target?.depth ?: item.depth).toFloat(), spec, label = "card depth")
+        TaskRow(
+            item.task, s, today,
+            modifier = Modifier
+                .offset { IntOffset(0, (if (moveGuide != null) y + 3.dp.toPx() else m.finger.y - m.grab).roundToInt()) }
+                .padding(start = LEVEL_INDENT * depth.coerceAtLeast(0f)),
+            lifted = true,
+            collapsed = item.collapsed,
+        )
+    }
+    val shown = moveGuide ?: guide
+    if (shown != null) InsertGuideLine(shown)
+    }
+}
+
+/** Where the finger is in the list's box, kept outside of state so moving it recomposes nothing. */
+private class PointerSpot { var at = Offset.Zero }
+
+/** A task being held: `grab` is how far below the row's top the finger took it. */
+private class TaskDrag(val id: String, val start: Offset, val grab: Float) {
+    var finger by mutableStateOf(start)
+    /** Moved further than a wobble: a drag, not a long press. */
+    var travelled by mutableStateOf(false)
+    var pin: PinnableContainer.PinnedHandle? = null
+}
+
+/** The row's gesture outlives a composition; these always point at the current one's handlers. */
+private class DragHooks {
+    var start: (String) -> Unit = {}
+    var stop: (cancelled: Boolean) -> Unit = {}
+}
+
+/** Lays a row out at a fraction of its height, clipped: how dragged rows fold away and come back. */
+private fun Modifier.foldHeight(fraction: Float) = clipToBounds().alpha(fraction).layout { measurable, constraints ->
+    val p = measurable.measure(constraints)
+    layout(p.width, (p.height * fraction).roundToInt()) { p.place(0, 0) }
+}
+
+private class Gap(val index: Int, val y: Int)
+
+/** Between two rows of one block the gap is the strip of page under the upper row: the guide goes in its middle. */
+private fun Density.between(lines: List<Line>, gap: Int): Float =
+    if (lines.getOrNull(gap - 1) is Line.Item && lines.getOrNull(gap) is Line.Item) (ROW_GAP / 2).toPx() else 0f
+
+/**
+ * The gap between two rows the finger at `y` is closest to, with hysteresis:
+ * the guide leaves its gap only once the finger is well past the middle of
+ * the neighboring row, so it doesn't flick between two gaps while the finger
+ * hovers near one. `index` maps a list index to the one the gap is counted in.
+ */
+private fun gapAt(items: List<LazyListItemInfo>, top: Int, y: Float, hold: BoundaryHold, margin: Float, index: (Int) -> Int = { it }): Gap {
+    for (item in items) {
+        val i = index(item.index)
+        val mid = top + item.offset + item.size / 2f
+        val threshold = if (hold.current >= 0 && i < hold.current) mid - margin else if (hold.current >= 0) mid + margin else mid
+        if (y < threshold) return Gap(i, top + item.offset).also { hold.current = i }
+    }
+    val last = items.last()
+    return Gap(index(last.index) + 1, top + last.offset + last.size).also { hold.current = it.index }
+}
+
+/** Put a dragged task where the guide showed: under a new parent, in a new section, between new neighbors. */
+private fun moved(ui: Ui, s: Snapshot, task: Task, t: InsertTarget.Task) {
+    val siblings = (if (t.parentId != null) s.children[t.parentId].orEmpty() else s.topLevel(task.projectId, t.sectionId)).filter { it.id != task.id }
+    val order = insertOrder(siblings.firstOrNull { it.id == t.afterId }?.sortOrder, siblings.map { it.sortOrder })
+    ui.act(if (task.parentId == null && t.parentId != null) "Made a subtask" else "Task moved") {
+        ui.app.actions.update(task.id) {
+            if (t.parentId != task.parentId) put("parentId", t.parentId)
+            if (t.sectionId != task.sectionId) put("sectionId", t.sectionId)
+            put("sortOrder", order)
+        }
     }
 }
 
@@ -342,6 +498,12 @@ private class BoundaryHold { var current = -1 }
 private class DepthTracker {
     private var boundary = -1
     private var anchor = 0f
+
+    /** Begin at gap `at` already `shift` levels over, as a picked-up task is at its own depth. */
+    fun start(at: Int, x: Float, shift: Int, step: Float) {
+        boundary = at
+        anchor = x - shift * step
+    }
 
     fun shift(at: Int, x: Float, step: Float): Int {
         if (at != boundary) { boundary = at; anchor = x }
@@ -377,14 +539,14 @@ private fun InsertGuideLine(guide: InsertGuide) {
         is InsertTarget.Task -> Box(
             Modifier.fillMaxSize().drawBehind {
                 // Starts where a checkbox of that depth starts: for a subtask, under the title of the row above.
-                val x = 16.dp.toPx() + LEVEL_INDENT.toPx() * depth
+                val x = (ROW_MARGIN + 14.dp).toPx() + LEVEL_INDENT.toPx() * depth
                 drawCircle(accent, 4.dp.toPx(), Offset(x + 4.dp.toPx(), y))
-                drawLine(accent, Offset(x + 4.dp.toPx(), y), Offset(size.width - 16.dp.toPx(), y), strokeWidth = 2.5.dp.toPx(), cap = StrokeCap.Round)
+                drawLine(accent, Offset(x + 4.dp.toPx(), y), Offset(size.width - ROW_MARGIN.toPx(), y), strokeWidth = 2.5.dp.toPx(), cap = StrokeCap.Round)
             },
         )
         is InsertTarget.Section -> Box(
             Modifier.fillMaxSize().drawBehind {
-                drawLine(accent, Offset(16.dp.toPx(), y), Offset(size.width - 16.dp.toPx(), y), strokeWidth = 5.dp.toPx(), cap = StrokeCap.Round)
+                drawLine(accent, Offset(ROW_MARGIN.toPx(), y), Offset(size.width - ROW_MARGIN.toPx(), y), strokeWidth = 5.dp.toPx(), cap = StrokeCap.Round)
             },
         ) {
             Text(
@@ -397,42 +559,8 @@ private fun InsertGuideLine(guide: InsertGuide) {
     }
 }
 
-/**
- * Work out what a drop means. A top-level task takes the section it was
- * dropped into and a position between its new neighbors; a subtask stays
- * with its parent and only changes position among its siblings.
- */
-private fun dropped(ui: Ui, lines: List<Line>, at: Int) {
-    val task = (lines.getOrNull(at) as? Line.Item)?.task ?: return
-    if (task.parentId == null) {
-        var sectionId: String? = null
-        var before: Double? = null
-        for (i in at - 1 downTo 0) {
-            val l = lines[i]
-            if (l is Line.Head) { sectionId = l.section.id; break }
-            if (l is Line.Item && l.depth == 0 && before == null) before = l.task.sortOrder
-        }
-        var after: Double? = null
-        for (i in at + 1 until lines.size) {
-            val l = lines[i]
-            if (l is Line.Head) break
-            if (l is Line.Item && l.depth == 0) { after = l.task.sortOrder; break }
-        }
-        val order = orderBetween(before, after)
-        ui.act("Task moved") {
-            ui.app.actions.update(task.id) {
-                if (task.sectionId != sectionId) put("sectionId", sectionId)
-                put("sortOrder", order)
-            }
-        }
-    } else {
-        val siblings = lines.withIndex().filter { (it.value as? Line.Item)?.task?.parentId == task.parentId && it.index != at }
-        val before = siblings.lastOrNull { it.index < at }?.let { (it.value as Line.Item).task.sortOrder }
-        val after = siblings.firstOrNull { it.index > at }?.let { (it.value as Line.Item).task.sortOrder }
-        if (before == null && after == null) return
-        ui.act("Subtask moved") { ui.app.actions.update(task.id) { put("sortOrder", orderBetween(before, after)) } }
-    }
-}
+/** The first sentence of a delete dialog for something that holds tasks. */
+private fun goesWith(tasks: Int) = when (tasks) { 0 -> ""; 1 -> "Its 1 task goes with it. "; else -> "Its $tasks tasks go with it. " }
 
 @Composable
 private fun SectionMenu(section: Section, expanded: Boolean, onDismiss: () -> Unit) {
@@ -444,7 +572,8 @@ private fun SectionMenu(section: Section, expanded: Boolean, onDismiss: () -> Un
         MenuItem("Delete", Icons.Outlined.Delete, danger = true) { onDismiss(); confirm = true }
     }
     if (confirm) {
-        ConfirmDialog("Delete \"${section.name}\"?", "Its tasks are deleted with it.", "Delete", { confirm = false }) {
+        val n = ui.app.repo.snapshot.tasksByProject[section.projectId].orEmpty().count { it.sectionId == section.id }
+        ConfirmDialog("Delete \"${section.name}\"?", goesWith(n) + "It will be permanently deleted.", "Delete section", { confirm = false }) {
             ui.edit { ui.app.actions.deleteSection(section.id) }
         }
     }
@@ -456,11 +585,11 @@ private fun SectionHeader(section: Section, count: Int) {
     val ui = LocalUi.current
     var menu by remember { mutableStateOf(false) }
     val toggle = { ui.edit { ui.app.actions.updateSection(section.id) { put("collapsed", !section.collapsed) } } }
-    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(top = 16.dp)) {
+    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(top = 16.dp, bottom = 6.dp)) {
     Row(
         Modifier.fillMaxWidth()
             .clickable(onClickLabel = if (section.collapsed) "Expand section" else "Collapse section", onClick = toggle)
-            .padding(start = 16.dp, end = 6.dp),
+            .padding(start = ROW_MARGIN, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Name and count take what is left of the row, so the buttons sit at its right end.
@@ -478,7 +607,7 @@ private fun SectionHeader(section: Section, count: Int) {
         }
     }
     // The rule under a section's name, as on the web.
-    HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outline)
+    HorizontalDivider(Modifier.padding(horizontal = ROW_MARGIN), color = MaterialTheme.colorScheme.outline)
     }
 }
 
@@ -492,9 +621,8 @@ private fun BoardCard(task: Task, s: Snapshot, today: String) {
     val selected = task.id in ui.selection
     Row(
         Modifier.fillMaxWidth().padding(vertical = 4.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(12.dp))
             .background(MaterialTheme.colorScheme.surfaceContainer)
-            .border(1.dp, extra.lineSoft, RoundedCornerShape(10.dp))
             .background(if (selected) extra.accent.copy(alpha = 0.14f) else androidx.compose.ui.graphics.Color.Transparent)
             .combinedClickable(
                 onClick = { if (ui.selecting) ui.toggleSelect(task.id) else ui.openTask = task.id },
@@ -680,12 +808,12 @@ private fun CalendarView(project: Project, s: Snapshot, today: String, showCompl
                 }
             }
         }
-        item(key = "day") { GroupHeader(dayTitle(selected, today), count = dayTasks.size.takeIf { it > 0 }) }
-        items(dayTasks, key = { it.id }) { TaskRow(it, s, today, modifier = itemMotion()) }
+        item(key = "day") { TaskGroupHeader(dayTitle(selected, today), count = dayTasks.size.takeIf { it > 0 }) }
+        itemsIndexed(dayTasks, key = { _, t -> t.id }) { i, t -> TaskRow(t, s, today, modifier = itemMotion(), first = i == 0, last = i == dayTasks.lastIndex) }
         item(key = "add") { AddTaskRow { ui.sheet = Sheet.QuickAdd(project.id, dueDate = selected) } }
         if (undated.isNotEmpty()) {
-            item(key = "nodate") { GroupHeader("No date", count = undated.count { it.completedAt == null }) }
-            items(undated, key = { "u" + it.id }) { TaskRow(it, s, today, modifier = itemMotion()) }
+            item(key = "nodate") { TaskGroupHeader("No date", count = undated.count { it.completedAt == null }) }
+            itemsIndexed(undated, key = { _, t -> "u" + t.id }) { i, t -> TaskRow(t, s, today, modifier = itemMotion(), first = i == 0, last = i == undated.lastIndex) }
         }
     }
 }
@@ -709,7 +837,9 @@ private fun ProjectConfirm(project: Project, s: Snapshot, ask: String, onDismiss
         "delete" -> if (s.isShared(project.id)) ConfirmDialog(
             "\"${project.name}\" is shared", "Remove everyone it is shared with before deleting it.", "Open members", onDismiss, danger = false,
         ) { ui.sheet = Sheet.Members(project.id) }
-        else ConfirmDialog("Delete \"${project.name}\"?", "This cannot be reversed.", "Delete", onDismiss) {
+        else ConfirmDialog(
+            "Delete \"${project.name}\"?", goesWith(s.tasksByProject[project.id].orEmpty().size) + "It will be permanently deleted.", "Delete project", onDismiss,
+        ) {
             ui.edit { ui.app.actions.deleteProject(project.id) }
         }
         "leave" -> ConfirmDialog("Leave \"${project.name}\"?", "You will no longer see this project.", "Leave", onDismiss) {
@@ -776,8 +906,9 @@ fun ProjectActions(project: Project, s: Snapshot) {
                 MenuItem(text, icon, danger) { menu = false; onClick() }
 
             item("Add section", Icons.Outlined.Add) { ui.sheet = Sheet.EditSection(project.id, null) }
+            // For the inbox the sheet offers only the AI assistants' access.
+            item(if (project.isInbox) "AI assistants…" else "Edit project", Icons.Outlined.Edit) { ui.sheet = Sheet.EditProject(project.id) }
             if (!project.isInbox) {
-                item("Edit project", Icons.Outlined.Edit) { ui.sheet = Sheet.EditProject(project.id) }
                 item(if (member?.favorite == true) "Remove from favorites" else "Add to favorites", if (member?.favorite == true) Icons.Outlined.Star else Icons.Outlined.StarBorder) {
                     ui.edit { ui.app.actions.updateMembership(project.id) { put("favorite", member?.favorite != true) } }
                 }
@@ -832,7 +963,7 @@ fun LayoutSheet(projectId: String, s: Snapshot, onDismiss: () -> Unit) {
             }
             if (s.isShared(projectId)) {
                 Text(
-                    "Both belong to the project: changing them changes it for every member.",
+                    "This setting is synced to everyone on this project.",
                     style = MaterialTheme.typography.bodySmall, color = extra.muted, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
                 )
             }

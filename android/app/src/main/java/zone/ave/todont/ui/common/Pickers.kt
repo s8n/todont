@@ -352,7 +352,8 @@ fun MenuDivider() {
 @Composable
 fun AddTaskRow(label: String = "Add task", onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable(role = Role.Button, onClick = onClick).padding(start = 17.dp, end = 16.dp),
+        // The plus sits where a task's checkbox does.
+        Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable(role = Role.Button, onClick = onClick).padding(start = 27.dp, end = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Outlined.Add, null, Modifier.size(18.dp), tint = extra.accentText)
@@ -521,6 +522,9 @@ fun LabelsDialog(all: List<String>, current: List<String>, onDismiss: () -> Unit
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ColorPicker(selected: String, onPick: (String) -> Unit) {
+    // The last custom color stays on its swatch after a named one is picked, so going back is one tap.
+    var custom by remember { mutableStateOf(selected.takeIf { zone.ave.todont.logic.parseHexColor(it) != null }) }
+    var dialog by remember { mutableStateOf(false) }
     // Each cell is the 26dp swatch plus 4dp around it: the room for the ring, and together the 8dp gap.
     FlowRow(Modifier.fillMaxWidth()) {
         for (c in PROJECT_COLORS) {
@@ -535,7 +539,23 @@ fun ColorPicker(selected: String, onPick: (String) -> Unit) {
                 Box(Modifier.size(26.dp).clip(RoundedCornerShape(8.dp)).background(projectColor(c)))
             }
         }
+        val on = custom != null && custom == selected
+        Box(
+            Modifier.size(34.dp).clip(RoundedCornerShape(11.dp))
+                .then(if (on) Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, RoundedCornerShape(11.dp)) else Modifier)
+                .selectable(on, role = Role.RadioButton) { dialog = true }
+                .semantics { contentDescription = "Custom color" },
+            contentAlignment = Alignment.Center,
+        ) {
+            val swatch = Modifier.size(26.dp).clip(RoundedCornerShape(8.dp))
+            val c = custom
+            if (c != null) Box(swatch.background(projectColor(c)))
+            else Box(swatch.background(androidx.compose.ui.graphics.Brush.sweepGradient(HUES)), contentAlignment = Alignment.Center) {
+                Icon(Icons.Outlined.Add, null, Modifier.size(16.dp), tint = Color.White)
+            }
+        }
     }
+    if (dialog) CustomColorDialog(custom, { dialog = false }) { hex -> custom = hex; onPick(hex) }
 }
 
 /** A row of choices of which one is on, as the web app's segmented control. */

@@ -86,7 +86,7 @@ interface SyncDao {
         Project::class, Member::class, Section::class, Task::class, Label::class, Filter::class,
         Comment::class, Reminder::class, User::class, Settings::class, OutboxEntry::class, Meta::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)
@@ -96,7 +96,7 @@ abstract class TodontDatabase : RoomDatabase() {
     companion object {
         fun open(context: Context): TodontDatabase =
             Room.databaseBuilder(context.applicationContext, TodontDatabase::class.java, "todont.db")
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 // Only for a version no migration knows (a downgrade): everything except the outbox can be fetched again.
                 .fallbackToDestructiveMigration(dropAllTables = true)
                 .build()
@@ -123,6 +123,15 @@ abstract class TodontDatabase : RoomDatabase() {
                 db.execSQL("DROP TABLE members")
                 db.execSQL("ALTER TABLE members_new RENAME TO members")
                 // The old build pulled rows without keeping these fields, so the next sync fetches everything again.
+                db.execSQL("UPDATE meta SET value = '0' WHERE `key` = 'since'")
+            }
+        }
+
+        /** Version 3 follows the server's 0003 migration: memberships gained mcpAccess. */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE members ADD COLUMN mcpAccess TEXT NOT NULL DEFAULT 'rw'")
+                // Rows pulled so far came without the field, so the next sync fetches everything again.
                 db.execSQL("UPDATE meta SET value = '0' WHERE `key` = 'since'")
             }
         }

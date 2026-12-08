@@ -18,6 +18,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlin.math.floor
 
 class OpError(message: String) : Exception(message)
@@ -25,7 +26,7 @@ class OpError(message: String) : Exception(message)
 /** Columns a client may set, per table (model.ts TABLES minus serverOnly). */
 private val WRITABLE: Map<String, Set<String>> = mapOf(
     "projects" to setOf("name", "color", "description", "view", "showCompleted", "archivedAt", "createdAt"),
-    "members" to setOf("sortOrder", "favorite", "notifyAdded", "notifyCompleted"),
+    "members" to setOf("sortOrder", "favorite", "notifyAdded", "notifyCompleted", "mcpAccess"),
     "sections" to setOf("projectId", "name", "sortOrder", "collapsed", "createdAt"),
     "tasks" to setOf(
         "projectId", "sectionId", "parentId", "title", "description", "priority", "labels", "dueDate", "dueTime",
@@ -258,7 +259,10 @@ private fun delProject(tx: Tx, id: String) {
 private fun putMember(tx: Tx, id: String, raw: JsonObject?) {
     val m = tx.live(tx.t.members, id)
     if (m == null || m.userId != tx.userId) throw OpError("No such membership")
-    tx.t.members[id] = merged(Member.serializer(), m, sanitize("members", raw)).copy(updatedAt = tx.now)
+    val f = sanitize("members", raw)
+    val access = (f["mcpAccess"] as? JsonPrimitive)?.contentOrNull
+    if ("mcpAccess" in f && access !in MCP_ACCESS) throw OpError("mcpAccess is rw, ro or none")
+    tx.t.members[id] = merged(Member.serializer(), m, f).copy(updatedAt = tx.now)
 }
 
 private fun delMember(tx: Tx, id: String) {

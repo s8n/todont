@@ -61,6 +61,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import zone.ave.todont.ui.common.ConfirmDialog
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -79,7 +82,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -234,6 +236,12 @@ private fun CommentRow(c: Comment, s: Snapshot, today: String) {
     val context = LocalContext.current
     val at = localParts(null, c.createdAt)
     var editing by remember(c.id) { mutableStateOf(false) }
+    var deleting by remember(c.id) { mutableStateOf(false) }
+    if (deleting) {
+        ConfirmDialog("Delete this comment?", "It will be permanently deleted.", "Delete comment", { deleting = false }) {
+            ui.edit { ui.app.actions.deleteComment(c.id) }
+        }
+    }
     if (editing) {
         TextPrompt("Edit comment", c.content, multiline = true, onDismiss = { editing = false }) { v ->
             if (v.isNotBlank() && v != c.content) ui.edit { ui.app.actions.editComment(c.id, v.trim()) }
@@ -248,8 +256,8 @@ private fun CommentRow(c: Comment, s: Snapshot, today: String) {
             Text(formatDue(at.date, today, at.time), style = MaterialTheme.typography.bodySmall, color = extra.muted)
             Spacer(Modifier.weight(1f))
             if (c.userId == s.userId) {
-                Text("Edit", style = MaterialTheme.typography.bodySmall, color = extra.muted, modifier = Modifier.clip(MaterialTheme.shapes.small).clickable { editing = true }.padding(horizontal = 8.dp, vertical = 11.dp))
-                Text("Delete", style = MaterialTheme.typography.bodySmall, color = extra.danger, modifier = Modifier.clip(MaterialTheme.shapes.small).clickable { ui.edit { ui.app.actions.deleteComment(c.id) } }.padding(horizontal = 8.dp, vertical = 11.dp))
+                IconButton({ editing = true }, Modifier.size(40.dp)) { Icon(Icons.Outlined.Edit, "Edit comment", Modifier.size(18.dp), tint = extra.muted) }
+                IconButton({ deleting = true }, Modifier.size(40.dp)) { Icon(Icons.Outlined.Delete, "Delete comment", Modifier.size(18.dp), tint = extra.danger) }
             }
         }
         // The text starts under the name, clear of the picture.
@@ -298,13 +306,24 @@ private fun CardDivider() = HorizontalDivider(Modifier.padding(start = FIELD_STA
 /** Where the checkbox (and every field icon under it) starts inside the card. */
 private val FIELD_START = 6.dp
 
-/** A subtask and everything below it, as rows in the same style as the project list. */
+/**
+ * A subtask and everything below it, as rows in the same style as the project
+ * list. `first` is whether its own row opens the block, `last` whether the
+ * last row under it closes the block.
+ */
 @Composable
-private fun Subtree(task: Task, s: Snapshot, today: String, depth: Int, modifier: Modifier = Modifier, dragModifier: Modifier? = null) {
+private fun Subtree(
+    task: Task, s: Snapshot, today: String, depth: Int, first: Boolean, last: Boolean,
+    lifted: Boolean = false, dragModifier: Modifier? = null,
+) {
     val kids = s.children[task.id].orEmpty()
-    Column(modifier) {
-        TaskRow(task, s, today, depth = depth, collapsed = if (kids.isEmpty()) null else task.collapsed, dragModifier = dragModifier)
-        if (!task.collapsed) for (k in kids) key(k.id) { Subtree(k, s, today, depth + 1) }
+    val open = !task.collapsed && kids.isNotEmpty()
+    Column {
+        TaskRow(
+            task, s, today, depth = depth, collapsed = if (kids.isEmpty()) null else task.collapsed, dragModifier = dragModifier,
+            lifted = lifted, first = first, last = last && !open,
+        )
+        if (open) kids.forEachIndexed { i, k -> key(k.id) { Subtree(k, s, today, depth + 1, first = false, last = last && i == kids.lastIndex) } }
     }
 }
 
@@ -325,6 +344,12 @@ fun TaskDetailSheet(taskId: String, s: Snapshot, today: String) {
     val shared = s.isShared(task.projectId)
     var menu by remember { mutableStateOf(false) }
     var dialog by remember { mutableStateOf("") }
+    var removing by remember { mutableStateOf<Reminder?>(null) }
+    removing?.let { r ->
+        ConfirmDialog("Delete the reminder \"${reminderLabel(r, today)}\"?", "It will be permanently deleted.", "Delete", { removing = null }) {
+            ui.edit { actions.deleteReminder(r.id) }
+        }
+    }
     var newSubtask by remember(taskId) { mutableStateOf("") }
     var newComment by remember(taskId) { mutableStateOf("") }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -428,7 +453,7 @@ fun TaskDetailSheet(taskId: String, s: Snapshot, today: String) {
                     Row(Modifier.fillMaxWidth().padding(start = FIELD_START, end = 8.dp).heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.width(40.dp), contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Alarm, "Reminders", Modifier.size(20.dp), tint = extra.muted) }
                         FlowRow(Modifier.weight(1f).padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            for (r in reminders) Chip(reminderLabel(r, today), icon = Icons.Outlined.Close, selected = true) { ui.edit { actions.deleteReminder(r.id) } }
+                            for (r in reminders) Chip(reminderLabel(r, today), icon = Icons.Outlined.Close, selected = true) { removing = r }
                         }
                         IconButton({ dialog = "reminder" }) { Icon(Icons.Outlined.Add, "Add reminder", tint = extra.muted) }
                     }
@@ -477,12 +502,12 @@ fun TaskDetailSheet(taskId: String, s: Snapshot, today: String) {
                         ui.edit { actions.update(moved.id) { put("sortOrder", order) } }
                     }
                 },
-            ) { _, kid, dragging ->
+            ) { i, kid, dragging ->
                 key(kid.id) {
                     ReorderableItem {
                         Subtree(
-                            kid, s, today, depth = 0,
-                            modifier = if (dragging) Modifier.shadow(6.dp, RoundedCornerShape(10.dp)) else Modifier,
+                            kid, s, today, depth = 0, first = i == 0, last = i == kids.lastIndex,
+                            lifted = dragging,
                             dragModifier = Modifier.longPressDraggableHandle(),
                         )
                     }

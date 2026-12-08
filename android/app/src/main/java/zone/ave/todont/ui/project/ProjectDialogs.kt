@@ -1,6 +1,11 @@
 package zone.ave.todont.ui.project
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -76,6 +81,8 @@ import kotlinx.serialization.json.put
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
+private val ACCESS_OPTIONS = listOf("none" to "No access", "ro" to "Read only", "rw" to "Read and write")
+
 private val LAYOUT_OPTIONS = listOf("list" to "List", "board" to "Board", "calendar" to "Calendar")
 
 /** Add a project, or edit one: name, color and layout, as in the web app's "New project". */
@@ -86,6 +93,11 @@ fun EditProjectDialog(project: Project?, onDismiss: () -> Unit) {
     var name by remember { mutableStateOf(TextFieldValue(project?.name ?: "", TextRange((project?.name ?: "").length))) }
     var color by remember { mutableStateOf(project?.color ?: "charcoal") }
     var view by remember { mutableStateOf(project?.view ?: "list") }
+    val access0 = project?.let { ui.app.repo.snapshot.myMembers[it.id]?.mcpAccess } ?: "rw"
+    var access by remember { mutableStateOf(access0) }
+    val inbox = project?.isInbox == true
+    // Open from the start for the inbox, where it is all there is to set.
+    var showAccess by remember { mutableStateOf(inbox) }
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     // The field is not there to take focus until the sheet has been laid out.
@@ -99,13 +111,17 @@ fun EditProjectDialog(project: Project?, onDismiss: () -> Unit) {
         val n = name.text.trim()
         if (n.isEmpty()) return
         ui.edit {
-            if (project == null) ui.openProject(ui.app.actions.addProject(n, color, view))
-            else ui.app.actions.updateProject(project.id) {
-                // The inbox keeps its name; the server would drop the change anyway.
-                if (!project.isInbox && n != project.name) put("name", n)
-                if (color != project.color) put("color", color)
-                if (view != project.view) put("view", view)
+            val id = if (project == null) ui.app.actions.addProject(n, color, view).also { ui.openProject(it) }
+            else project.id.also {
+                // The inbox keeps its name, color and layout here: only the assistants' access is its own to set.
+                if (!inbox && (n != project.name || color != project.color || view != project.view)) ui.app.actions.updateProject(it) {
+                    if (n != project.name) put("name", n)
+                    if (color != project.color) put("color", color)
+                    if (view != project.view) put("view", view)
+                }
             }
+            // The member's own row, so this changes nothing for anyone else in the project.
+            if (access != access0) ui.app.actions.updateMembership(id) { put("mcpAccess", access) }
         }
         onDismiss()
     }
@@ -123,13 +139,33 @@ fun EditProjectDialog(project: Project?, onDismiss: () -> Unit) {
                 keyboardActions = KeyboardActions(onDone = { save() }),
                 modifier = Modifier.fillMaxWidth().focusRequester(focus),
             )
-            label("Color")
-            ColorPicker(color) { color = it }
-            label("Layout")
-            Segmented(LAYOUT_OPTIONS, view) { view = it }
-            if (project != null && ui.app.repo.snapshot.isShared(project.id)) {
+            if (!inbox) {
+                label("Color")
+                ColorPicker(color) { color = it }
+                label("Layout")
+                Segmented(LAYOUT_OPTIONS, view) { view = it }
+                if (project != null && ui.app.repo.snapshot.isShared(project.id)) {
+                    Text(
+                        "The layout is the same for every member.",
+                        style = MaterialTheme.typography.bodySmall, color = extra.muted, modifier = Modifier.padding(start = 4.dp, top = 6.dp),
+                    )
+                }
+            }
+            // Folded away by default: most people never need it.
+            Row(
+                Modifier.fillMaxWidth().padding(top = 14.dp).clip(RoundedCornerShape(10.dp))
+                    .clickable(onClickLabel = if (showAccess) "Hide" else "Show") { showAccess = !showAccess }
+                    .padding(start = 4.dp, end = 4.dp).heightIn(min = 44.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("AI assistants", style = MaterialTheme.typography.labelLarge, color = extra.muted, modifier = Modifier.weight(1f))
+                Text(ACCESS_OPTIONS.first { it.first == access }.second, style = MaterialTheme.typography.bodyMedium, color = extra.muted)
+                Icon(if (showAccess) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null, Modifier.padding(start = 6.dp).size(20.dp), tint = extra.muted)
+            }
+            if (showAccess) {
+                Segmented(ACCESS_OPTIONS, access) { access = it }
                 Text(
-                    "The layout is the same for every member.",
+                    "What AI assistants connected to your account (MCP) can do in this project. Only affects you.",
                     style = MaterialTheme.typography.bodySmall, color = extra.muted, modifier = Modifier.padding(start = 4.dp, top = 6.dp),
                 )
             }

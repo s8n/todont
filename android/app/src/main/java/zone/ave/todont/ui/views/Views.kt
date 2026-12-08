@@ -57,12 +57,15 @@ import zone.ave.todont.logic.plainText
 import zone.ave.todont.logic.weekday
 import zone.ave.todont.ui.common.ColorDot
 import zone.ave.todont.ui.common.ColorPicker
+import zone.ave.todont.ui.common.ConfirmDialog
 import zone.ave.todont.ui.common.GroupHeader
 import zone.ave.todont.ui.common.TaskRow
 import zone.ave.todont.ui.main.LocalUi
 import zone.ave.todont.ui.main.Screen
 import zone.ave.todont.ui.main.Sheet
 import zone.ave.todont.ui.common.AddTaskRow
+import zone.ave.todont.ui.common.TaskGroupHeader
+import androidx.compose.foundation.lazy.itemsIndexed
 import zone.ave.todont.ui.common.EmptyState
 import zone.ave.todont.ui.theme.extra
 import kotlinx.serialization.json.put
@@ -72,7 +75,9 @@ private val byDay: Comparator<Task> =
     compareBy<Task> { it.dueDate }.thenBy { it.dueTime ?: "99:99" }.thenBy { it.priority }.thenBy { it.sortOrder }
 
 private fun LazyListScope.tasks(list: List<Task>, s: Snapshot, today: String, prefix: String = "") {
-    items(list, key = { prefix + it.id }) { TaskRow(it, s, today, modifier = itemMotion(), showProject = true) }
+    itemsIndexed(list, key = { _, t -> prefix + t.id }) { i, t ->
+        TaskRow(t, s, today, modifier = itemMotion(), showProject = true, first = i == 0, last = i == list.lastIndex)
+    }
 }
 
 /** Tasks to show in a cross-project view: open ones, plus any just completed so their strike-through can be seen. */
@@ -95,7 +100,7 @@ fun TodayScreen(s: Snapshot, today: String) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
         if (overdue.isNotEmpty()) {
             item(key = "h-overdue") {
-                GroupHeader("Overdue", count = overdue.size) {
+                TaskGroupHeader("Overdue", count = overdue.size) {
                     TextButton({
                         // Recurring tasks keep their rule; only the day moves.
                         val ids = overdue.filter { it.completedAt == null }.map { it.id }.toSet()
@@ -108,7 +113,7 @@ fun TodayScreen(s: Snapshot, today: String) {
             tasks(overdue, s, today)
         }
         if (due.isNotEmpty()) {
-            item(key = "h-today") { GroupHeader(dayTitle(today, today), count = due.size) }
+            item(key = "h-today") { TaskGroupHeader(dayTitle(today, today), count = due.size) }
             tasks(due, s, today)
         }
     }
@@ -137,12 +142,12 @@ fun UpcomingScreen(s: Snapshot, today: String) {
     }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
         if (overdue.isNotEmpty()) {
-            item(key = "h-overdue") { GroupHeader("Overdue", count = overdue.size) }
+            item(key = "h-overdue") { TaskGroupHeader("Overdue", count = overdue.size) }
             tasks(overdue, s, today, "o")
         }
         for (day in days) {
             val list = byDate[day].orEmpty().sortedWith(byDay)
-            item(key = "h$day") { GroupHeader(dayTitle(day, today), count = list.size.takeIf { it > 0 }) }
+            item(key = "h$day") { TaskGroupHeader(dayTitle(day, today), count = list.size.takeIf { it > 0 }) }
             tasks(list, s, today)
             item(key = "a$day") { AddTaskRow { ui.sheet = Sheet.QuickAdd(null, dueDate = day) } }
         }
@@ -186,7 +191,7 @@ fun SearchScreen(s: Snapshot, today: String) {
                 }
             }
             if (found.isNotEmpty()) {
-                item(key = "ht") { GroupHeader("Tasks", count = found.size) }
+                item(key = "ht") { TaskGroupHeader("Tasks", count = found.size) }
                 tasks(found, s, today)
             } else if (q.isNotEmpty() && projects.isEmpty() && labels.isEmpty()) {
                 item { EmptyState("Nothing matches \"$query\".", "") }
@@ -266,7 +271,7 @@ fun FilterScreen(filterId: String, s: Snapshot, today: String) {
     }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
         groups.forEachIndexed { i, (text, list) ->
-            if (groups.size > 1) item(key = "h$i") { GroupHeader(text, count = list.size) }
+            if (groups.size > 1) item(key = "h$i") { TaskGroupHeader(text, count = list.size) }
             // A task can match several groups, so keys carry the group.
             tasks(list, s, today, "$i:")
         }
@@ -291,6 +296,13 @@ fun EditFilterDialog(filter: Filter?, onDismiss: () -> Unit) {
     var query by remember { mutableStateOf(filter?.query ?: "") }
     var color by remember { mutableStateOf(filter?.color ?: "charcoal") }
     var favorite by remember { mutableStateOf(filter?.favorite ?: false) }
+    var deleting by remember { mutableStateOf(false) }
+    if (deleting && filter != null) {
+        ConfirmDialog("Delete \"${filter.name}\"?", "It will be permanently deleted. Tasks are not affected.", "Delete filter", { deleting = false }) {
+            ui.edit { ui.app.actions.deleteFilter(filter.id) }
+            onDismiss()
+        }
+    }
     val error = remember(query) { if (query.isBlank()) null else filterError(query) }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -308,7 +320,7 @@ fun EditFilterDialog(filter: Filter?, onDismiss: () -> Unit) {
         },
         dismissButton = {
             Row {
-                if (filter != null) TextButton({ ui.edit { ui.app.actions.deleteFilter(filter.id) }; onDismiss() }) { Text("Delete", color = extra.danger) }
+                if (filter != null) TextButton({ deleting = true }) { Text("Delete", color = extra.danger) }
                 TextButton(onDismiss) { Text("Cancel") }
             }
         },
@@ -338,6 +350,14 @@ fun EditLabelDialog(label: Label?, onDismiss: () -> Unit) {
     var name by remember { mutableStateOf(label?.name ?: "") }
     var color by remember { mutableStateOf(label?.color ?: "charcoal") }
     var favorite by remember { mutableStateOf(label?.favorite ?: false) }
+    var deleting by remember { mutableStateOf(false) }
+    if (deleting && label != null) {
+        ConfirmDialog("Delete \"@${label.name}\"?", "It will be permanently deleted and taken off every task that has it.", "Delete label", { deleting = false }) {
+            ui.edit { ui.app.actions.deleteLabel(label.id) }
+            ui.back()
+            onDismiss()
+        }
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (label == null) "Add label" else "Edit label") },
@@ -354,7 +374,7 @@ fun EditLabelDialog(label: Label?, onDismiss: () -> Unit) {
         },
         dismissButton = {
             Row {
-                if (label != null) TextButton({ ui.edit { ui.app.actions.deleteLabel(label.id) }; ui.back(); onDismiss() }) { Text("Delete", color = extra.danger) }
+                if (label != null) TextButton({ deleting = true }) { Text("Delete", color = extra.danger) }
                 TextButton(onDismiss) { Text("Cancel") }
             }
         },

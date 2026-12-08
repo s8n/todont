@@ -68,6 +68,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import zone.ave.todont.ui.common.ConfirmDialog
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -381,7 +382,29 @@ fun MainScreen(app: App, openTaskRequest: String?, openProjectRequest: String?, 
             is Sheet.EditFilter -> EditFilterDialog(sh.id?.let { id -> s.filters.firstOrNull { it.id == id } }) { ui.sheet = null }
             is Sheet.EditLabel -> EditLabelDialog(sh.id?.let { id -> s.labels.firstOrNull { it.id == id } }) { ui.sheet = null }
         }
+        ui.confirmDelete?.let { ids -> DeleteTasksDialog(ids, s) { ui.confirmDelete = null } }
     }
+}
+
+/** The one dialog every way of deleting tasks goes through. Worded as on the web. */
+@Composable
+private fun DeleteTasksDialog(ids: Set<String>, s: Snapshot, onDismiss: () -> Unit) {
+    val ui = LocalUi.current
+    // A selected subtask of a selected task goes with its parent.
+    val tasks = ids.mapNotNull { s.task(it) }
+    val roots = tasks.filter { t -> generateSequence(t.parentId?.let { s.task(it) }) { p -> p.parentId?.let { s.task(it) } }.take(100).none { it.id in ids } }
+    if (roots.isEmpty()) { onDismiss(); return }
+    val subtasks = roots.sumOf { s.descendantsOf(it.id).size }
+    val one = roots.size == 1
+    val title = if (one) "Delete \"${shortTitle(roots[0].title)}\"?" else "Delete ${roots.size} tasks?"
+    val body = (if (subtasks > 0) "Its $subtasks subtask${if (subtasks == 1) "" else "s"} and comments go with it. " else "") +
+        "${if (one) "It" else "They"} will be permanently deleted."
+    ConfirmDialog(title, body, if (one) "Delete task" else "Delete tasks", onDismiss) { ui.deleteConfirmed(roots.map { it.id }.toSet()) }
+}
+
+private fun shortTitle(title: String): String {
+    val t = zone.ave.todont.logic.plainText(title)
+    return if (t.length > 40) t.take(38) + "…" else t
 }
 
 private fun titleOf(screen: Screen, s: Snapshot): String = when (screen) {

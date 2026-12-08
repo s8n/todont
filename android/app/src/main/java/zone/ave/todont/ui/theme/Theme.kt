@@ -255,4 +255,6 @@ private val ProjectColors = mapOf(
     "salmon" to Color(0xFFE08A7E), "charcoal" to Color(0xFF8B8898), "grey" to Color(0xFFA3A1AB), "taupe" to Color(0xFFA08A78),
 )
 
-fun projectColor(name: String?): Color = ProjectColors[name] ?: ProjectColors.getValue("charcoal")
+/** A named color from the fixed list, or a custom one stored as `#rrggbb`. */
+fun projectColor(name: String?): Color =
+    ProjectColors[name] ?: zone.ave.todont.logic.parseHexColor(name)?.let { Color(0xFF000000 or it.toLong()) } ?: ProjectColors.getValue("charcoal")

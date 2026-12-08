@@ -94,3 +94,26 @@ fun insertTarget(rows: List<InsertRow>, boundary: Int, depthShift: Int = 0, past
 fun insertOrder(afterOrder: Double?, siblingOrders: Collection<Double>): Double =
     if (afterOrder == null) orderBetween(null, siblingOrders.minOrNull())
     else orderBetween(afterOrder, siblingOrders.filter { it > afterOrder }.minOrNull())
+
+/** The index just past `rows[from]` and the rows shown under it (its subtasks, theirs, and so on). */
+fun subtreeEnd(rows: List<InsertRow>, from: Int): Int {
+    val depth = rows[from].depth
+    var end = from + 1
+    while (end < rows.size && rows[end].kind == InsertRowKind.Task && rows[end].depth > depth) end++
+    return end
+}
+
+/** `rows` without the task at `from` and its subtree: the list a dragged task is dropped back into. */
+fun withoutSubtree(rows: List<InsertRow>, from: Int): List<InsertRow> = rows.subList(0, from) + rows.subList(subtreeEnd(rows, from), rows.size)
+
+/**
+ * Where the task at `rows[from]` lands when dragged to `boundary`, a gap in
+ * [withoutSubtree]: its own subtasks travel with it and so are no place to
+ * put it. The depth rules are those of [insertTarget]. Null between sections,
+ * where only a section could go.
+ */
+fun moveTarget(rows: List<InsertRow>, from: Int, boundary: Int, depthShift: Int): InsertTarget.Task? =
+    insertTarget(withoutSubtree(rows, from), boundary, depthShift) as? InsertTarget.Task
+
+/** The shift that keeps a task dragged from `rows[from]` at its own depth while it is still in its own gap. */
+fun startShift(rows: List<InsertRow>, from: Int): Int = rows[from].depth - (rows.getOrNull(from - 1)?.takeIf { it.kind == InsertRowKind.Task }?.depth ?: 0)

@@ -1,6 +1,7 @@
 package zone.ave.todont.logic
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class InsertTest {
@@ -100,5 +101,50 @@ class InsertTest {
         assertEquals(1.0, insertOrder(null, emptyList()), 0.0)
         // A sibling that is not on screen (completed, hidden) still counts.
         assertEquals(1.25, insertOrder(1.0, listOf(1.0, 1.5, 2.0)), 0.0)
+    }
+
+    // Dragging an existing task: rows are the list without the dragged task and its subtasks.
+
+    @Test
+    fun aDraggedTaskTakesItsSubtreeAlong() {
+        assertEquals(4, subtreeEnd(rows, 2))
+        assertEquals(listOf("lasagna", "mince", "curry"), withoutSubtree(rows, 2).take(3).map { it.id })
+    }
+
+    @Test
+    fun inItsOwnGapATaskStaysWhereItWas() {
+        // bechamel sits under mince, as lasagna's second subtask.
+        assertEquals(0, startShift(rows, 2))
+        assertEquals(InsertTarget.Task(null, "lasagna", 1, "mince", null, false), moveTarget(rows, 2, 2, startShift(rows, 2)))
+        // butter is the first subtask of bechamel: one level under the row above.
+        assertEquals(1, startShift(rows, 3))
+        assertEquals(InsertTarget.Task(null, "bechamel", 2, null, null, true), moveTarget(rows, 3, 3, startShift(rows, 3)))
+    }
+
+    @Test
+    fun movingRightMakesItASubtaskOfTheRowAbove() {
+        assertEquals(InsertTarget.Task(null, "mince", 2, null, null, true), moveTarget(rows, 2, 2, 1))
+        // Dragged below curry and right: a subtask of curry.
+        assertEquals(InsertTarget.Task(null, "curry", 1, null, null, true), moveTarget(rows, 0, 1, 1))
+        assertEquals(InsertTarget.Task(null, null, 0, "curry", null, false), moveTarget(rows, 0, 1, 0))
+    }
+
+    @Test
+    fun aTaskCannotGoUnderItselfOrItsSubtasks() {
+        val own = setOf("bechamel", "butter")
+        val rest = withoutSubtree(rows, 2)
+        for (b in 0..rest.size) for (shift in -3..3) {
+            val t = moveTarget(rows, 2, b, shift) ?: continue
+            assertTrue("boundary $b shift $shift put it under ${t.parentId}", t.parentId !in own)
+        }
+    }
+
+    @Test
+    fun aTaskCanMoveIntoASectionButNotBetweenSections() {
+        // Without lasagna's tree: curry, [dairy], milk, + add, [frozen], [bakery], + add.
+        assertEquals(InsertTarget.Task("dairy", null, 0, null, "milk", false), moveTarget(rows, 0, 2, 0))
+        assertEquals(InsertTarget.Task("dairy", "milk", 1, null, null, true), moveTarget(rows, 0, 3, 1))
+        assertEquals(null, moveTarget(rows, 0, 4, 0))
+        assertEquals(null, moveTarget(rows, 0, 5, 0))
     }
 }

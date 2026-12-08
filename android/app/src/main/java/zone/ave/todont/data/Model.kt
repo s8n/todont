@@ -70,8 +70,12 @@ data class Member(
     /** This member's own switches: be told when a task is added to, or completed in, the project. */
     val notifyAdded: Boolean = false,
     val notifyCompleted: Boolean = false,
+    /** What AI assistants connected to this member's account (MCP) may do here: "rw", "ro" or "none". This member's own choice. */
+    val mcpAccess: String = "rw",
     val joinedAt: Long = 0,
 ) : Row
+
+val MCP_ACCESS = listOf("none", "ro", "rw")
 
 @Serializable
 @Entity(tableName = "sections")

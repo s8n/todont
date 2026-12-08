@@ -55,6 +55,16 @@ class ApplyTest {
     }
 
     @Test
+    fun aMemberSetsTheirOwnAssistantAccess() {
+        val id = memberId("recipes", me)
+        assertEquals("rw", t.members[id]!!.mcpAccess)
+        put("members", id) { put("mcpAccess", "ro") }
+        assertEquals("ro", t.members[id]!!.mcpAccess)
+        assertThrows(OpError::class.java) { put("members", id) { put("mcpAccess", "all") } }
+        assertEquals("ro", t.members[id]!!.mcpAccess)
+    }
+
+    @Test
     fun aTaskNeedsATitleAndAProjectTheUserBelongsTo() {
         assertThrows(OpError::class.java) { put("tasks", "x") { put("projectId", "recipes"); put("title", "  ") } }
         assertThrows(OpError::class.java) { put("tasks", "x") { put("projectId", "nope"); put("title", "x") } }
