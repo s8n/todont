@@ -65,42 +65,42 @@ describe('REST API', () => {
 describe('sharing', () => {
   it('gives a new member the whole project and takes it away again', async () => {
     const ave = await makeUser('ave');
-    const kiwi = await makeUser('kiwi');
+    const sam = await makeUser('sam');
     const [p, t] = [newId(), newId()];
     await syncOps(ave, put('projects', p, { name: 'hamburg list' }), put('tasks', t, { projectId: p, title: 'green tea' }));
-    await syncOps(kiwi);
-    expect((await api(kiwi, 'POST', `/api/projects/${p}/members`, { name: kiwi.name })).status).toBe(404);
-    expect((await api(ave, 'POST', `/api/projects/${ave.inboxId}/members`, { name: kiwi.name })).status).toBe(409);
-    await json(ave, 'POST', `/api/projects/${p}/members`, { name: kiwi.name });
+    await syncOps(sam);
+    expect((await api(sam, 'POST', `/api/projects/${p}/members`, { name: sam.name })).status).toBe(404);
+    expect((await api(ave, 'POST', `/api/projects/${ave.inboxId}/members`, { name: sam.name })).status).toBe(409);
+    await json(ave, 'POST', `/api/projects/${p}/members`, { name: sam.name });
 
-    const got = await syncOps(kiwi);
+    const got = await syncOps(sam);
     expect(got.changes.projects!.map((x) => x.name)).toEqual(['hamburg list']);
     expect(got.changes.tasks!.map((x) => x.title)).toEqual(['green tea']);
-    expect(got.changes.members!.map((m) => m.userId).sort()).toEqual([ave.id, kiwi.id].sort());
+    expect(got.changes.members!.map((m) => m.userId).sort()).toEqual([ave.id, sam.id].sort());
 
     // Both can now edit; each sees the other's changes.
     const t2 = newId();
-    await syncOps(kiwi, put('tasks', t2, { projectId: p, title: 'popcorn', assigneeId: ave.id }));
+    await syncOps(sam, put('tasks', t2, { projectId: p, title: 'popcorn', assigneeId: ave.id }));
     const seen = await syncOps(ave);
-    expect(seen.changes.tasks!.find((x) => x.id === t2)).toMatchObject({ title: 'popcorn', assigneeId: ave.id, createdBy: kiwi.id });
+    expect(seen.changes.tasks!.find((x) => x.id === t2)).toMatchObject({ title: 'popcorn', assigneeId: ave.id, createdBy: sam.id });
     // Someone outside the project cannot be assigned.
     const stranger = await makeUser('dx');
     const t3 = newId();
-    expect((await syncOps(kiwi, put('tasks', t3, { projectId: p, title: 'x', assigneeId: stranger.id }))).changes.tasks![0]!.assigneeId).toBeNull();
+    expect((await syncOps(sam, put('tasks', t3, { projectId: p, title: 'x', assigneeId: stranger.id }))).changes.tasks![0]!.assigneeId).toBeNull();
 
     // Only the owner removes others; the owner cannot be removed.
-    expect((await api(kiwi, 'DELETE', `/api/projects/${p}/members/${ave.id}`)).status).toBe(409);
-    await json(ave, 'DELETE', `/api/projects/${p}/members/${kiwi.id}`);
-    const lost = await syncOps(kiwi);
-    expect(lost.changes.members!.find((m) => m.userId === kiwi.id)!.deletedAt).toBeTruthy();
-    expect((await syncOps(kiwi, put('tasks', t2, { title: 'still mine?' }))).rejected).toHaveLength(1);
+    expect((await api(sam, 'DELETE', `/api/projects/${p}/members/${ave.id}`)).status).toBe(409);
+    await json(ave, 'DELETE', `/api/projects/${p}/members/${sam.id}`);
+    const lost = await syncOps(sam);
+    expect(lost.changes.members!.find((m) => m.userId === sam.id)!.deletedAt).toBeTruthy();
+    expect((await syncOps(sam, put('tasks', t2, { title: 'still mine?' }))).rejected).toHaveLength(1);
 
     // Added back, the project arrives again in full.
-    await json(ave, 'POST', `/api/projects/${p}/members`, { userId: kiwi.id });
-    const back = await syncOps(kiwi);
+    await json(ave, 'POST', `/api/projects/${p}/members`, { userId: sam.id });
+    const back = await syncOps(sam);
     expect(back.changes.tasks!.length).toBe(3);
-    await json(ave, 'POST', `/api/projects/${p}/owner`, { userId: kiwi.id });
-    expect((await rows('SELECT ownerId FROM projects WHERE id = ?1', p))[0].ownerId).toBe(kiwi.id);
+    await json(ave, 'POST', `/api/projects/${p}/owner`, { userId: sam.id });
+    expect((await rows('SELECT ownerId FROM projects WHERE id = ?1', p))[0].ownerId).toBe(sam.id);
   });
 });
 
@@ -117,7 +117,7 @@ describe('activity and stats', () => {
     expect(stats.days).toHaveLength(7);
     expect(stats.days[6].completed).toBe(1);
     // Another user sees none of it.
-    const other = await makeUser('kiwi');
+    const other = await makeUser('sam');
     expect((await json(other, 'GET', `/api/activity?projectId=${u.inboxId}`)).activity).toEqual([]);
   });
 });
@@ -125,7 +125,7 @@ describe('activity and stats', () => {
 describe('attachments', () => {
   it('stores a file and serves it to project members only', async () => {
     const ave = await makeUser('ave');
-    const kiwi = await makeUser('kiwi');
+    const sam = await makeUser('sam');
     const p = newId();
     const t = newId();
     await syncOps(ave, put('projects', p, { name: 'shared' }), put('tasks', t, { projectId: p, title: 'x' }));
@@ -139,13 +139,13 @@ describe('attachments', () => {
     );
     const att = (await upload.json()) as any;
     expect(att).toMatchObject({ name: 'notes.txt', size: 5, mime: 'text/plain' });
-    expect((await api(kiwi, 'GET', `/api/files/${att.key}`)).status).toBe(404);
+    expect((await api(sam, 'GET', `/api/files/${att.key}`)).status).toBe(404);
     // A comment may only reference the author's own uploads.
-    const bad = await syncOps(kiwi, put('comments', newId(), { projectId: kiwi.inboxId, content: '', attachment: att }));
+    const bad = await syncOps(sam, put('comments', newId(), { projectId: sam.inboxId, content: '', attachment: att }));
     expect(bad.rejected).toHaveLength(1);
     await syncOps(ave, put('comments', newId(), { taskId: t, content: '', attachment: att }));
-    await json(ave, 'POST', `/api/projects/${p}/members`, { userId: kiwi.id });
-    const got = await api(kiwi, 'GET', `/api/files/${att.key}`);
+    await json(ave, 'POST', `/api/projects/${p}/members`, { userId: sam.id });
+    const got = await api(sam, 'GET', `/api/files/${att.key}`);
     expect(got.status).toBe(200);
     expect(await got.text()).toBe('hello');
     expect(got.headers.get('content-security-policy')).toMatch(/sandbox/);

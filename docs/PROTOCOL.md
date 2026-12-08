@@ -52,7 +52,7 @@ through `/.well-known/assetlinks.json`, which the server builds from the
 
 - `{ "token": "<setup token>", "name": "ave" }` when `needsSetup` is true.
   The setup token is the server's `SETUP_TOKEN` secret.
-- `{ "token": "tde_…", "name": "kiwi" }` with an invite link's token (`name`
+- `{ "token": "tde_…", "name": "sam" }` with an invite link's token (`name`
   is optional if the invite fixed one) or a reset link's token.
 - `{}` while signed in, to add another passkey to one's own account.
 
@@ -65,7 +65,7 @@ shown once. If the caller was not already signed in as that user it also gets
 a session (cookie, or `token` for `kind: "app"`).
 
 `POST /api/auth/enroll/check` with `{ "token" }` describes an invite or reset
-link without using it: `{ "kind": "invite" | "reset", "name": "kiwi" | null }`.
+link without using it: `{ "kind": "invite" | "reset", "name": "sam" | null }`.
 Links look like `https://host/enroll#tde_…`.
 
 ### Recovery
@@ -287,7 +287,7 @@ UnifiedPush distributors deliver as-is. The decrypted payload is JSON:
 `type` is `reminder`, `test` or `event`. An `event` is something another
 member did (a comment, an assignment, a completion, a membership change); it
 carries `event` (the activity kind, such as `task.completed`), a ready-made
-`title` such as `kiwi completed "green tea"`, the project name in `body`, and
+`title` such as `sam completed "green tea"`, the project name in `body`, and
 `projectId` and `taskId` where they apply. The server decides who is told from
 each user's `settings.notify` and membership switches.
 

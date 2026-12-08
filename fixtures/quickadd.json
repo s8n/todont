@@ -38,8 +38,8 @@
   ],
   "users": [
    {
-    "id": "u-kiwi",
-    "name": "kiwi"
+    "id": "u-sam",
+    "name": "sam"
    },
    {
     "id": "u-dx",
@@ -69,7 +69,7 @@
    }
   },
   {
-   "text": "buy milk tomorrow 5pm #shopping list /dairy @errand p2 {fri} !30m for 20m +kiwi",
+   "text": "buy milk tomorrow 5pm #shopping list /dairy @errand p2 {fri} !30m for 20m +sam",
    "ctx": null,
    "out": {
     "title": "buy milk",
@@ -84,7 +84,7 @@
     "recurrence": null,
     "deadline": "2026-12-11",
     "durationMin": 20,
-    "assigneeId": "u-kiwi",
+    "assigneeId": "u-sam",
     "reminders": [
      {
       "kind": "before",
@@ -135,7 +135,7 @@
      },
      {
       "start": 74,
-      "end": 79,
+      "end": 78,
       "kind": "assignee"
      }
     ]
@@ -405,10 +405,10 @@
    }
   },
   {
-   "text": "sun cream for kiwi",
+   "text": "sun cream for sam",
    "ctx": null,
    "out": {
-    "title": "sun cream for kiwi",
+    "title": "sun cream for sam",
     "projectId": null,
     "sectionId": null,
     "labels": [],

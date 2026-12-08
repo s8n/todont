@@ -21,7 +21,7 @@ chip to keep the text as part of the title.
 | `!30m`, `!1h` | Reminder that long before it is due |
 | `!tomorrow 9am` | Reminder at a set time |
 | `for 45 min` | Duration |
-| `+kiwi` | Assign to a member of a shared project |
+| `+sam` | Assign to a member of a shared project |
 
 Short words that are also ordinary words (`sun`, `sat`, `mon`, `tom`) only
 count as dates at the end of the text or before a time, so "sun cream" stays
@@ -50,7 +50,7 @@ A filter is a saved query over open tasks.
 | `#work`, `#*list` | are in that project |
 | `/ikea`, `no section` | are in a section with that name |
 | `search: report` | contain the text in the title or description |
-| `assigned to: me`, `assigned to: kiwi`, `assigned to: others`, `assigned` | by assignee |
+| `assigned to: me`, `assigned to: sam`, `assigned to: others`, `assigned` | by assignee |
 | `shared` | are in a shared project |
 | `subtask` | are subtasks |
 

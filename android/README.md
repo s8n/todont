@@ -49,7 +49,7 @@ The unit tests run on the JVM without a device:
   ```
 
   It needs a server (for example `wrangler dev` in `../server`), an app
-  session token for an account on it, a second account named `kiwi` to share a
+  session token for an account on it, a second account named `sam` to share a
   project with, and it leaves its test projects behind. Use a throwaway
   database.
 

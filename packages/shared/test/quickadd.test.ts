@@ -13,7 +13,7 @@ const ctx = {
     { id: 's-other', name: 'other stores', projectId: 'p-ham' },
     { id: 's-dairy', name: 'dairy', projectId: 'p-shop' },
   ],
-  users: [{ id: 'u-kiwi', name: 'kiwi' }],
+  users: [{ id: 'u-sam', name: 'sam' }],
   defaultProjectId: 'p-inbox',
 };
 const q = (text: string, extra = {}) => parseQuickAdd(text, { ...ctx, ...extra });
@@ -25,7 +25,7 @@ describe('quick add', () => {
     expect(r.spans).toEqual([]);
   });
   it('picks everything out of one line', () => {
-    const r = q('buy milk tomorrow 5pm #shopping list /dairy @errand p2 {fri} !30m for 20m +kiwi');
+    const r = q('buy milk tomorrow 5pm #shopping list /dairy @errand p2 {fri} !30m for 20m +sam');
     expect(r).toMatchObject({
       title: 'buy milk',
       projectId: 'p-shop',
@@ -36,7 +36,7 @@ describe('quick add', () => {
       dueTime: '17:00',
       deadline: '2026-12-11',
       durationMin: 20,
-      assigneeId: 'u-kiwi',
+      assigneeId: 'u-sam',
       reminders: [{ kind: 'before', at: null, minutesBefore: 30 }],
     });
   });
@@ -56,7 +56,7 @@ describe('quick add', () => {
     expect(q('450g of "meat"').title).toBe('450g of "meat"');
   });
   it('does not turn ordinary words into dates', () => {
-    for (const t of ['sun cream for kiwi', 'sat nav cable', 'tom yum paste', '2 cans corn', 'blood tension thing']) {
+    for (const t of ['sun cream for sam', 'sat nav cable', 'tom yum paste', '2 cans corn', 'blood tension thing']) {
       expect(q(t)).toMatchObject({ title: t, dueDate: null });
     }
     expect(q('call mum sun')).toMatchObject({ title: 'call mum', dueDate: '2026-12-13' });

@@ -43,7 +43,7 @@ A task to add:
   "due": "tomorrow 5pm",
   "deadline": "fri",
   "durationMin": 45,
-  "assignee": "kiwi",
+  "assignee": "sam",
   "subtasks": ["450g of mozz", { "title": "sauce", "subtasks": ["tomatoes"] }]
 }
 ```

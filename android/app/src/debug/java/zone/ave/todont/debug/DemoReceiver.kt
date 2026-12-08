@@ -35,8 +35,8 @@ class DemoReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.Default).launch {
             try {
                 app.onSignedIn("https://demo.invalid", ME, "tda_demo")
-                // There is no server to fetch kiwi's picture from, so one is put straight into the cache.
-                app.avatars.put("kiwi", 1, demoPicture())
+                // There is no server to fetch sam's picture from, so one is put straight into the cache.
+                app.avatars.put("sam", 1, demoPicture())
                 app.repo.applyResponse(SyncResponse(seq = 1, changes = sample()))
             } finally {
                 done.finish()
@@ -66,7 +66,7 @@ class DemoReceiver : BroadcastReceiver() {
         )
         val members = projects.mapIndexed { i, p ->
             Member(id = memberId(p.id, ME), projectId = p.id, userId = ME, role = "owner", sortOrder = i.toDouble(), favorite = p.id == "shopping", seq = 1)
-        } + Member(id = memberId("shopping", "kiwi"), projectId = "shopping", userId = "kiwi", seq = 1)
+        } + Member(id = memberId("shopping", "sam"), projectId = "shopping", userId = "sam", seq = 1)
         var order = 0.0
         fun t(id: String, project: String, title: String, parent: String? = null, section: String? = null, build: Task.() -> Task = { this }) =
             Task(id = id, projectId = project, title = title, parentId = parent, sectionId = section, sortOrder = ++order, createdBy = ME, createdAt = now, seq = 1).build()
@@ -84,7 +84,7 @@ class DemoReceiver : BroadcastReceiver() {
             t("c1", "recipes", "curry paste", "curry"),
             t("c2", "recipes", "coconut milk", "curry"),
             t("pancakes", "recipes", "pancakes") { copy(labels = listOf("quick")) },
-            t("s1", "shopping", "green tea") { copy(assigneeId = "kiwi") },
+            t("s1", "shopping", "green tea") { copy(assigneeId = "sam") },
             t("s2", "shopping", "oat milk", section = "dairy") { copy(priority = 2, dueDate = today) },
             t("s3", "shopping", "dish soap") { copy(dueDate = addDays(today, -2), priority = 1) },
             t("h1", "hamburg", "bedside lights", section = "ikea") { copy(priority = 3) },
@@ -100,7 +100,7 @@ class DemoReceiver : BroadcastReceiver() {
             t("w2", "why", "pack `usb-c` cables and *spare* batteries") { copy(dueDate = addDays(today, 20)) },
         )
         return Changes(
-            users = listOf(User(id = ME, name = "ave", seq = 1), User(id = "kiwi", name = "kiwi", avatarAt = 1, seq = 1)),
+            users = listOf(User(id = ME, name = "ave", seq = 1), User(id = "sam", name = "sam", avatarAt = 1, seq = 1)),
             projects = projects,
             members = members,
             sections = listOf(
@@ -111,7 +111,7 @@ class DemoReceiver : BroadcastReceiver() {
             tasks = tasks,
             labels = listOf(Label(id = "lb1", userId = ME, name = "home", color = "teal", seq = 1), Label(id = "lb2", userId = ME, name = "quick", color = "pink", seq = 1)),
             filters = listOf(Filter(id = "f1", userId = ME, name = "urgent or late", query = "p1, overdue", color = "red", favorite = true, seq = 1)),
-            comments = listOf(Comment(id = "cm1", projectId = "recipes", taskId = "lasagna", userId = "kiwi", content = "use the **big** dish", createdAt = now, seq = 1)),
+            comments = listOf(Comment(id = "cm1", projectId = "recipes", taskId = "lasagna", userId = "sam", content = "use the **big** dish", createdAt = now, seq = 1)),
             reminders = listOf(Reminder(id = "r1", taskId = "i1", userId = ME, kind = "before", minutesBefore = 30, seq = 1)),
         )
     }

@@ -127,11 +127,11 @@ describe('Todoist export import', () => {
 describe('event notifications', () => {
   it('tells the right people, by their own choices', async () => {
     const ave = await makeUser('ave');
-    const kiwi = await makeUser('kiwi');
+    const sam = await makeUser('sam');
     const dx = await makeUser('dx');
     const sent: { to: string; msg: any }[] = [];
     const receivers = new Map<string, Awaited<ReturnType<typeof makeReceiver>>>();
-    for (const u of [ave, kiwi, dx]) {
+    for (const u of [ave, sam, dx]) {
       const r = await makeReceiver();
       r.target.endpoint = `https://push.example/${u.id}`;
       receivers.set(r.target.endpoint, r);
@@ -153,50 +153,50 @@ describe('event notifications', () => {
 
     const [p, t] = [newId(), newId()];
     await act(ave, put('projects', p, { name: 'hamburg list' }));
-    for (const u of [kiwi, dx]) await json(ave, 'POST', `/api/projects/${p}/members`, { userId: u.id });
+    for (const u of [sam, dx]) await json(ave, 'POST', `/api/projects/${p}/members`, { userId: u.id });
     // Being added is itself announced, in the background.
     await new Promise((r) => setTimeout(r, 50));
     expect(titlesFor(dx)).toContain(`${ave.name} added you to hamburg list`);
     sent.length = 0;
 
     // Assigning tells the assignee, not the bystander, and never the actor.
-    await act(ave, put('tasks', t, { projectId: p, title: 'green tea', assigneeId: kiwi.id }));
-    expect(titlesFor(kiwi)).toEqual([`${ave.name} assigned you "green tea"`]);
+    await act(ave, put('tasks', t, { projectId: p, title: 'green tea', assigneeId: sam.id }));
+    expect(titlesFor(sam)).toEqual([`${ave.name} assigned you "green tea"`]);
     expect(titlesFor(dx)).toEqual([]);
     expect(titlesFor(ave)).toEqual([]);
     expect(sent[0]!.msg).toMatchObject({ type: 'event', event: 'task.assigned', taskId: t, projectId: p, body: 'hamburg list' });
 
     // Completing tells the creator; a comment tells creator and assignee.
     sent.length = 0;
-    await act(kiwi, { op: 'complete', table: 'tasks', id: t, at: 5, today: '2026-12-08' });
-    expect(titlesFor(ave)).toEqual([`${kiwi.name} completed "green tea"`]);
+    await act(sam, { op: 'complete', table: 'tasks', id: t, at: 5, today: '2026-12-08' });
+    expect(titlesFor(ave)).toEqual([`${sam.name} completed "green tea"`]);
     expect(titlesFor(dx)).toEqual([]);
     sent.length = 0;
     await act(dx, put('comments', newId(), { taskId: t, content: 'which brand?' }));
     expect(titlesFor(ave)).toEqual([`${dx.name} commented on "green tea"`]);
-    expect(titlesFor(kiwi)).toEqual([`${dx.name} commented on "green tea"`]);
+    expect(titlesFor(sam)).toEqual([`${dx.name} commented on "green tea"`]);
 
     // Switching a kind off in settings stops it; the per-project switch adds task-added notices.
     sent.length = 0;
     await act(ave, put('settings', ave.id, { data: { notify: { comments: false } } }));
     await act(dx, put('members', `${p}:${dx.id}`, { notifyAdded: true }));
-    await act(kiwi, put('comments', newId(), { taskId: t, content: 'the usual' }), put('tasks', newId(), { projectId: p, title: 'popcorn' }));
+    await act(sam, put('comments', newId(), { taskId: t, content: 'the usual' }), put('tasks', newId(), { projectId: p, title: 'popcorn' }));
     expect(titlesFor(ave)).toEqual([]);
-    expect(titlesFor(dx)).toEqual([`${kiwi.name} commented on "green tea"`, `${kiwi.name} added "popcorn"`]);
+    expect(titlesFor(dx)).toEqual([`${sam.name} commented on "green tea"`, `${sam.name} added "popcorn"`]);
 
     // Membership changes reach the person concerned and the others.
     sent.length = 0;
     await json(ave, 'DELETE', `/api/projects/${p}/members/${dx.id}`);
     await new Promise((r) => setTimeout(r, 50));
     expect(titlesFor(dx)).toEqual([`${ave.name} removed you from hamburg list`]);
-    expect(titlesFor(kiwi)).toEqual([`${ave.name} removed ${dx.name} from hamburg list`]);
+    expect(titlesFor(sam)).toEqual([`${ave.name} removed ${dx.name} from hamburg list`]);
   });
 });
 
 describe('account pictures', () => {
   it('stores a small picture and shows it to other accounts', async () => {
     const ave = await makeUser('ave');
-    const kiwi = await makeUser('kiwi');
+    const sam = await makeUser('sam');
     const png = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='), (c) => c.charCodeAt(0));
     const send = (body: BodyInit, type: string) =>
       (workers.exports as any).default.fetch(new Request('https://todont.test/api/me/avatar', { method: 'PUT', headers: { Authorization: `Bearer ${ave.token}`, 'Content-Type': type }, body }));
@@ -205,15 +205,15 @@ describe('account pictures', () => {
     const ok = await send(png, 'image/png');
     expect(ok.status).toBe(200);
     const { avatarAt } = (await ok.json()) as { avatarAt: number };
-    const seen = await syncOps(kiwi);
+    const seen = await syncOps(sam);
     expect(seen.changes.users!.find((u) => u.id === ave.id)!.avatarAt).toBe(avatarAt);
-    const got = await api(kiwi, 'GET', `/api/users/${ave.id}/avatar?v=${avatarAt}`);
+    const got = await api(sam, 'GET', `/api/users/${ave.id}/avatar?v=${avatarAt}`);
     expect(got.headers.get('content-type')).toBe('image/png');
     expect(new Uint8Array(await got.arrayBuffer())).toEqual(png);
     expect((await api(null, 'GET', `/api/users/${ave.id}/avatar`)).status).toBe(401);
     await json(ave, 'DELETE', '/api/me/avatar');
-    expect((await api(kiwi, 'GET', `/api/users/${ave.id}/avatar`)).status).toBe(404);
-    expect((await syncOps(kiwi)).changes.users!.find((u) => u.id === ave.id)!.avatarAt).toBeNull();
+    expect((await api(sam, 'GET', `/api/users/${ave.id}/avatar`)).status).toBe(404);
+    expect((await syncOps(sam)).changes.users!.find((u) => u.id === ave.id)!.avatarAt).toBeNull();
   });
 });
 
@@ -230,7 +230,7 @@ describe('export and import', () => {
     expect(file).toMatchObject({ format: 'todont-export', version: 1 });
     expect(file.data.projects.some((p: any) => p.id === id)).toBe(true);
 
-    const b = await makeUser('kiwi');
+    const b = await makeUser('sam');
     expect((await api(b, 'POST', '/api/import', { format: 'something else' })).status).toBe(422);
     const res = await json(b, 'POST', '/api/import', file);
     expect(res.imported).toEqual({ projects: 1, sections: 1, tasks: 3, labels: 1, filters: 1, comments: 0 });

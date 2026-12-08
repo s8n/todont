@@ -21,7 +21,7 @@ import org.junit.Test
 /** The sync merge from PROTOCOL.md's client algorithm, against a fake server. */
 class SyncTest {
     private val me = "u1"
-    private val server = FakeServer().apply { addUser("u1", "ave"); addUser("u2", "kiwi") }
+    private val server = FakeServer().apply { addUser("u1", "ave"); addUser("u2", "sam") }
     private val store = MemoryStore()
     private val repo = Repository(store) { 50_000 }
     private val sync = SyncEngine(repo, server.apiFor(me))
@@ -186,7 +186,7 @@ class SyncTest {
 
     @Test
     fun losingAMembershipPurgesTheProject() = runTest {
-        // kiwi shares a project with ave.
+        // sam shares a project with ave.
         server.mutate {
             it.projects["shared"] = Project(id = "shared", name = "flat", ownerId = "u2")
             it.members[memberId("shared", "u2")] = Member(id = memberId("shared", "u2"), projectId = "shared", userId = "u2", role = "owner")
@@ -198,7 +198,7 @@ class SyncTest {
         ready()
         assertTrue(repo.snapshot.isShared("shared"))
         assertNotNull(repo.snapshot.task("st"))
-        // ave edits offline; meanwhile kiwi removes her.
+        // ave edits offline; meanwhile sam removes her.
         server.offline = true
         repo.submit(listOf(Op("put", "tasks", "st", buildJsonObject { put("title", "take out bins") })))
         server.offline = false

@@ -298,7 +298,7 @@ class ApplyTest {
         assertEquals(false, m.notifyCompleted)
         assertEquals("owner", m.role)
         // Someone else's membership is not theirs to change.
-        t.users["u2"] = User(id = "u2", name = "kiwi")
+        t.users["u2"] = User(id = "u2", name = "sam")
         t.members[memberId("recipes", "u2")] = Member(id = memberId("recipes", "u2"), projectId = "recipes", userId = "u2")
         assertThrows(OpError::class.java) { put("members", memberId("recipes", "u2")) { put("notifyCompleted", true) } }
     }
@@ -364,7 +364,7 @@ class ApplyTest {
 
     @Test
     fun duplicateDropsTheAssigneeOutsideItsProject() {
-        t.users["u2"] = User(id = "u2", name = "kiwi")
+        t.users["u2"] = User(id = "u2", name = "sam")
         t.members[memberId("recipes", "u2")] = Member(id = memberId("recipes", "u2"), projectId = "recipes", userId = "u2")
         put("tasks", "cheese") { put("assigneeId", "u2") }
         assertEquals("u2", t.tasks["cheese"]!!.assigneeId)

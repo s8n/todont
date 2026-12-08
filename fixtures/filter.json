@@ -10,7 +10,7 @@
  },
  "users": {
   "me": "ave",
-  "k": "kiwi"
+  "k": "sam"
  },
  "shared": [
   "p-home"
@@ -477,10 +477,10 @@
    ]
   },
   {
-   "query": "assigned to: kiwi",
+   "query": "assigned to: sam",
    "error": null,
    "groups": [
-    "assigned to: kiwi"
+    "assigned to: sam"
    ],
    "matches": [
     [

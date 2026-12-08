@@ -45,17 +45,17 @@ const qaCtx = {
     { id: 's-other', name: 'other stores', projectId: 'p-ham' },
     { id: 's-dairy', name: 'dairy', projectId: 'p-shop' },
   ],
-  users: [{ id: 'u-kiwi', name: 'kiwi' }, { id: 'u-dx', name: 'dx' }],
+  users: [{ id: 'u-sam', name: 'sam' }, { id: 'u-dx', name: 'dx' }],
   defaultProjectId: 'p-inbox',
 };
 
 const qaInputs: { text: string; ctx?: Record<string, unknown> }[] = [
   { text: 'green tea' },
-  { text: 'buy milk tomorrow 5pm #shopping list /dairy @errand p2 {fri} !30m for 20m +kiwi' },
+  { text: 'buy milk tomorrow 5pm #shopping list /dairy @errand p2 {fri} !30m for 20m +sam' },
   { text: 'eggs #shopping list' }, { text: 'eggs #shopping' }, { text: 'eggs #Shopping List now' }, { text: '#hamburg list bedside lights?' },
   { text: 'tent #why 2025 (formerly emf camp 2024) p1' },
   { text: 'shelf #hamburg list /other stores' }, { text: 'shelf /ikea' }, { text: 'shelf /ikea', ctx: { defaultProjectId: 'p-ham' } },
-  { text: 'tent lamp #2' }, { text: 'ask about p5 and 1/2 onion' }, { text: '450g of "meat"' }, { text: 'sun cream for kiwi' },
+  { text: 'tent lamp #2' }, { text: 'ask about p5 and 1/2 onion' }, { text: '450g of "meat"' }, { text: 'sun cream for sam' },
   { text: 'Call Tom' }, { text: 'call tom 5pm' }, { text: 'Check email at 9 tomorrow' }, { text: 'meet at 10' }, { text: 'Team sync every 2nd monday' },
   { text: 'sat nav cable' }, { text: 'tom yum paste' }, { text: '2 cans corn' }, { text: 'call mum sun' }, { text: 'sun 10am call mum' },
   { text: 'a fri p1' }, { text: 'water plants every 3 days' }, { text: 'bins every other mon at 7am @home' },
@@ -99,7 +99,7 @@ const filterTasks: Partial<Task>[] = [
 const filterQueries = [
   'all', 'today', 'tomorrow', 'overdue', 'od', 'no date', 'no due date', 'no time', 'recurring', 'p1', 'p4', 'no priority', '@waiting', '@wait*',
   'no labels', '#work', '##work', '#home stuff', '#*stuff', '/waiting', 'no section', 'search: report', 'search: BIKE', 'assigned', 'assigned to: me',
-  'assigned to: kiwi', 'assigned to: others', 'shared', 'subtask', '!subtask', '7 days', 'next 7 days', '-7 days', 'due before: 12 dec',
+  'assigned to: sam', 'assigned to: others', 'shared', 'subtask', '!subtask', '7 days', 'next 7 days', '-7 days', 'due before: 12 dec',
   'due after: +3 days', 'due: fri', 'date: today', 'fri', 'next week', 'deadline: today', 'no deadline', 'created: today', 'created before: -3 days',
   'p1 & today', 'p1 | today', '!no date & !p4', '(p1 | p2) & #work', '(p1 | p2) & !#work', 'p1 | p2 & no date', '!(today | overdue)',
   'today & (@waiting | @next)', 'overdue, today & p1', 'p1 &', '(p1', 'florp', 'due before: florp', '', 'p1 )', '& p1',
@@ -109,7 +109,7 @@ const filterCtx: FilterContext = {
   me: 'me',
   projectName: (id) => ({ 'p-work': 'Work', 'p-home': 'home stuff' })[id],
   sectionName: (id) => ({ s1: 'Waiting' })[id],
-  userName: (id) => ({ me: 'ave', k: 'kiwi' })[id],
+  userName: (id) => ({ me: 'ave', k: 'sam' })[id],
   isShared: (id) => id === 'p-home',
   dateOf: (ms) => new Date(ms).toISOString().slice(0, 10),
 };
@@ -146,7 +146,7 @@ function build() {
       me: 'me',
       projects: { 'p-work': 'Work', 'p-home': 'home stuff' },
       sections: { s1: 'Waiting' },
-      users: { me: 'ave', k: 'kiwi' },
+      users: { me: 'ave', k: 'sam' },
       shared: ['p-home'],
       base: baseTask,
       tasks: filterTasks,

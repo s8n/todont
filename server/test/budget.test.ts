@@ -90,9 +90,9 @@ describe('email to task', () => {
     expect(localPart).toMatch(/^add\+tdm_/);
 
     const mail = (to: string, subject: string) => {
-      const raw = `From: Kiwi <kiwi@example.org>\r\nTo: ${to}\r\nSubject: ${subject}\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nremember the big bag\r\n`;
+      const raw = `From: Sam <sam@example.org>\r\nTo: ${to}\r\nSubject: ${subject}\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nremember the big bag\r\n`;
       let rejected: string | null = null;
-      const msg = { from: 'kiwi@example.org', to, raw: new Response(raw).body!, rawSize: raw.length, headers: new Headers(), setReject: (r: string) => (rejected = r) };
+      const msg = { from: 'sam@example.org', to, raw: new Response(raw).body!, rawSize: raw.length, headers: new Headers(), setReject: (r: string) => (rejected = r) };
       return { msg: msg as unknown as ForwardableEmailMessage, rejected: () => rejected };
     };
     const ctx = { waitUntil() {}, passThroughOnException() {} } as unknown as ExecutionContext;
@@ -101,7 +101,7 @@ describe('email to task', () => {
     expect(good.rejected()).toBeNull();
     const inbox = await json(u, 'GET', '/api/v1/projects/inbox');
     expect(inbox.tasks[0]).toMatchObject({ title: 'buy bin bags', priority: 2 });
-    expect(inbox.tasks[0].description).toBe('remember the big bag\n\nFrom kiwi@example.org');
+    expect(inbox.tasks[0].description).toBe('remember the big bag\n\nFrom sam@example.org');
     expect(inbox.tasks[0].due).toBeTruthy();
 
     const bad = mail('add+tdm_aaaaaaaaaaaaaaaaaaaaaaaa@todo.example', 'spam');
@@ -117,7 +117,7 @@ describe('email to task', () => {
 describe('webhooks', () => {
   it('posts signed events for projects the hook owner can see', async () => {
     const ave = await makeUser('ave');
-    const kiwi = await makeUser('kiwi');
+    const sam = await makeUser('sam');
     const web = await (await import('../src/auth/session')).createSession(E, ave.id, 'web');
     const cookie = { Cookie: `__Host-todont_session=${web.token}`, Origin: 'https://todont.test' };
     expect((await api(null, 'POST', '/api/webhooks', { url: 'http://localhost/hook' }, cookie)).status).toBe(400);
@@ -131,7 +131,7 @@ describe('webhooks', () => {
     const { deliverWebhooks } = await import('../src/api/webhooks');
     await deliverWebhooks(E, ave.id, [
       { kind: 'task.completed', projectId: ave.inboxId, taskId: 't1', title: 'green tea' },
-      { kind: 'task.added', projectId: kiwi.inboxId, taskId: 't2', title: "someone else's" },
+      { kind: 'task.added', projectId: sam.inboxId, taskId: 't2', title: "someone else's" },
     ]);
     expect(calls).toHaveLength(1);
     const body = JSON.parse(calls[0]!.body);

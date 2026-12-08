@@ -13,7 +13,7 @@ const ctx: FilterContext = {
   me: 'me',
   projectName: (id) => ({ 'p-work': 'Work', 'p-home': 'home stuff' })[id],
   sectionName: (id) => ({ s1: 'Waiting' })[id],
-  userName: (id) => ({ me: 'ave', k: 'kiwi' })[id],
+  userName: (id) => ({ me: 'ave', k: 'sam' })[id],
   isShared: (id) => id === 'p-home',
   dateOf: (ms) => new Date(ms).toISOString().slice(0, 10),
 };
@@ -42,7 +42,7 @@ describe('filters', () => {
     expect(hit('/waiting', { sectionId: 's1' })).toBe(true);
     expect(hit('search: report', {})).toBe(true);
     expect(hit('assigned to: me', { assigneeId: 'me' })).toBe(true);
-    expect(hit('assigned to: kiwi', { assigneeId: 'k' })).toBe(true);
+    expect(hit('assigned to: sam', { assigneeId: 'k' })).toBe(true);
     expect(hit('assigned to: others', { assigneeId: 'me' })).toBe(false);
     expect(hit('shared', { projectId: 'p-home' })).toBe(true);
     expect(hit('subtask', { parentId: 'x' })).toBe(true);

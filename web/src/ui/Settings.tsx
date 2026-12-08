@@ -584,7 +584,7 @@ function People() {
       <button
         className="btn btn-primary"
         onClick={async () => {
-          const name = await prompt({ title: 'Invite someone', label: 'Their name (they can\'t change it during sign-up)', placeholder: 'kiwi', action: 'Create invite link' });
+          const name = await prompt({ title: 'Invite someone', label: 'Their name (they can\'t change it during sign-up)', placeholder: 'sam', action: 'Create invite link' });
           if (!name) return;
           await attempt(async () => {
             const r = await post('/api/admin/invites', { name });

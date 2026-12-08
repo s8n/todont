@@ -112,21 +112,21 @@ describe('accounts', () => {
   });
 
   it('invites a second user through a single-use link', async () => {
-    const inv = await ave.call('POST', '/api/admin/invites', { name: 'kiwi' });
+    const inv = await ave.call('POST', '/api/admin/invites', { name: 'sam' });
     expect(inv.body.path).toMatch(/^\/enroll#tde_/);
-    const kiwi = new Browser();
-    expect((await kiwi.call('POST', '/api/auth/enroll/check', { token: inv.body.token })).body).toEqual({ kind: 'invite', name: 'kiwi' });
-    const kiwiKey = new Passkey();
-    const r = await kiwi.register(kiwiKey, { token: inv.body.token });
+    const sam = new Browser();
+    expect((await sam.call('POST', '/api/auth/enroll/check', { token: inv.body.token })).body).toEqual({ kind: 'invite', name: 'sam' });
+    const samKey = new Passkey();
+    const r = await sam.register(samKey, { token: inv.body.token });
     expect(r.status).toBe(200);
     expect(r.body.recoveryCodes).toHaveLength(8);
-    expect((await kiwi.call('GET', '/api/me')).body.user).toMatchObject({ name: 'kiwi', isAdmin: false });
-    // The link is spent, and kiwi is not an admin.
+    expect((await sam.call('GET', '/api/me')).body.user).toMatchObject({ name: 'sam', isAdmin: false });
+    // The link is spent, and sam is not an admin.
     expect((await new Browser().register(new Passkey(), { token: inv.body.token })).status).toBe(403);
-    expect((await kiwi.call('GET', '/api/admin/users')).status).toBe(403);
-    expect((await ave.call('GET', '/api/admin/users')).body.users.map((u: any) => u.name)).toEqual(['ave', 'kiwi']);
+    expect((await sam.call('GET', '/api/admin/users')).status).toBe(403);
+    expect((await ave.call('GET', '/api/admin/users')).body.users.map((u: any) => u.name)).toEqual(['ave', 'sam']);
     // Names are unique whatever the case.
-    expect((await ave.call('POST', '/api/admin/invites', { name: 'Kiwi' })).status).toBe(409);
+    expect((await ave.call('POST', '/api/admin/invites', { name: 'Sam' })).status).toBe(409);
   });
 
   it('recovers an account with a recovery code, once', async () => {
@@ -154,10 +154,10 @@ describe('accounts', () => {
 
   it('lets an admin mint a reset link for someone else', async () => {
     const users = (await ave.call('GET', '/api/admin/users')).body.users;
-    const kiwi = users.find((u: any) => u.name === 'kiwi');
-    const link = await ave.call('POST', `/api/admin/users/${kiwi.id}/reset`);
+    const sam = users.find((u: any) => u.name === 'sam');
+    const link = await ave.call('POST', `/api/admin/users/${sam.id}/reset`);
     const b = new Browser();
-    expect((await b.call('POST', '/api/auth/enroll/check', { token: link.body.token })).body).toEqual({ kind: 'reset', name: 'kiwi' });
+    expect((await b.call('POST', '/api/auth/enroll/check', { token: link.body.token })).body).toEqual({ kind: 'reset', name: 'sam' });
     expect((await b.register(new Passkey(), { token: link.body.token })).status).toBe(200);
     expect((await b.call('GET', '/api/me')).body.passkeys).toHaveLength(1);
   });
@@ -213,13 +213,13 @@ describe('accounts', () => {
 
   it('removes a user and what they owned', async () => {
     const users = (await ave.call('GET', '/api/admin/users')).body.users;
-    const kiwi = users.find((u: any) => u.name === 'kiwi');
+    const sam = users.find((u: any) => u.name === 'sam');
     expect((await ave.call('DELETE', `/api/admin/users/${users[0].id}`)).status).toBe(409);
-    expect((await ave.call('DELETE', `/api/admin/users/${kiwi.id}`)).status).toBe(200);
-    expect(await rows('SELECT count(*) AS n FROM credentials WHERE userId = ?1', kiwi.id)).toEqual([{ n: 0 }]);
-    expect(await rows('SELECT count(*) AS n FROM projects WHERE ownerId = ?1 AND deletedAt IS NULL', kiwi.id)).toEqual([{ n: 0 }]);
+    expect((await ave.call('DELETE', `/api/admin/users/${sam.id}`)).status).toBe(200);
+    expect(await rows('SELECT count(*) AS n FROM credentials WHERE userId = ?1', sam.id)).toEqual([{ n: 0 }]);
+    expect(await rows('SELECT count(*) AS n FROM projects WHERE ownerId = ?1 AND deletedAt IS NULL', sam.id)).toEqual([{ n: 0 }]);
     // The name is free again.
-    expect((await ave.call('POST', '/api/admin/invites', { name: 'kiwi' })).status).toBe(200);
+    expect((await ave.call('POST', '/api/admin/invites', { name: 'sam' })).status).toBe(200);
     void E;
   });
 });

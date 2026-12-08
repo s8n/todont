@@ -143,11 +143,11 @@ class E2eSyncTest {
         assertEquals(0, a.repo.pending.value)
 
         // Sharing goes through its own endpoint; the new member then arrives by sync.
-        call("POST", "/api/projects/$shopping/members", """{"name":"kiwi"}""")
+        call("POST", "/api/projects/$shopping/members", """{"name":"sam"}""")
         a.sync()
         assertTrue(a.s.isShared(shopping))
-        val kiwi = a.s.membersOf(shopping).first { it.userId != user }.userId
-        act.update(solo) { put("assigneeId", kiwi) }
+        val sam = a.s.membersOf(shopping).first { it.userId != user }.userId
+        act.update(solo) { put("assigneeId", sam) }
         act.duplicate(listOf(solo))
         act.duplicate(listOf(solo), recipes, null)
         a.sync()

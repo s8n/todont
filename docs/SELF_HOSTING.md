@@ -111,7 +111,7 @@ or set the preview command to
 ## Inviting people
 
 Settings, People, "Invite someone" makes a link that creates one account and
-works once. From the command line: `pnpm todont invite kiwi`. There is no open
+works once. From the command line: `pnpm todont invite sam`. There is no open
 sign-up.
 
 ## Losing access

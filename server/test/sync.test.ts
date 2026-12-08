@@ -55,7 +55,7 @@ describe('sync', () => {
 
   it('rejects bad ops without stopping the rest', async () => {
     const u = await makeUser('ave');
-    const other = await makeUser('kiwi');
+    const other = await makeUser('sam');
     const [a, b] = [newId(), newId()];
     const r = await syncOps(
       u,
@@ -166,13 +166,13 @@ describe('sync', () => {
 
   it('keeps other people out and deletes project contents with the project', async () => {
     const ave = await makeUser('ave');
-    const kiwi = await makeUser('kiwi');
+    const sam = await makeUser('sam');
     const [p, s, t] = [newId(), newId(), newId()];
     await syncOps(ave, put('projects', p, { name: 'private' }), put('sections', s, { projectId: p, name: 's' }), put('tasks', t, { projectId: p, sectionId: s, title: 'secret' }));
-    const k = await syncOps(kiwi);
+    const k = await syncOps(sam);
     expect(k.changes.projects!.map((x) => x.name)).toEqual(['Inbox']);
     expect(k.changes.tasks).toBeUndefined();
-    const r = await syncOps(kiwi, put('tasks', t, { title: 'hacked' }), del('tasks', t), del('projects', p), put('sections', s, { name: 'x' }));
+    const r = await syncOps(sam, put('tasks', t, { title: 'hacked' }), del('tasks', t), del('projects', p), put('sections', s, { name: 'x' }));
     expect(r.rejected).toHaveLength(4);
 
     // A client learns that a project is gone from its own membership row;
@@ -226,13 +226,13 @@ describe('sync', () => {
 
   it('refuses to delete a project that is still shared', async () => {
     const ave = await makeUser('ave');
-    const kiwi = await makeUser('kiwi');
+    const sam = await makeUser('sam');
     const p = newId();
     await syncOps(ave, put('projects', p, { name: 'groceries' }));
-    expect((await api(ave, 'POST', `/api/projects/${p}/members`, { name: kiwi.name })).status).toBe(200);
+    expect((await api(ave, 'POST', `/api/projects/${p}/members`, { name: sam.name })).status).toBe(200);
     const r = await syncOps(ave, del('projects', p));
     expect(r.rejected[0]?.error).toMatch(/Remove everyone/);
-    expect((await api(ave, 'DELETE', `/api/projects/${p}/members/${kiwi.id}`)).status).toBe(200);
+    expect((await api(ave, 'DELETE', `/api/projects/${p}/members/${sam.id}`)).status).toBe(200);
     const ok = await syncOps(ave, del('projects', p));
     expect(ok.rejected).toHaveLength(0);
   });
@@ -290,26 +290,26 @@ const one = async (sql: string, ...b: unknown[]) => (await rows(sql, ...b))[0];
 
 describe('rows a change touches but does not mention', () => {
   it('a non-owner editing a task keeps its assignee', async () => {
-    const ave = await makeUser('ave'); const kiwi = await makeUser('kiwi');
+    const ave = await makeUser('ave'); const sam = await makeUser('sam');
     const [p, t] = [newId(), newId()];
     await syncOps(ave, put('projects', p, { name: 'shared' }));
-    await share(ave, p, kiwi);
+    await share(ave, p, sam);
     await syncOps(ave, put('tasks', t, { projectId: p, title: 'x', assigneeId: ave.id }));
     expect(await one('SELECT assigneeId FROM tasks WHERE id = ?1', t)).toEqual({ assigneeId: ave.id });
-    const r = await syncOps(kiwi, put('tasks', t, { title: 'renamed' }));
+    const r = await syncOps(sam, put('tasks', t, { title: 'renamed' }));
     expect(r.rejected).toEqual([]);
     expect(await one('SELECT assigneeId FROM tasks WHERE id = ?1', t)).toEqual({ assigneeId: ave.id });
   });
 
   it('moving a task into a project owned by someone else keeps subtask assignees who are members there', async () => {
-    const ave = await makeUser('ave'); const kiwi = await makeUser('kiwi'); const lime = await makeUser('lime');
+    const ave = await makeUser('ave'); const sam = await makeUser('sam'); const lime = await makeUser('lime');
     const [p, k, t, c] = [newId(), newId(), newId(), newId()];
     await syncOps(ave, put('projects', p, { name: 'ave-owned' }));
-    await share(ave, p, kiwi); await share(ave, p, lime);
-    await syncOps(kiwi, put('projects', k, { name: 'kiwi-owned' }));
-    await share(kiwi, k, lime);
-    await syncOps(kiwi, put('tasks', t, { projectId: k, title: 'parent' }), put('tasks', c, { projectId: k, parentId: t, title: 'child', assigneeId: lime.id }));
-    const r = await syncOps(kiwi, put('tasks', t, { projectId: p, sectionId: null, parentId: null }));
+    await share(ave, p, sam); await share(ave, p, lime);
+    await syncOps(sam, put('projects', k, { name: 'sam-owned' }));
+    await share(sam, k, lime);
+    await syncOps(sam, put('tasks', t, { projectId: k, title: 'parent' }), put('tasks', c, { projectId: k, parentId: t, title: 'child', assigneeId: lime.id }));
+    const r = await syncOps(sam, put('tasks', t, { projectId: p, sectionId: null, parentId: null }));
     expect(r.rejected).toEqual([]);
     
     expect(await one('SELECT projectId, assigneeId FROM tasks WHERE id = ?1', c)).toEqual({ projectId: p, assigneeId: lime.id });
@@ -398,14 +398,14 @@ describe('rows a change touches but does not mention', () => {
   });
   it('tells members of a project a task left it for one they cannot see', async () => {
     const ave = await makeUser('ave');
-    const kiwi = await makeUser('kiwi');
+    const sam = await makeUser('sam');
     const [p, q, t] = [newId(), newId(), newId()];
     await syncOps(ave, put('projects', p, { name: 'shared' }), put('projects', q, { name: 'private' }), put('tasks', t, { projectId: p, title: 'secret plans' }));
-    await share(ave, p, kiwi);
-    const before = await syncOps(kiwi);
+    await share(ave, p, sam);
+    const before = await syncOps(sam);
     expect(before.changes.tasks?.find((x) => x.id === t)?.deletedAt).toBeNull();
     await syncOps(ave, put('tasks', t, { projectId: q }));
-    const after = await syncOps(kiwi);
+    const after = await syncOps(sam);
     const row = after.changes.tasks?.find((x) => x.id === t);
     expect(row?.deletedAt).toBeTruthy();
     expect(row?.title).toBe('');

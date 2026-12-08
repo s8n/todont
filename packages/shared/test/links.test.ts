@@ -42,7 +42,7 @@ describe('duplicate', () => {
   const t = (id: string, parentId: string | null, extra: Partial<Task> = {}): Task => ({
     id, projectId: 'recipes', sectionId: 'sec', parentId, title: id, description: `${id} notes`, priority: 4,
     labels: ['food'], dueDate: null, dueTime: null, recurrence: null, deadline: null, durationMin: null,
-    assigneeId: 'kiwi', sortOrder: 1, collapsed: false, completedAt: null, completedBy: null, createdBy: 'ave',
+    assigneeId: 'sam', sortOrder: 1, collapsed: false, completedAt: null, completedBy: null, createdBy: 'ave',
     createdAt: 1, ...extra,
   });
   const tasks = [
@@ -86,7 +86,7 @@ describe('duplicate', () => {
   });
   it('keeps the assignee inside the same project', () => {
     const ops = duplicateOps(tasks[5]!, index, { ...target, projectId: 'recipes' }, opts);
-    expect(ops[0]!.fields.assigneeId).toBe('kiwi');
+    expect(ops[0]!.fields.assigneeId).toBe('sam');
   });
   it('orders between neighbors', () => {
     expect(orderBetween(1, 2)).toBe(1.5);
