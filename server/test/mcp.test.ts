@@ -32,7 +32,7 @@ async function call(token: string, name: string, args: Record<string, unknown> =
 /** Walk the OAuth flow the way an MCP client does. */
 async function connect(user: TestUser, scope = 'read write', readOnly = false) {
   const web = await createSession(E, user.id, 'web');
-  const cookie = { Cookie: `todont_session=${web.token}`, Origin: 'https://todont.test' };
+  const cookie = { Cookie: `__Host-todont_session=${web.token}`, Origin: 'https://todont.test' };
   const reg = (await (await fetchWorker(new Request('https://todont.test/oauth/register', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ client_name: 'Claude', redirect_uris: ['https://claude.ai/api/mcp/auth_callback'] }),
@@ -145,7 +145,7 @@ describe('MCP', () => {
     // A browser cookie alone does not open the endpoint.
     const web = await createSession(E, u.id, 'web');
     const viaCookie = await fetchWorker(new Request('https://todont.test/mcp', {
-      method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: `todont_session=${web.token}`, Origin: 'https://todont.test' },
+      method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: `__Host-todont_session=${web.token}`, Origin: 'https://todont.test' },
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' }),
     }));
     expect(viaCookie.status).toBe(401);
@@ -189,6 +189,20 @@ describe('MCP', () => {
     const bad = await call(t, 'add_tasks', { tasks: [{ title: 'fine' }, { title: 'recipe', priority: '1' as any, subtasks: ['a', 'b'] }] });
     expect(bad.isError).toBe(true);
     expect((await rows<{ n: number }>('SELECT count(*) AS n FROM tasks WHERE createdBy = ?1', u.id))[0]!.n).toBe(before);
+  });
+
+  it('keeps an assistant token to /mcp, and keeps registration small', async () => {
+    const u = await makeUser('ave');
+    const t = (await createSession(E, u.id, 'oauth', { ttl: 3_600_000 })).token;
+    const as = { Authorization: `Bearer ${t}` };
+    expect((await api(null, 'GET', '/api/v1/tasks', undefined, as)).status).toBe(403);
+    expect((await api(null, 'POST', '/api/sync', { clientId: 'x', since: 0, ops: [] }, as)).status).toBe(403);
+    expect((await api(null, 'POST', '/api/push', { endpoint: 'https://evil.example/p', p256dh: 'x', auth: 'y' }, as)).status).toBe(403);
+    const many = Array.from({ length: 11 }, (_, i) => `https://evil.example/${i}`);
+    const reg = await fetchWorker(new Request('https://todont.test/oauth/register', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ client_name: 'x', redirect_uris: many }),
+    }));
+    expect(reg.status).toBe(400);
   });
 
   it('copies a recipe into the shopping list', async () => {

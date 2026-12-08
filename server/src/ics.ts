@@ -6,7 +6,8 @@ import { sha256 } from './db';
 import { loadWorld } from './service';
 
 function esc(s: string): string {
-  return s.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/([,;])/g, '\\$1');
+  // Line breaks of any kind become escaped newlines and other control characters go, so text can't start a line of its own.
+  return s.replace(/\\/g, '\\\\').replace(/\r\n|\r|\n/g, '\\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').replace(/([,;])/g, '\\$1');
 }
 
 /** Lines longer than 75 octets are folded. */

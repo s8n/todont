@@ -121,7 +121,8 @@ export interface PushMessage {
 /** Send to every device of a user, pruning subscriptions that have gone away. */
 export async function pushToUser(env: Env, userId: string, message: PushMessage): Promise<number> {
   const rows = await env.DB
-    .prepare('SELECT id, endpoint, p256dh, auth, failures FROM push_endpoints WHERE userId = ?1')
+    // Only devices whose sign-in still exists: a revoked session's endpoint gets nothing.
+    .prepare('SELECT id, endpoint, p256dh, auth, failures FROM push_endpoints p WHERE userId = ?1 AND (sessionId IS NULL OR EXISTS (SELECT 1 FROM sessions s WHERE s.id = p.sessionId))')
     .bind(userId)
     .all<{ id: string; endpoint: string; p256dh: string; auth: string; failures: number }>();
   let sent = 0;

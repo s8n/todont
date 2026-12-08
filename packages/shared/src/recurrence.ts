@@ -73,6 +73,19 @@ export function nextOccurrence(rule: Recurrence, due: DateStr | null, today: Dat
   return result;
 }
 
+/**
+ * A monthly or yearly rule written without a day ("every month") takes its
+ * day, and for yearly its month, from the date it is first applied to. Without
+ * this the day would come from the last due date, which may have been clamped
+ * (Jan 31 -> Feb 28), and the rule would stay on the 28th from then on.
+ */
+export function anchorRule(rule: Recurrence, due: DateStr | null): Recurrence {
+  if (!due || (rule.freq !== 'month' && rule.freq !== 'year')) return rule;
+  const p = parts(due);
+  if (rule.freq === 'month') return rule.monthDay != null ? rule : { ...rule, monthDay: p.d };
+  return { ...rule, month: rule.month ?? p.m, monthDay: rule.monthDay ?? p.d };
+}
+
 /** The first date a newly written rule falls on, counting today itself. */
 export function firstOccurrence(rule: Recurrence, today: DateStr): DateStr {
   if (rule.freq === 'week' && rule.weekdays?.length) {

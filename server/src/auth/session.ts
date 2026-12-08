@@ -55,11 +55,21 @@ export async function createSession(
   return { id, token, refreshToken, expiresAt };
 }
 
+/**
+ * Over https the cookie is named with the __Host- prefix, which browsers only accept
+ * from this exact host with Secure and Path=/: a sibling subdomain can't plant one.
+ * (Plain http, for local development, can't use the prefix.)
+ */
+function cookieName(req: Request): string {
+  return new URL(req.url).protocol === 'https:' ? `__Host-${COOKIE}` : COOKIE;
+}
+
 export function sessionCookie(token: string | null, req: Request): string {
   const secure = new URL(req.url).protocol === 'https:' ? '; Secure' : '';
+  const name = cookieName(req);
   return token
-    ? `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${Math.floor(WEB_TTL / 1000)}${secure}`
-    : `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure}`;
+    ? `${name}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${Math.floor(WEB_TTL / 1000)}${secure}`
+    : `${name}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure}`;
 }
 
 function readCookie(req: Request, name: string): string | null {
@@ -76,7 +86,7 @@ export async function authenticate(env: Env, req: Request): Promise<Auth | null>
   const bearer = header?.toLowerCase().startsWith('bearer ') ? header.slice(7).trim() : null;
   // A WebSocket cannot set headers from a browser, so the app may pass ?token=.
   const query = req.headers.get('upgrade') === 'websocket' ? new URL(req.url).searchParams.get('token') : null;
-  const cookie = readCookie(req, COOKIE);
+  const cookie = readCookie(req, cookieName(req));
   const token = bearer || query || cookie;
   if (!token) return null;
 
@@ -115,9 +125,12 @@ export function requireAuth(opts: { admin?: boolean } = {}): MiddlewareHandler<A
   return async (c, next) => {
     const auth = await authenticate(c.env, c.req.raw);
     if (!auth) bad('Not signed in', 401, 'unauthorized');
+    // An AI assistant's token is for /mcp only, where per-project access is enforced. Everywhere
+    // else it could read hidden projects, lift its own limits or share projects.
+    if (auth.kind === 'oauth') bad('This token is only for the MCP endpoint', 403);
     if (opts.admin && !auth.isAdmin) bad('Admins only', 403);
     // Tokens issued to other programs manage data, not the account itself.
-    if (opts.admin && (auth.kind === 'api' || auth.kind === 'oauth')) bad('Sign in to do this', 403);
+    if (opts.admin && auth.kind === 'api') bad('Sign in to do this', 403);
     if (auth.scope === 'ro' && c.req.method !== 'GET' && c.req.method !== 'HEAD') bad('This token is read-only', 403);
     c.set('auth', auth);
     await next();

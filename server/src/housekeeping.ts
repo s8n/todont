@@ -41,6 +41,9 @@ export async function cleanUp(env: Env, now = Date.now()): Promise<void> {
     db.prepare("DELETE FROM sessions WHERE kind = 'oauth' AND lastUsedAt < ?1").bind(now - 180 * DAY),
     db.prepare('DELETE FROM clients WHERE seenAt < ?1').bind(now - 365 * DAY),
     db.prepare('DELETE FROM link_titles WHERE fetchedAt < ?1').bind(now - 30 * DAY),
+    // Devices whose sign-in is gone, and assistant registrations never used to sign in.
+    db.prepare('DELETE FROM push_endpoints WHERE sessionId IS NOT NULL AND sessionId NOT IN (SELECT id FROM sessions)'),
+    db.prepare("DELETE FROM oauth_clients WHERE id LIKE 'mcp_%' AND createdAt < ?1 AND id NOT IN (SELECT clientId FROM sessions WHERE clientId IS NOT NULL)").bind(now - DAY),
   );
   await db.batch(stmts);
 }

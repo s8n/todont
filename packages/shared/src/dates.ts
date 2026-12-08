@@ -83,8 +83,15 @@ export function localParts(
   timezone: string | undefined,
   now: number = Date.now(),
 ): { date: DateStr; time: string } {
+  // An unknown zone (a bad setting) counts as UTC rather than throwing, as the Android port does.
+  let zone: string | undefined = timezone || undefined;
+  try {
+    if (zone) new Intl.DateTimeFormat('en', { timeZone: zone });
+  } catch {
+    zone = 'UTC';
+  }
   const fmt = new Intl.DateTimeFormat('en-CA', {
-    timeZone: timezone || undefined,
+    timeZone: zone,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',

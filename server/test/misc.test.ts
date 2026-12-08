@@ -260,7 +260,7 @@ describe('calendar feed', () => {
       { title: 'no date' },
     ] });
     const web = await (await import('../src/auth/session')).createSession(E, u.id, 'web');
-    const feed = await api(null, 'POST', '/api/calendar-feed', {}, { Cookie: `todont_session=${web.token}`, Origin: 'https://todont.test' });
+    const feed = await api(null, 'POST', '/api/calendar-feed', {}, { Cookie: `__Host-todont_session=${web.token}`, Origin: 'https://todont.test' });
     const { path } = (await feed.json()) as any;
     const res = await api(null, 'GET', path);
     expect(res.headers.get('content-type')).toContain('text/calendar');
@@ -313,7 +313,7 @@ describe('housekeeping', () => {
     // Challenges and one-time codes are not worth keeping.
     expect(dump.tables.challenges).toBeUndefined();
     const web = await (await import('../src/auth/session')).createSession(E, admin.id, 'web');
-    const list = await api(null, 'GET', '/api/admin/backups', undefined, { Cookie: `todont_session=${web.token}` });
+    const list = await api(null, 'GET', '/api/admin/backups', undefined, { Cookie: `__Host-todont_session=${web.token}` });
     expect(((await list.json()) as any).backups.length).toBeGreaterThan(0);
     expect((await api(await makeUser('pleb'), 'GET', '/api/admin/backups')).status).toBe(403);
   });

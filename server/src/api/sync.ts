@@ -1,3 +1,4 @@
+import { getInstance } from '../auth/instance';
 import { Hono } from 'hono';
 import type { SyncRequest, SyncResponse } from '@todont/shared';
 import { bad } from '../env';
@@ -29,6 +30,9 @@ sync.get('/live', async (c) => {
   if (c.req.header('upgrade') !== 'websocket') bad('Expected a WebSocket', 426);
   const a = await authenticate(c.env, c.req.raw);
   if (!a) bad('Not signed in', 401, 'unauthorized');
+  // A browser opens WebSockets with cookies from any page; only our own pages may listen.
+  const origin = c.req.header('origin');
+  if (a.kind === 'web' && origin && origin !== new URL(c.req.url).origin && !(await getInstance(c.env)).origins.includes(origin)) bad('Cross-site request refused', 403);
   const headers = new Headers(c.req.raw.headers);
   headers.set('x-todont-user', a.userId);
   return c.env.HUB.get(c.env.HUB.idFromName('hub')).fetch(new Request('https://hub/live', { headers }));

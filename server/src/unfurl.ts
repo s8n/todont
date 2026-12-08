@@ -51,18 +51,40 @@ export function fetchable(url: string): boolean {
   return true;
 }
 
+/**
+ * Links that look single-use (sign-in links, password resets, invitations): opening
+ * one to read its title could use it up before its owner does.
+ */
+function looksSingleUse(url: string): boolean {
+  const u = new URL(url);
+  return /(^|[?&])(token|code|key|sig|signature|otp|reset|invite|magic|auth|login|ticket)[^=&]*=/i.test(u.search) ||
+    /\/(reset|verify|confirm|magic|invite|login|signin|sign-in|activate)(\/|$)/i.test(u.pathname);
+}
+
 export async function fetchTitle(url: string): Promise<string | null> {
-  if (!fetchable(url)) return null;
+  if (!fetchable(url) || looksSingleUse(url)) return null;
   try {
-    const res = await fetch(url, {
-      redirect: 'follow',
-      signal: AbortSignal.timeout(6000),
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (compatible; todont-link-titles/1.0)',
-        Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.1',
-        'Accept-Language': 'en,de;q=0.8',
-      },
-    });
+    // Redirects are followed by hand so each hop gets the same checks as the first URL.
+    let res: Response | null = null;
+    let at = url;
+    for (let hop = 0; hop < 5; hop++) {
+      res = await fetch(at, {
+        redirect: 'manual',
+        signal: AbortSignal.timeout(6000),
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (compatible; todont-link-titles/1.0)',
+          Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.1',
+          'Accept-Language': 'en,de;q=0.8',
+        },
+      });
+      const next = res.status >= 300 && res.status < 400 ? res.headers.get('location') : null;
+      if (!next) break;
+      await res.body?.cancel();
+      at = new URL(next, at).toString();
+      if (!fetchable(at)) return null;
+      res = null;
+    }
+    if (!res) return null;
     const type = res.headers.get('content-type') ?? '';
     if (!res.ok || !res.body || !/html/i.test(type)) {
       await res.body?.cancel();

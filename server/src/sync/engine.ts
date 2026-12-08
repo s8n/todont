@@ -10,6 +10,7 @@ import {
   TABLES,
   memberId,
   nextOccurrence,
+  anchorRule,
   type Changes,
   type Op,
   type SettingsData,
@@ -37,6 +38,8 @@ export interface ApplyResult {
   users: Set<string>;
   /** Rows whose text changed, as [table, id], for link-title fetching. */
   textChanged: [TableName, string][];
+  /** The user's time zone changed: their reminders' fire times must be worked out again. */
+  timezoneChanged: boolean;
   /** Tasks whose reminders need their fire time recomputed. */
   remindTasks: Set<string>;
   activity: ActivityEntry[];
@@ -87,6 +90,7 @@ class Tx {
     users: new Set(),
     textChanged: [],
     remindTasks: new Set(),
+    timezoneChanged: false,
     activity: [],
     wrote: false,
   };
@@ -237,7 +241,10 @@ async function preload(tx: Tx, ops: Op[]): Promise<void> {
   // Every task now loaded (the ones written, their families) keeps its section only if
   // that section is loaded too: the section checks below would otherwise find nothing
   // and move the task out of it.
-  for (const row of tx.table('tasks').values()) need('sections', row?.sectionId);
+  for (const row of tx.table('tasks').values()) {
+    need('sections', row?.sectionId);
+    need('projects', row?.projectId);
+  }
   // Likewise an assignee stays only if their membership is loaded: in the task's own project,
   // and in any project the ops move tasks (and with them their subtasks) to.
   const targets = new Set<string>();
@@ -303,7 +310,13 @@ function normalizeTask(tx: Tx, t: AnyRow): void {
   }
   if (t.recurrence != null) {
     const r = t.recurrence;
-    if (typeof r !== 'object' || !['day', 'week', 'month', 'year'].includes(r.freq)) {
+    const intIn = (v: unknown, lo: number, hi: number) => v == null || (Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi);
+    if (
+      typeof r !== 'object' || !['day', 'week', 'month', 'year'].includes(r.freq) ||
+      !intIn(r.interval, 1, 1000) || !intIn(r.monthDay, 1, 31) || !intIn(r.month, 1, 12) ||
+      (r.weekdays != null && (!Array.isArray(r.weekdays) || !r.weekdays.every((w: unknown) => intIn(w, 0, 6)))) ||
+      (r.until != null && !DATE_RE.test(r.until))
+    ) {
       throw new OpError('recurrence is malformed');
     }
   }
@@ -342,9 +355,12 @@ function putTask(tx: Tx, id: string, raw: Record<string, unknown>): void {
       createdBy: tx.userId,
     };
     if (t.completedAt) t.completedBy = tx.userId;
+    // A subtask added (perhaps offline) under a parent that has since moved goes where the parent is now.
+    const parent = tx.live('tasks', t.parentId);
+    if (parent && parent.projectId !== t.projectId && tx.isMember(parent.projectId) && tx.live('projects', parent.projectId)) t.projectId = parent.projectId;
     normalizeTask(tx, t);
     tx.put('tasks', t);
-    tx.result.projects.add(projectId);
+    tx.result.projects.add(t.projectId);
     tx.result.textChanged.push(['tasks', id]);
     tx.result.remindTasks.add(id);
     tx.log('task.added', projectId, id, t.title);
@@ -395,8 +411,10 @@ function putTask(tx: Tx, id: string, raw: Record<string, unknown>): void {
     const ids = [id, ...tx.descendants(id).map((d) => d.id)];
     tx.cascades.push(
       tx.db
-        .prepare(`UPDATE comments SET projectId = ?1, updatedAt = ?2, seq = ${SEQ} WHERE taskId IN (SELECT value FROM json_each(?3)) AND projectId <> ?1`)
+        .prepare(`UPDATE comments SET movedFrom = projectId, projectId = ?1, updatedAt = ?2, seq = ${SEQ} WHERE taskId IN (SELECT value FROM json_each(?3)) AND projectId <> ?1`)
         .bind(t.projectId, tx.now, JSON.stringify(ids)),
+      // Remembered so members of the old project who can't see the new one learn the task left.
+      tx.db.prepare('UPDATE tasks SET movedFrom = ?1 WHERE id IN (SELECT value FROM json_each(?2))').bind(old.projectId, JSON.stringify(ids)),
     );
   }
   tx.result.projects.add(old.projectId).add(t.projectId);
@@ -459,16 +477,20 @@ function restoreTask(tx: Tx, id: string): void {
   tx.log('task.restored', t.projectId, id, t.title);
 }
 
-function completeTask(tx: Tx, id: string, at: number, today: string): void {
+function completeTask(tx: Tx, id: string, at: number, today: string, due?: string | null): void {
   const t = needTask(tx, id);
   if (t.completedAt) return;
   if (!DATE_RE.test(today ?? '')) throw new OpError('today must be YYYY-MM-DD');
-  const next = t.recurrence ? nextOccurrence(t.recurrence, t.dueDate, today) : null;
+  // Another device already completed the occurrence this op was about: completing again would skip one.
+  if (due !== undefined && (due ?? null) !== (t.dueDate ?? null)) return;
+  const rule = t.recurrence ? anchorRule(t.recurrence, t.dueDate) : null;
+  const next = rule ? nextOccurrence(rule, t.dueDate, today) : null;
   if (next) {
-    // A recurring task stays open and moves on; its subtasks are reset.
-    tx.put('tasks', { ...t, dueDate: next });
+    // A recurring task stays open and moves on; its subtasks are reset (and their reminders come back).
+    tx.put('tasks', { ...t, dueDate: next, recurrence: rule });
     for (const d of tx.descendants(id)) {
       if (d.completedAt) tx.put('tasks', { ...d, completedAt: null, completedBy: null });
+      tx.result.remindTasks.add(d.id);
     }
     tx.log('task.completed', t.projectId, id, t.title, { recurring: true, next });
   } else {
@@ -771,9 +793,22 @@ function putSettings(tx: Tx, id: string, raw: Record<string, unknown>): void {
   const data = raw?.data;
   if (typeof data !== 'object' || data === null || Array.isArray(data)) throw new OpError('data must be an object');
   if (JSON.stringify(data).length > 20_000) throw new OpError('Settings are too large');
+  const d = data as Record<string, unknown>;
+  if (d.timezone !== undefined && d.timezone !== null) {
+    // A zone the runtime doesn't know would break reminder times (and, for the cron, everyone's).
+    try {
+      new Intl.DateTimeFormat('en', { timeZone: String(d.timezone) });
+    } catch {
+      throw new OpError('Unknown time zone');
+    }
+  }
   const old = tx.get('settings', id);
-  tx.put('settings', { id, deletedAt: null, userId: tx.userId, data: { ...(old?.data ?? {}), ...data } });
+  const merged: Record<string, unknown> = { ...(old?.data ?? {}), ...d };
+  // notify is a map of switches: devices send only the one that changed, so merge it a level deeper.
+  if (d.notify && typeof d.notify === 'object' && !Array.isArray(d.notify)) merged.notify = { ...((old?.data?.notify as object) ?? {}), ...(d.notify as object) };
+  tx.put('settings', { id, deletedAt: null, userId: tx.userId, data: merged });
   tx.result.users.add(tx.userId);
+  if (d.timezone !== undefined && d.timezone !== (old?.data?.timezone ?? undefined)) tx.result.timezoneChanged = true;
 }
 
 function applyOne(tx: Tx, op: Op): void {
@@ -783,7 +818,7 @@ function applyOne(tx: Tx, op: Op): void {
     case 'tasks.put': return putTask(tx, op.id, (op as any).fields);
     case 'tasks.del': return delTask(tx, op.id);
     case 'tasks.restore': return restoreTask(tx, op.id);
-    case 'tasks.complete': return completeTask(tx, op.id, (op as any).at, (op as any).today);
+    case 'tasks.complete': return completeTask(tx, op.id, (op as any).at, (op as any).today, (op as any).due);
     case 'projects.put': return putProject(tx, op.id, (op as any).fields);
     case 'projects.del': return delProject(tx, op.id);
     case 'members.put': return putMember(tx, op.id, (op as any).fields);
@@ -814,11 +849,37 @@ export interface ApplyOptions {
   atomic?: boolean;
 }
 
+/** Raised inside the write batch when something else was written since this request read its rows. */
+const STALE = 'malformed JSON';
+
+/**
+ * Apply ops for a user. Optimistic: rows are read, the ops worked out in memory,
+ * and the result written in one batch that first checks the global seq is
+ * still what it was when reading. If another write got in between (another
+ * device, another member, the reminder cron), nothing is written and the whole
+ * thing runs again on fresh rows, so neither write overwrites the other.
+ */
 export async function applyOps(
   env: Env,
   userId: string,
   ops: { mid: number; op: Op }[],
   opts: ApplyOptions = {},
+): Promise<ApplyResult> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await applyOnce(env, userId, ops, opts);
+    } catch (e) {
+      if (attempt >= 8 || !String((e as Error)?.message ?? e).includes(STALE)) throw e;
+      await new Promise((r) => setTimeout(r, 5 + Math.random() * 20 * (attempt + 1)));
+    }
+  }
+}
+
+async function applyOnce(
+  env: Env,
+  userId: string,
+  ops: { mid: number; op: Op }[],
+  opts: ApplyOptions,
 ): Promise<ApplyResult> {
   const now = opts.now ?? Date.now();
   const tx = new Tx(env.DB, userId, now);
@@ -828,7 +889,9 @@ export async function applyOps(
     env.DB.prepare("SELECT * FROM members WHERE userId = ?1 OR projectId IN (SELECT projectId FROM members WHERE userId = ?1 AND role = 'owner' AND deletedAt IS NULL)").bind(userId),
     env.DB.prepare('SELECT * FROM settings WHERE id = ?1').bind(userId),
     env.DB.prepare('SELECT lastMid, userId FROM clients WHERE id = ?1').bind(opts.clientId ?? ''),
+    env.DB.prepare("SELECT value FROM meta WHERE key = 'seq'"),
   ]);
+  const seqRead = Number((head[3]!.results[0] as { value: number }).value);
   for (const raw of head[0]!.results as Record<string, unknown>[]) {
     const m = fromDb<AnyRow>('members', raw);
     tx.table('members').set(m.id, m);
@@ -866,7 +929,11 @@ export async function applyOps(
   // All or nothing: one refused op means nothing is written (for the assistant and import paths).
   if (opts.atomic && tx.result.rejected.length) return tx.result;
 
-  const stmts: D1PreparedStatement[] = [env.DB.prepare(BUMP_SEQ)];
+  const stmts: D1PreparedStatement[] = [
+    // Fails the whole batch (json() of a non-JSON string) if anything was written since the rows were read.
+    env.DB.prepare(`SELECT json(CASE WHEN (SELECT value FROM meta WHERE key = 'seq') = ?1 THEN '1' ELSE 'stale' END)`).bind(seqRead),
+    env.DB.prepare(BUMP_SEQ),
+  ];
   for (const t of WRITE_ORDER) {
     const ids = tx.dirty.get(t)!;
     if (ids.size) stmts.push(upsert(env.DB, t, [...ids].map((id) => tx.table(t).get(id)!), now));
@@ -927,16 +994,28 @@ export async function pull(env: Env, userId: string, since: number): Promise<{ s
     // Own memberships are sent even when deleted: that is how a client learns it lost a project.
     ['members', `SELECT * FROM members WHERE seq > ?2 AND (userId = ?1 OR projectId IN ${MINE})${live}`],
     ['sections', `SELECT * FROM sections WHERE seq > ?2 AND projectId IN ${MINE}${live}`],
-    ['tasks', `SELECT * FROM tasks WHERE seq > ?2 AND projectId IN ${MINE}${live}`],
-    ['comments', `SELECT * FROM comments WHERE seq > ?2 AND projectId IN ${MINE}${live}`],
+    // Also rows that moved out of one of my projects: they are sent as deleted (below) unless I can see where they went.
+    ['tasks', `SELECT * FROM tasks WHERE seq > ?2 AND (projectId IN ${MINE} OR (?2 > 0 AND movedFrom IN ${MINE}))${live}`],
+    ['comments', `SELECT * FROM comments WHERE seq > ?2 AND (projectId IN ${MINE} OR (?2 > 0 AND movedFrom IN ${MINE}))${live}`],
     ['labels', `SELECT * FROM labels WHERE userId = ?1 AND seq > ?2${live}`],
     ['filters', `SELECT * FROM filters WHERE userId = ?1 AND seq > ?2${live}`],
     ['reminders', `SELECT * FROM reminders WHERE userId = ?1 AND seq > ?2${live}`],
   ];
-  const res = await db.batch(q.map(([, sql]) => db.prepare(sql).bind(userId, since)));
+  const res = await db.batch([
+    ...q.map(([, sql]) => db.prepare(sql).bind(userId, since)),
+    db.prepare('SELECT projectId FROM members WHERE userId = ?1 AND deletedAt IS NULL').bind(userId),
+  ]);
+  const mine = new Set((res[q.length]!.results as { projectId: string }[]).map((r) => r.projectId));
   const changes: Record<string, unknown[]> = {};
   q.forEach(([t], i) => {
-    const rows = (res[i]!.results as Record<string, unknown>[]).map((r) => fromDb(t, r));
+    const rows = (res[i]!.results as Record<string, unknown>[]).map((r) => {
+      const row = fromDb<AnyRow>(t, r);
+      if ((t === 'tasks' || t === 'comments') && !mine.has(row.projectId as string)) {
+        // Gone to a project this user can't see: a tombstone, without its contents.
+        return { ...row, projectId: r.movedFrom, deletedAt: row.deletedAt ?? row.updatedAt, title: '', description: '', content: '', labels: [], attachment: null };
+      }
+      return row;
+    });
     if (rows.length) changes[t] = rows;
   });
   return { seq, reset, changes: changes as Changes };

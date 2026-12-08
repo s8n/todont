@@ -350,4 +350,64 @@ describe('rows a change touches but does not mention', () => {
     await syncOps(u, { op: 'restore', table: 'tasks', id: c });
     expect(await one('SELECT projectId, parentId, deletedAt FROM tasks WHERE id = ?1', c)).toEqual({ projectId: q, parentId: t, deletedAt: null });
   });
+  it('keeps both of two edits that reach the server at the same time', async () => {
+    const u = await makeUser('ave');
+    const t = newId();
+    await syncOps(u, put('tasks', t, { projectId: u.inboxId, title: 'old' }));
+    for (let i = 0; i < 5; i++) {
+      await Promise.all([syncOps(u, put('tasks', t, { title: `new ${i}` })), syncOps(u, put('tasks', t, { priority: (i % 3) + 1 }))]);
+      expect(await one('SELECT title, priority FROM tasks WHERE id = ?1', t)).toEqual({ title: `new ${i}`, priority: (i % 3) + 1 });
+    }
+  });
+
+  it('completes an occurrence once, however many devices complete it', async () => {
+    const u = await makeUser('ave');
+    const t = newId();
+    const weekly = { text: 'every week', freq: 'week', interval: 1 };
+    await syncOps(u, put('tasks', t, { projectId: u.inboxId, title: 'bins', dueDate: '2026-12-07', recurrence: weekly }));
+    const done = { op: 'complete' as const, table: 'tasks' as const, id: t, at: Date.now(), today: '2026-12-08', due: '2026-12-07' };
+    await syncOps(u, done);
+    await syncOps(u, done); // the phone, still thinking it was due on the 7th
+    expect(await one('SELECT dueDate FROM tasks WHERE id = ?1', t)).toEqual({ dueDate: '2026-12-14' });
+  });
+
+  it('keeps a monthly rule on the 31st after a short month', async () => {
+    const u = await makeUser('ave');
+    const t = newId();
+    await syncOps(u, put('tasks', t, { projectId: u.inboxId, title: 'rent', dueDate: '2027-01-31', recurrence: { text: 'every month', freq: 'month', interval: 1 } }));
+    const dates: string[] = [];
+    for (const today of ['2027-01-31', '2027-02-28', '2027-03-31']) {
+      await syncOps(u, { op: 'complete', table: 'tasks', id: t, at: Date.now(), today });
+      dates.push((await one('SELECT dueDate FROM tasks WHERE id = ?1', t)).dueDate);
+    }
+    expect(dates).toEqual(['2027-02-28', '2027-03-31', '2027-04-30']);
+  });
+
+  it('refuses a time zone it does not know', async () => {
+    const u = await makeUser('ave');
+    const r = await syncOps(u, put('settings', u.id, { data: { timezone: 'Mars/Base' } }));
+    expect(r.rejected).toHaveLength(1);
+  });
+  it('puts a subtask added offline under a parent that has moved where the parent is now', async () => {
+    const u = await makeUser('ave');
+    const [p, q, t, c] = [newId(), newId(), newId(), newId()];
+    await syncOps(u, put('projects', p, { name: 'recipes' }), put('projects', q, { name: 'shopping' }), put('tasks', t, { projectId: p, title: 'lasagna' }));
+    await syncOps(u, put('tasks', t, { projectId: q }));
+    await syncOps(u, put('tasks', c, { projectId: p, parentId: t, title: '450g mozzarella' }));
+    expect(await one('SELECT projectId, parentId FROM tasks WHERE id = ?1', c)).toEqual({ projectId: q, parentId: t });
+  });
+  it('tells members of a project a task left it for one they cannot see', async () => {
+    const ave = await makeUser('ave');
+    const kiwi = await makeUser('kiwi');
+    const [p, q, t] = [newId(), newId(), newId()];
+    await syncOps(ave, put('projects', p, { name: 'shared' }), put('projects', q, { name: 'private' }), put('tasks', t, { projectId: p, title: 'secret plans' }));
+    await share(ave, p, kiwi);
+    const before = await syncOps(kiwi);
+    expect(before.changes.tasks?.find((x) => x.id === t)?.deletedAt).toBeNull();
+    await syncOps(ave, put('tasks', t, { projectId: q }));
+    const after = await syncOps(kiwi);
+    const row = after.changes.tasks?.find((x) => x.id === t);
+    expect(row?.deletedAt).toBeTruthy();
+    expect(row?.title).toBe('');
+  });
 });

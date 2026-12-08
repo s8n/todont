@@ -138,7 +138,12 @@ oauthPublic.get('/.well-known/oauth-authorization-server/mcp', serverMetadata);
 oauthPublic.get('/.well-known/openid-configuration', serverMetadata);
 
 oauthPublic.post('/oauth/register', async (c) => {
+  // Anyone may register, so keep what one request can store small.
+  if (Number(c.req.header('content-length') ?? 0) > 16_384) return c.json({ error: 'invalid_client_metadata', error_description: 'Too large' }, 413, CORS);
   const body = await c.req.json<{ client_name?: string; redirect_uris?: unknown[] }>().catch(() => ({}) as any);
+  if (Array.isArray(body.redirect_uris) && (body.redirect_uris.length > 10 || body.redirect_uris.some((u: unknown) => typeof u !== 'string' || u.length > 2000))) {
+    return c.json({ error: 'invalid_redirect_uri', error_description: 'At most 10 redirect URIs of 2000 characters' }, 400, CORS);
+  }
   const uris = Array.isArray(body.redirect_uris) ? body.redirect_uris.filter(validRedirect) : [];
   if (!uris.length || uris.length !== body.redirect_uris?.length) {
     return c.json({ error: 'invalid_redirect_uri', error_description: 'redirect_uris must be https, loopback http, or an app scheme' }, 400, CORS);

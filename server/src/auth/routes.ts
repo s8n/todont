@@ -288,13 +288,15 @@ auth.post('/auth/register/verify', async (c) => {
   const now = Date.now();
 
   if (data.setup && (await userCount(env)) > 0) bad('The instance is already set up', 409);
+  let reset = false;
   if (data.tokenHash) {
     // Claim the link; if someone else used it in the meantime, stop here.
     const used = await env.DB
-      .prepare('UPDATE enroll_tokens SET usedAt = ?1 WHERE hash = ?2 AND usedAt IS NULL RETURNING hash')
+      .prepare('UPDATE enroll_tokens SET usedAt = ?1 WHERE hash = ?2 AND usedAt IS NULL RETURNING kind')
       .bind(now, data.tokenHash)
-      .first();
+      .first<{ kind: string }>();
     if (!used) bad('This link was already used', 403);
+    reset = used.kind === 'reset';
   }
   if (data.newUser) {
     if (await nameTaken(env, data.newUser.name)) bad('That name is taken', 409, 'name_taken');
@@ -322,6 +324,15 @@ auth.post('/auth/register/verify', async (c) => {
     const s = await createSession(env, data.userId!, kind, { name: (body.deviceName ?? '').slice(0, 80) });
     if (kind === 'web') c.header('Set-Cookie', sessionCookie(s.token, c.req.raw));
     else res.token = s.token;
+    if (reset) {
+      // Access was reset, perhaps because someone else got in: every other sign-in, token,
+      // assistant connection and device registration of the account ends here.
+      await env.DB.batch([
+        env.DB.prepare('DELETE FROM push_endpoints WHERE userId = ?1 AND (sessionId IS NULL OR sessionId <> ?2)').bind(data.userId, s.id),
+        env.DB.prepare('DELETE FROM sessions WHERE userId = ?1 AND id <> ?2').bind(data.userId, s.id),
+      ]);
+      res.signedOutElsewhere = true;
+    }
   }
   return c.json(res);
 });

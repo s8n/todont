@@ -45,6 +45,10 @@ export async function afterWrite(
   result: ApplyResult,
 ): Promise<void> {
   if (!result.wrote) return;
+  if (result.timezoneChanged) {
+    const own = await env.DB.prepare('SELECT DISTINCT taskId FROM reminders WHERE userId = ?1 AND deletedAt IS NULL').bind(userId).all<{ taskId: string }>();
+    for (const r of own.results) result.remindTasks.add(r.taskId);
+  }
   if (result.remindTasks.size) {
     for (const u of await recomputeReminders(env, [...result.remindTasks])) result.users.add(u);
   }

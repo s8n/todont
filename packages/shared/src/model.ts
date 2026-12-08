@@ -340,6 +340,12 @@ export interface CompleteOp {
   id: string;
   at: number;
   today: string;
+  /**
+   * The task's dueDate when the user completed it. If the task has moved on
+   * since (another device already completed that occurrence of a recurring
+   * task), the op does nothing. Leave out to complete whatever is current.
+   */
+  due?: string | null;
 }
 export type Op = PutOp | DelOp | RestoreOp | CompleteOp;
 

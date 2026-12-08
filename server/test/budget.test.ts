@@ -85,7 +85,7 @@ describe('email to task', () => {
   it('turns a message into an inbox task for the address owner', async () => {
     const u = await makeUser('ave');
     const web = await (await import('../src/auth/session')).createSession(E, u.id, 'web');
-    const res = await api(null, 'POST', '/api/email-address', {}, { Cookie: `todont_session=${web.token}`, Origin: 'https://todont.test' });
+    const res = await api(null, 'POST', '/api/email-address', {}, { Cookie: `__Host-todont_session=${web.token}`, Origin: 'https://todont.test' });
     const { localPart } = (await res.json()) as { localPart: string };
     expect(localPart).toMatch(/^add\+tdm_/);
 
@@ -119,7 +119,7 @@ describe('webhooks', () => {
     const ave = await makeUser('ave');
     const kiwi = await makeUser('kiwi');
     const web = await (await import('../src/auth/session')).createSession(E, ave.id, 'web');
-    const cookie = { Cookie: `todont_session=${web.token}`, Origin: 'https://todont.test' };
+    const cookie = { Cookie: `__Host-todont_session=${web.token}`, Origin: 'https://todont.test' };
     expect((await api(null, 'POST', '/api/webhooks', { url: 'http://localhost/hook' }, cookie)).status).toBe(400);
     const made = (await (await api(null, 'POST', '/api/webhooks', { url: 'https://hooks.example.org/todont' }, cookie)).json()) as { secret: string };
 

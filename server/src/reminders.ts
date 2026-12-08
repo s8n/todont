@@ -86,6 +86,7 @@ export async function runReminders(env: Env, now = Date.now()): Promise<{ sent: 
        WHERE r.fireAt <= ?1 AND r.fireAt > ?2 AND r.firedAt IS NULL AND r.deletedAt IS NULL
          AND t.deletedAt IS NULL AND t.completedAt IS NULL
          AND t.projectId IN (SELECT projectId FROM members m WHERE m.userId = r.userId AND m.deletedAt IS NULL)
+         AND t.projectId NOT IN (SELECT id FROM projects WHERE archivedAt IS NOT NULL)
        LIMIT 200`,
     )
     .bind(now, now - 86_400_000)
@@ -97,6 +98,8 @@ export async function runReminders(env: Env, now = Date.now()): Promise<{ sent: 
     .prepare('SELECT DISTINCT p.userId, s.data FROM push_endpoints p LEFT JOIN settings s ON s.id = p.userId')
     .all<{ userId: string; data: string | null }>();
   for (const u of users.results) {
+    // One account's odd settings must not stop everyone else's reminders.
+    try {
     const settings = JSON.parse(u.data ?? '{}') as SettingsData;
     const lead = settings.autoReminder === undefined ? 0 : settings.autoReminder;
     if (lead === null) continue;
@@ -109,12 +112,16 @@ export async function runReminders(env: Env, now = Date.now()): Promise<{ sent: 
            AND (t.dueDate || 'T' || t.dueTime) > ?2 AND (t.dueDate || 'T' || t.dueTime) <= ?3
            AND (t.assigneeId IS NULL OR t.assigneeId = ?1)
            AND t.projectId IN (SELECT projectId FROM members WHERE userId = ?1 AND deletedAt IS NULL)
+           AND t.projectId NOT IN (SELECT id FROM projects WHERE archivedAt IS NOT NULL)
            AND NOT EXISTS (SELECT 1 FROM reminders r WHERE r.taskId = t.id AND r.userId = ?1 AND r.deletedAt IS NULL)
          LIMIT 50`,
       )
       .bind(u.userId, `${from.date}T${from.time}`, `${to.date}T${to.time}`)
       .all<Due>();
     due.push(...auto.results);
+    } catch (e) {
+      console.error('automatic reminders failed for a user', u.userId, e);
+    }
   }
 
   let sent = 0;

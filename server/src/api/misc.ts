@@ -25,7 +25,7 @@ misc.get('/activity', requireAuth(), async (c) => {
   if (q.taskId) add('a.taskId = ?', q.taskId);
   if (q.kind) add('a.kind = ?', q.kind);
   if (q.before) add('a.id < ?', Number(q.before));
-  const limit = Math.min(Number(q.limit) || 50, 200);
+  const limit = Math.max(1, Math.min(Math.floor(Number(q.limit)) || 50, 200));
   const res = await c.env.DB
     .prepare(
       `SELECT a.id, a.at, a.userId, a.projectId, a.taskId, a.kind, a.title, a.extra,
@@ -122,6 +122,9 @@ misc.get('/push/key', requireAuth(), async (c) => c.json({ publicKey: (await get
 
 /** Register this device. kind is 'webpush' (browser) or 'unifiedpush' (Android). */
 misc.post('/push', requireAuth(), async (c) => {
+  // Only the apps register devices: an endpoint from a script's token would keep receiving
+  // notifications (task titles, names) after that token is revoked.
+  interactiveOnly(c);
   const a = c.get('auth');
   const b = await c.req.json<{ kind?: string; endpoint?: string; p256dh?: string; auth?: string }>();
   if (typeof b.endpoint !== 'string' || !b.endpoint.startsWith('https://')) bad('endpoint must be an https URL');
@@ -129,8 +132,9 @@ misc.post('/push', requireAuth(), async (c) => {
   await c.env.DB
     .prepare(
       `INSERT INTO push_endpoints (id, userId, sessionId, kind, endpoint, p256dh, auth, createdAt) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
-       ON CONFLICT (endpoint) DO UPDATE SET userId = excluded.userId, sessionId = excluded.sessionId, p256dh = excluded.p256dh,
-         auth = excluded.auth, failures = 0`,
+       ON CONFLICT (endpoint) DO UPDATE SET sessionId = excluded.sessionId, p256dh = excluded.p256dh,
+         auth = excluded.auth, failures = 0
+       WHERE push_endpoints.userId = excluded.userId`,
     )
     .bind(newId(), a.userId, a.sessionId, b.kind === 'unifiedpush' ? 'unifiedpush' : 'webpush', b.endpoint, b.p256dh, b.auth, Date.now())
     .run();

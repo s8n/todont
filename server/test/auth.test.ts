@@ -37,7 +37,7 @@ class Browser {
 }
 
 describe('accounts', () => {
-  const ave = new Browser();
+  let ave = new Browser();
   const aveKey = new Passkey();
   let recoveryCodes: string[] = [];
 
@@ -53,7 +53,7 @@ describe('accounts', () => {
     expect(r.status).toBe(200);
     expect(r.body.recoveryCodes).toHaveLength(8);
     recoveryCodes = r.body.recoveryCodes;
-    expect(ave.cookie).toMatch(/^todont_session=tds_/);
+    expect(ave.cookie).toMatch(/^__Host-todont_session=tds_/);
     const me = await ave.call('GET', '/api/me');
     expect(me.body.user).toMatchObject({ name: 'ave', isAdmin: true });
     expect(me.body.passkeys).toHaveLength(1);
@@ -142,6 +142,10 @@ describe('accounts', () => {
     expect((await b.call('GET', '/api/me')).body.recoveryCodesLeft).toBe(7);
     expect((await new Browser().call('POST', '/api/auth/recover', { name: 'ave', code: recoveryCodes[0] })).status).toBe(403);
     expect((await new Browser().login(fresh)).status).toBe(200);
+    // Getting back in this way ends every other sign-in of the account.
+    expect(reg.body.signedOutElsewhere).toBe(true);
+    expect((await ave.call('GET', '/api/me')).status).toBe(401);
+    ave = b;
   });
 
   it('lets an admin mint a reset link for someone else', async () => {
