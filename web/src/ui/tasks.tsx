@@ -316,6 +316,19 @@ export interface ListOptions {
   card?: boolean;
 }
 
+/**
+ * The tick, drawn for this box rather than taken from the icon set: its corner
+ * sits a little right of center and its arms are balanced, so it reads as
+ * centered (the stock check leans on its short left arm).
+ */
+function Tick() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M2.7 6.4 5.1 8.7 9.5 3.9" />
+    </svg>
+  );
+}
+
 export function Checkbox({ task, onToggle }: { task: Task; onToggle: () => void }) {
   return (
     <button
@@ -329,7 +342,7 @@ export function Checkbox({ task, onToggle }: { task: Task; onToggle: () => void 
         onToggle();
       }}
     >
-      <Check size={12} strokeWidth={3.5} />
+      <Tick />
     </button>
   );
 }
