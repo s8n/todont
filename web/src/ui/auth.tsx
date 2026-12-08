@@ -154,6 +154,7 @@ function Recover() {
 
 function Enroll() {
   const a = useAction();
+  const { instance } = useSession();
   const token = location.hash.slice(1);
   const [info, setInfo] = useState<{ kind: 'invite' | 'reset'; name: string | null } | null>(null);
   const [bad, setBad] = useState<string | null>(null);
@@ -178,7 +179,7 @@ function Enroll() {
   if (!info) return <Card><p className="muted">Checking the link…</p></Card>;
   return (
     <Card>
-      <h1>{info.kind === 'invite' ? "You're invited" : `Add a passkey for ${info.name}`}</h1>
+      <h1>{info.kind === 'invite' ? `You're invited${instance?.name ? ` to ${instance.name}` : ''}` : `Add a passkey for ${info.name}`}</h1>
       <p>{info.kind === 'invite' ? 'Create your account by saving the passkey to your device or password manager.' : 'This link lets you add a new passkey to your account on this device.'}</p>
       <form
         className="form"
