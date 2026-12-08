@@ -191,6 +191,20 @@ describe('sync', () => {
     expect(gone2.changes.reminders![0]!.deletedAt).toBeTruthy();
   });
 
+  const rowsOf = rows;
+  it('brings a deleted section back with its tasks', async () => {
+    const u = await makeUser('ave');
+    const [p, s, a, b] = [newId(), newId(), newId(), newId()];
+    await syncOps(u, put('projects', p, { name: 'shop' }), put('sections', s, { projectId: p, name: 'dairy' }), put('tasks', a, { projectId: p, sectionId: s, title: 'milk' }), put('tasks', b, { projectId: p, sectionId: s, title: 'butter' }));
+    await syncOps(u, del('sections', s));
+    // What the app's undo sends: the section first, then its tasks.
+    const r = await syncOps(u, { op: 'restore', table: 'sections', id: s }, { op: 'restore', table: 'tasks', id: a }, { op: 'restore', table: 'tasks', id: b });
+    expect(r.rejected).toHaveLength(0);
+    const rows = await rowsOf(`SELECT id, sectionId, deletedAt FROM tasks WHERE projectId = ?1 ORDER BY title`, p);
+    expect(rows).toEqual([{ id: b, sectionId: s, deletedAt: null }, { id: a, sectionId: s, deletedAt: null }]);
+    expect((await rowsOf('SELECT deletedAt FROM sections WHERE id = ?1', s))[0]).toEqual({ deletedAt: null });
+  });
+
   it('refuses to delete a project that is still shared', async () => {
     const ave = await makeUser('ave');
     const kiwi = await makeUser('kiwi');

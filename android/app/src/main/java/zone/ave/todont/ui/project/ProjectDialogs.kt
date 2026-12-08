@@ -260,6 +260,7 @@ private fun describe(e: ActivityEntry, s: Snapshot): String {
         "comment.added" -> "commented on"
         "section.added" -> "added section"
         "section.deleted" -> "deleted section"
+        "section.restored" -> "brought back section"
         "project.added" -> "created project"
         "project.archived" -> "archived project"
         "project.unarchived" -> "unarchived project"

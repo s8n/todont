@@ -37,6 +37,7 @@ const VERBS: Record<string, string> = {
   'project.unarchived': 'unarchived the project',
   'section.added': 'added the section',
   'section.deleted': 'deleted the section',
+  'section.restored': 'brought back the section',
   'member.added': 'added',
   'member.removed': 'removed',
   'member.left': 'left',

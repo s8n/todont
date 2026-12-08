@@ -602,6 +602,15 @@ function delSection(tx: Tx, id: string): void {
   tx.log('section.deleted', s.projectId, null, s.name);
 }
 
+function restoreSection(tx: Tx, id: string): void {
+  const s = tx.get('sections', id);
+  if (!s || !tx.isMember(s.projectId) || !tx.live('projects', s.projectId)) throw new OpError('No such section');
+  if (!s.deletedAt) return;
+  tx.put('sections', { ...s, deletedAt: null });
+  tx.result.projects.add(s.projectId);
+  tx.log('section.restored', s.projectId, null, s.name);
+}
+
 /** Labels and filters: plain rows owned by one user. */
 function putOwned(tx: Tx, table: 'labels' | 'filters', id: string, raw: Record<string, unknown>): void {
   const f = sanitize(table, raw);
@@ -745,6 +754,7 @@ function applyOne(tx: Tx, op: Op): void {
     case 'members.del': return delMember(tx, op.id);
     case 'sections.put': return putSection(tx, op.id, (op as any).fields);
     case 'sections.del': return delSection(tx, op.id);
+    case 'sections.restore': return restoreSection(tx, op.id);
     case 'labels.put': return putOwned(tx, 'labels', op.id, (op as any).fields);
     case 'labels.del': return delOwned(tx, 'labels', op.id);
     case 'filters.put': return putOwned(tx, 'filters', op.id, (op as any).fields);

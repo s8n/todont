@@ -290,6 +290,13 @@ private fun putSection(tx: Tx, id: String, raw: JsonObject?) {
     tx.t.sections[id] = merged(Section.serializer(), old, f).copy(updatedAt = tx.now)
 }
 
+private fun restoreSection(tx: Tx, id: String) {
+    val s = tx.t.sections[id] ?: throw OpError("No such section")
+    if (!tx.isMember(s.projectId) || tx.live(tx.t.projects, s.projectId) == null) throw OpError("No such section")
+    if (s.isLive) return
+    tx.t.sections[id] = s.copy(deletedAt = null, updatedAt = tx.now)
+}
+
 private fun delSection(tx: Tx, id: String) {
     val s = tx.t.sections[id] ?: return
     if (!s.isLive) return
@@ -409,6 +416,7 @@ fun applyOp(t: Tables, op: Op, userId: String, now: Long) {
         "members.del" -> delMember(tx, op.id)
         "sections.put" -> putSection(tx, op.id, op.fields)
         "sections.del" -> delSection(tx, op.id)
+        "sections.restore" -> restoreSection(tx, op.id)
         "labels.put" -> putLabel(tx, op.id, op.fields)
         "labels.del" -> {
             val old = tx.t.labels[op.id]

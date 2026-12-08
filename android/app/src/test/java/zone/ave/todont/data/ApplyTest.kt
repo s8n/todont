@@ -346,6 +346,22 @@ class ApplyTest {
 
     @Test fun undoOfDelete() = roundTrip(Op("del", "tasks", "lasagna"))
 
+    @Test fun undoOfSectionDeleteBringsItsTasksBackIntoIt() {
+        put("sections", "dairy") { put("projectId", "shopping"); put("name", "dairy") }
+        task("milk", project = "shopping", section = "dairy"); task("butter", project = "shopping", section = "dairy")
+        val before = t.copy()
+        val after = t.copy()
+        applyOp(after, Op("del", "sections", "dairy"), me, 8000)
+        val undo = undoOps(before, after)
+        // The section first, so the tasks have it to go back into.
+        assertEquals(Op("restore", "sections", "dairy"), undo.first())
+        for (op in undo) applyOp(after, op, me, 8500)
+        assertTrue(after.sections["dairy"]!!.isLive)
+        assertEquals("dairy", after.tasks["milk"]!!.sectionId)
+        assertEquals("dairy", after.tasks["butter"]!!.sectionId)
+        assertTrue(after.tasks["milk"]!!.isLive)
+    }
+
     @Test fun undoOfComplete() {
         put("tasks", "mince") { put("completedAt", 111) }
         roundTrip(Op("complete", "tasks", "lasagna", at = 8000, today = "2026-12-08"))

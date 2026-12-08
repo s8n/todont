@@ -177,6 +177,11 @@ fun undoOps(before: Tables, after: Tables): List<Op> {
         else if (b.isLive) changed.add(b to a)
     }
     val ops = ArrayList<Op>()
+    // A section deleted along with its tasks comes back first, so the tasks restored below land in it again.
+    for ((id, a) in after.sections) {
+        val b = before.sections[id] ?: continue
+        if (b !== a && b.isLive && !a.isLive) ops.add(Op("restore", "sections", id))
+    }
     val createdIds = created.map { it.id }.toSet()
     for (t in created) if (t.parentId !in createdIds) ops.add(Op("del", "tasks", t.id))
     val deletedIds = deleted.map { it.id }.toSet()

@@ -320,10 +320,14 @@ export interface DelOp {
   table: TableName;
   id: string;
 }
-/** Bring back a deleted task (and the subtasks deleted with it). */
+/**
+ * Bring back a deleted task (and the subtasks deleted with it), or a deleted
+ * section (just the section; its tasks come back with their own restore ops,
+ * sent after it, so they land in it again).
+ */
 export interface RestoreOp {
   op: 'restore';
-  table: 'tasks';
+  table: 'tasks' | 'sections';
   id: string;
 }
 /**

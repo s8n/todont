@@ -213,8 +213,10 @@ is not stored, and the completion shows only in the activity log.
 Otherwise it and its open subtasks get `completedAt = at`.
 To reopen, `put` with `{ "completedAt": null }`.
 
-`restore` (tasks only) undoes a delete, bringing back the subtasks that were
-deleted in the same step.
+`restore` undoes a delete. On a task it brings back the subtasks that were
+deleted in the same step. On a section it brings back only the section; to
+undo a section delete, restore the section and then each of its tasks, in that
+order, so the tasks land in it again rather than at the top of the project.
 
 Some ops do more than store the fields. A client must mirror these effects
 when it applies an op locally:
