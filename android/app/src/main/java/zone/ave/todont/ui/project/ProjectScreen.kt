@@ -77,6 +77,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -283,7 +284,7 @@ private fun ProjectBody(projectId: String, s: Snapshot, today: String) {
         // The guide follows the finger itself; the button is drawn under it.
         val x = drag.x - origin.x
         val y = drag.y - origin.y
-        val items = listState.layoutInfo.visibleItemsInfo
+        val items = listState.layoutInfo.visibleItemsInfo.filter { it.index < lines.size }
         if (items.isEmpty() || x < 0 || x > extent.width || y < 0 || y > extent.height) null
         else {
             val gap = gapAt(items, listState.layoutInfo.beforeContentPadding, y, hold, 14.dp.toPx())
@@ -332,7 +333,7 @@ private fun ProjectBody(projectId: String, s: Snapshot, today: String) {
         val x = m.finger.x
         val y = m.finger.y
         // The dragged rows are folded away; the gaps are counted as if they were gone.
-        val items = listState.layoutInfo.visibleItemsInfo.filter { it.index !in from until end }
+        val items = listState.layoutInfo.visibleItemsInfo.filter { it.index !in from until end && it.index < lines.size }
         if (items.isEmpty()) null
         else {
             val gap = gapAt(items, listState.layoutInfo.beforeContentPadding, y, moveHold, 14.dp.toPx()) { if (it >= end) it - (end - from) else it }
@@ -345,6 +346,15 @@ private fun ProjectBody(projectId: String, s: Snapshot, today: String) {
     }
     LaunchedEffect(moveGuide?.target) { if (moveGuide != null) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
     val latestMove by rememberUpdatedState(moveGuide)
+    // The height of the rows folded away by a drag, kept as blank space at the list's end. Without it
+    // the list gets shorter as they fold, and when scrolled near the bottom it jumps to stay in bounds,
+    // moving every row out from under the finger.
+    var reserve by remember { mutableIntStateOf(0) }
+    fun foldedHeight(range: IntRange): Int {
+        val seen = listState.layoutInfo.visibleItemsInfo.filter { it.index in range }
+        if (seen.isEmpty()) return 0
+        return seen.sumOf { it.size } + (range.count() - seen.size) * (seen.sumOf { it.size } / seen.size)
+    }
     // Rows just dropped stay folded until the list has them in their new place.
     var settling by remember(lines) { mutableStateOf(emptySet<String>()) }
     val hooks = remember { DragHooks() }
@@ -356,6 +366,7 @@ private fun ProjectBody(projectId: String, s: Snapshot, today: String) {
         val p = pointer.at
         moveHold.current = at
         moveTracker.start(at, p.x, startShift(rows, at), step)
+        reserve = foldedHeight(at until subtreeEnd(rows, at))
         moving = TaskDrag(id, p, p.y - item.offset)
     }
     hooks.stop = stop@{ cancelled ->
@@ -384,7 +395,7 @@ private fun ProjectBody(projectId: String, s: Snapshot, today: String) {
         val gaps = sectionGaps(withoutSection(rows, sFrom))
         val top = listState.layoutInfo.beforeContentPadding
         // Visible rows outside the held section, as (index once it is taken out, top, bottom).
-        val seen = listState.layoutInfo.visibleItemsInfo.filter { it.index !in sFrom until sEnd }
+        val seen = listState.layoutInfo.visibleItemsInfo.filter { it.index !in sFrom until sEnd && it.index < lines.size }
             .map { Triple(if (it.index >= sEnd) it.index - (sEnd - sFrom) else it.index, (top + it.offset).toFloat(), (top + it.offset + it.size).toFloat()) }
         if (seen.isEmpty()) null
         else {
@@ -412,6 +423,7 @@ private fun ProjectBody(projectId: String, s: Snapshot, today: String) {
         val p = pointer.at
         // It starts in its own gap: as many sections above it as there are.
         sectionHold.current = lines.subList(0, at).count { it is Line.Head }
+        reserve = foldedHeight(at until sectionEnd(rows, at))
         movingSection = TaskDrag(key, p, p.y - item.offset)
     }
     hooks.sectionStop = stop@{ cancelled ->
@@ -433,17 +445,29 @@ private fun ProjectBody(projectId: String, s: Snapshot, today: String) {
     val scrolling = drag != null || m?.travelled == true || ms?.travelled == true
     LaunchedEffect(scrolling) {
         if (!scrolling) return@LaunchedEffect
-        val edge = with(density) { 120.dp.toPx() }
-        val fastest = with(density) { 16.dp.toPx() }
+        val edge = with(density) { 72.dp.toPx() }
+        val fastest = with(density) { 18.dp.toPx() }
         // A held task or section hangs below the finger; going down, its lower edge is what meets the bottom.
-        val below = with(density) { 56.dp.toPx() }
+        val below = with(density) { 40.dp.toPx() }
+        // An edge only scrolls once the finger has been away from it during this drag, so picking up a
+        // row near the top or bottom doesn't start the list moving under it.
+        var upArmed = false
+        var downArmed = false
         while (true) {
             withFrameNanos { }
             val y = ui.fabDrag?.let { it.y - origin.y } ?: moving?.finger?.y ?: movingSection?.finger?.y ?: break
             val low = if (ui.fabDrag != null) y else y + below
             val h = extent.height.toFloat()
-            if (y < edge) listState.scrollBy(-fastest * (1 - y.coerceAtLeast(0f) / edge))
-            else if (low > h - edge) listState.scrollBy(fastest * ((low - (h - edge)) / edge).coerceAtMost(1f))
+            if (y >= edge) upArmed = true
+            if (low <= h - edge) downArmed = true
+            // Slow at the zone's inner edge, quickening toward the list's edge.
+            if (upArmed && y < edge) {
+                val t = (1 - y.coerceAtLeast(0f) / edge)
+                listState.scrollBy(-fastest * t * t)
+            } else if (downArmed && low > h - edge) {
+                val t = ((low - (h - edge)) / edge).coerceAtMost(1f)
+                listState.scrollBy(fastest * t * t)
+            }
         }
     }
 
@@ -520,6 +544,9 @@ private fun ProjectBody(projectId: String, s: Snapshot, today: String) {
                     }
                 }
             }
+        }
+        if (folded.isNotEmpty() && reserve > 0) item(key = "drag-reserve") {
+            Spacer(Modifier.height(with(density) { reserve.toDp() }))
         }
     }
     // The dragged task hangs under the guide, indented to the depth it would land at, so the line

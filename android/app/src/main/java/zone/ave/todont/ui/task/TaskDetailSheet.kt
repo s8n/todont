@@ -522,9 +522,10 @@ fun TaskDetailSheet(taskId: String, s: Snapshot, today: String) {
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            // The + sits where the subtasks' checkboxes are centered (36dp in), and the text starts where their titles do (56dp).
+            Row(Modifier.fillMaxWidth().padding(start = 27.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.Add, null, Modifier.size(18.dp), tint = extra.accentText)
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(11.dp))
                 fun add() {
                     val t = newSubtask.trim()
                     if (t.isNotEmpty()) ui.edit { actions.addTask(t, task.projectId, task.sectionId, taskId) }
