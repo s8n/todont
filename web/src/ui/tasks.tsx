@@ -25,7 +25,7 @@ import {
 import { addDays, formatDue, insertTarget, startOfWeek, type InsertRow, type InsertTarget, type Task } from '@todont/shared';
 import { data, useData } from '../session';
 import { completeTasks, deleteTasks, duplicateTasks, moveTasks, placeTask, uncompleteTask, updateTask, updateTasks, type Place } from '../actions';
-import { openTask } from '../router';
+import { openTask, useLocation } from '../router';
 import { InlineText } from './markdown';
 import { Avatar } from './Avatar';
 import { TaskEditor } from './TaskEditor';
@@ -409,6 +409,8 @@ export function TaskItem({ task, opts, depth = 0 }: { task: Task; opts: ListOpti
   const allSubs = opts.flat ? [] : d.children(task.id);
   const subs = allSubs.filter((s) => opts.showCompleted || !s.completedAt);
   const isSelected = sel.has(task.id);
+  // The task whose details are open beside the list.
+  const isOpen = useLocation().taskId === task.id;
 
   const toggle = () => {
     if (task.completedAt) {
@@ -440,7 +442,7 @@ export function TaskItem({ task, opts, depth = 0 }: { task: Task; opts: ListOpti
       style={guide ? undefined : { transform: CSS.Translate.toString(transform), transition }}
     >
       <div
-        className={`task${opts.card ? ' task-card' : ''}${task.completedAt ? ' is-done' : ''}${completing ? ' is-completing' : ''}${isSelected ? ' is-selected' : ''}`}
+        className={`task${opts.card ? ' task-card' : ''}${task.completedAt ? ' is-done' : ''}${completing ? ' is-completing' : ''}${isSelected ? ' is-selected' : ''}${isOpen ? ' is-open' : ''}`}
         tabIndex={0}
         data-task={task.id}
         {...(dnd && !opts.card ? { 'data-drag-row': 'task', 'data-id': task.id, 'data-depth': depth, 'data-section': task.sectionId ?? '' } : {})}

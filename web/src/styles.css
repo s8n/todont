@@ -317,6 +317,11 @@ input[type='checkbox'] { accent-color: var(--accent); width: 16px; height: 16px;
 .task:focus-visible { outline-offset: -2px; }
 .task { isolation: isolate; }
 .task.is-selected::before { content: ''; position: absolute; inset: 3px 0 4px; background: var(--accent-wash); border-radius: 7px; z-index: -1; }
+/* The task open in the panel: a quiet raised band with an accent edge, distinct from a selection. */
+.task.is-open::before { content: ''; position: absolute; inset: 3px 0 4px; background: var(--raised); border-radius: 7px; z-index: -1; box-shadow: inset 3px 0 0 var(--accent); }
+.task.is-open.is-selected::before { background: var(--accent-wash); }
+.task.is-open .task-actions { background: none; box-shadow: none; }
+.task-card.is-open::before { inset: 0; border-radius: var(--radius); }
 .task .grip {
   position: absolute; left: -38px; top: 9px; width: 20px; height: 24px; display: grid; place-items: center;
   color: var(--muted); opacity: 0; cursor: grab; touch-action: none; border-radius: 5px;
