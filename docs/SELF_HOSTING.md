@@ -75,7 +75,7 @@ the repository and set:
 | Root directory | `server` |
 | Build command | `pnpm install --frozen-lockfile && pnpm --filter @todont/web build` |
 | Deploy command | `node ../scripts/todont.mjs ci-deploy` |
-| API token | a token of yours that can also edit D1 (see below) |
+| API token | the one Cloudflare offers to create (see below) |
 
 Build variables:
 
@@ -93,11 +93,12 @@ replaces the Worker's variables with the ones in the generated config.
 Leaving out `TODONT_DOMAIN` on an instance set up with a domain would change
 its passkey address.
 
-The API token that Cloudflare offers to create for builds can edit Workers, KV
-and R2, but its listed permissions do not include D1, which the migration step
-needs. Create a token under My Profile, API Tokens with the "Edit Cloudflare
-Workers" template, add Account, D1, Edit to it, and choose it in the build
-settings.
+The API token Cloudflare offers to create for builds has what a deploy needs:
+Workers Scripts (edit) for the Worker, its Durable Object and cron trigger,
+D1 Storage (edit) for the migrations, Workers R2 Storage (edit) for the bucket
+if you use one, and Workers Routes (edit) for a custom domain. It also grants
+products todont doesn't use; a token of your own with just those four plus
+Account Settings (read) works as well.
 
 Secrets such as `SETUP_TOKEN` are not build variables. They stay on the
 Worker from the first deployment.
