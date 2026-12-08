@@ -1,11 +1,13 @@
 import { useRef, useState } from 'react';
-import { Paperclip, Trash2, X } from 'lucide-react';
+import { Paperclip, Pencil, Trash2, X } from 'lucide-react';
 import type { Attachment, Comment } from '@todont/shared';
 import { useData, useSession } from '../session';
 import { uploadFile } from '../api';
 import { Markdown } from './markdown';
 import { Avatar } from './Avatar';
 import { toast } from './toasts';
+import { confirm } from './overlay';
+import { editComment } from '../actions';
 
 function when(ms: number): string {
   const d = new Date(ms);
@@ -37,6 +39,12 @@ export function AttachmentView({ a }: { a: Attachment }) {
 
 export function CommentList({ comments, onDelete }: { comments: Comment[]; onDelete: (id: string) => void }) {
   const d = useData();
+  const [editing, setEditing] = useState<string | null>(null);
+  const [draft, setDraft] = useState('');
+  const save = (c: Comment) => {
+    if (draft.trim() && draft.trim() !== c.content) editComment(c.id, draft.trim());
+    setEditing(null);
+  };
   return (
     <ul className="comments">
       {comments.map((c) => (
@@ -46,11 +54,42 @@ export function CommentList({ comments, onDelete }: { comments: Comment[]; onDel
             <div className="comment-head">
               <strong>{d.user(c.userId)?.name ?? 'Someone'}</strong>
               <time dateTime={new Date(c.createdAt).toISOString()}>{when(c.createdAt)}</time>
-              {c.userId === d.me && (
-                <button className="icon-btn" aria-label="Delete comment" onClick={() => onDelete(c.id)}><Trash2 size={14} /></button>
+              {c.userId === d.me && editing !== c.id && (
+                <>
+                  <button className="icon-btn" aria-label="Edit comment" title="Edit" onClick={() => { setEditing(c.id); setDraft(c.content); }}><Pencil size={14} /></button>
+                  <button
+                    className="icon-btn icon-danger"
+                    aria-label="Delete comment"
+                    title="Delete"
+                    onClick={async () => { if (await confirm({ title: 'Delete this comment?', body: 'It will be permanently deleted.', action: 'Delete comment', danger: true })) onDelete(c.id); }}
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </>
               )}
             </div>
-            {c.content && <Markdown text={c.content} />}
+            {editing === c.id ? (
+              <div className="comment-edit">
+                <textarea
+                  autoFocus
+                  rows={Math.min(8, Math.max(2, draft.split('\n').length))}
+                  value={draft}
+                  aria-label="Edit comment"
+                  onChange={(e) => setDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') { e.stopPropagation(); setEditing(null); }
+                    else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) save(c);
+                  }}
+                />
+                <div className="row">
+                  <span className="grow" />
+                  <button className="btn" onClick={() => setEditing(null)}>Cancel</button>
+                  <button className="btn btn-primary" disabled={!draft.trim()} onClick={() => save(c)}>Save</button>
+                </div>
+              </div>
+            ) : (
+              c.content && <Markdown text={c.content} />
+            )}
             {c.attachment && <AttachmentView a={c.attachment} />}
           </div>
         </li>

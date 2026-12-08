@@ -1,5 +1,6 @@
 // The command palette: jump to a project, find a task, run an action.
 
+import { tint } from './pickers';
 import { useMemo, useRef, useState } from 'react';
 import { Activity, CalendarDays, CalendarRange, CheckSquare, Filter as FilterIcon, Hash, Inbox, LayoutGrid, Plus, Search, Settings, Tag } from 'lucide-react';
 import { plainText } from '@todont/shared';
@@ -31,9 +32,9 @@ function PaletteBody({ close }: { close: () => void }) {
       { key: 'filters', label: 'Filters & Labels', icon: <LayoutGrid size={16} />, run: go('/filters') },
       { key: 'activity', label: 'Activity', icon: <Activity size={16} />, run: go('/activity') },
       { key: 'settings', label: 'Settings', icon: <Settings size={16} />, run: go('/settings') },
-      ...d.projects().filter((p) => !p.archivedAt).map((p) => ({ key: p.id, label: p.name, icon: <Hash size={16} className={`c-${p.color}`} />, hint: 'Project', run: go(`/project/${p.id}`) })),
-      ...d.filters().map((f) => ({ key: f.id, label: f.name, icon: <FilterIcon size={16} className={`c-${f.color}`} />, hint: 'Filter', run: go(`/filter/${f.id}`) })),
-      ...d.labelNames().map((n) => ({ key: `l:${n}`, label: n, icon: <Tag size={16} className={`c-${d.labelColor(n)}`} />, hint: 'Label', run: go(`/label/${encodeURIComponent(n)}`) })),
+      ...d.projects().filter((p) => !p.archivedAt).map((p) => ({ key: p.id, label: p.name, icon: <Hash size={16} {...tint(p.color)} />, hint: 'Project', run: go(`/project/${p.id}`) })),
+      ...d.filters().map((f) => ({ key: f.id, label: f.name, icon: <FilterIcon size={16} {...tint(f.color)} />, hint: 'Filter', run: go(`/filter/${f.id}`) })),
+      ...d.labelNames().map((n) => ({ key: `l:${n}`, label: n, icon: <Tag size={16} {...tint(d.labelColor(n))} />, hint: 'Label', run: go(`/label/${encodeURIComponent(n)}`) })),
     ];
     const needle = q.trim().toLowerCase();
     if (!needle) return base.slice(0, 7 + 8);

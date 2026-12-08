@@ -7,7 +7,7 @@ import { CalendarDays, Flag, Hash, Inbox, Tag, User, X } from 'lucide-react';
 import { formatDue, parseQuickAdd, type QuickAddResult, type Span, type Task } from '@todont/shared';
 import { useData } from '../session';
 import { addTask, updateTask, type Place } from '../actions';
-import { assigneeItems, dueOf, openDatePicker, openLabelPicker, openPriorityMenu, pickDestination, type DueValue } from './pickers';
+import { assigneeItems, dueOf, openDatePicker, openLabelPicker, openPriorityMenu, pickDestination, tint, type DueValue } from './pickers';
 import { openMenu } from './overlay';
 import { toast } from './toasts';
 
@@ -259,7 +259,7 @@ export function TaskEditor({ task, place, defaults, initialText, onDone, keepOpe
             inputRef.current?.focus();
           }}
         >
-          {project?.isInbox ? <Inbox size={15} /> : <Hash size={15} className={`c-${project?.color ?? 'charcoal'}`} />}
+          {project?.isInbox ? <Inbox size={15} /> : <Hash size={15} {...tint(project?.color ?? 'charcoal')} />}
           {project?.name ?? 'Inbox'}
           {section && <span className="chip-note">/ {section.name}</span>}
         </button>

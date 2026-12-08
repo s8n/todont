@@ -10,8 +10,8 @@ import { addComment, addReminder, deleteComment, deleteReminder, uncompleteTask,
 import { openTask } from '../router';
 import { get } from '../api';
 import { Checkbox, AddTask, DndArea, TaskList, taskMenu, moveTo } from './tasks';
-import { assigneeItems, dueOf, openDatePicker, openLabelPicker, openPriorityMenu, PRIORITY_NAMES } from './pickers';
-import { openMenu, prompt } from './overlay';
+import { assigneeItems, dueOf, openDatePicker, openLabelPicker, openPriorityMenu, PRIORITY_NAMES, tint } from './pickers';
+import { confirm, openMenu, prompt } from './overlay';
 import { Markdown, InlineText } from './markdown';
 import { CommentBox, CommentList } from './comments';
 import { describeActivity, type ActivityRow } from './activity';
@@ -212,7 +212,7 @@ export function TaskDetail({ id }: { id: string }) {
     <aside className="detail" aria-label="Task">
       <div className="detail-bar">
         <button className="crumb" onClick={() => void moveTo([task.id])} title="Move to another project">
-          {project?.isInbox ? <Inbox size={15} /> : <Hash size={15} className={`c-${project?.color ?? 'charcoal'}`} />}
+          {project?.isInbox ? <Inbox size={15} /> : <Hash size={15} {...tint(project?.color ?? 'charcoal')} />}
           {project?.name}
           {section && <span className="muted">/ {section.name}</span>}
         </button>
@@ -271,7 +271,7 @@ export function TaskDetail({ id }: { id: string }) {
                 <span key={r.id} className="chip chip-on">
                   <AlarmClock size={13} />
                   {reminderLabel(r, d.today)}
-                  <span role="button" aria-label="Remove reminder" className="chip-x" onClick={() => deleteReminder(r.id)}><X size={12} /></span>
+                  <span role="button" aria-label="Remove reminder" className="chip-x" onClick={async () => { if (await confirm({ title: 'Remove this reminder?', body: reminderLabel(r, d.today), action: 'Remove reminder', danger: true })) deleteReminder(r.id); }}><X size={12} /></span>
                 </span>
               ))}
               <button className="chip" onClick={(e) => reminderMenu(e.currentTarget)}><AlarmClock size={13} /> Add reminder</button>

@@ -160,7 +160,9 @@ export function Overlays() {
 
 export type MenuItem =
   | { label: string; icon?: ReactNode; hint?: string; danger?: boolean; checked?: boolean; disabled?: boolean; onSelect?: () => void; submenu?: MenuItem[] }
-  | 'separator';
+  | 'separator'
+  /** A line of quiet text, for a short note under related items. */
+  | { note: string };
 
 export function Menu({ items, close: closeMenu }: { items: MenuItem[]; close: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -179,6 +181,8 @@ export function Menu({ items, close: closeMenu }: { items: MenuItem[]; close: ()
       {items.map((it, i) =>
         it === 'separator' ? (
           <div key={i} className="menu-sep" role="separator" />
+        ) : 'note' in it ? (
+          <p key={i} className="menu-note">{it.note}</p>
         ) : (
           <button
             key={i}

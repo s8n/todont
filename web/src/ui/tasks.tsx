@@ -1,7 +1,7 @@
 // Task rows and lists: the row itself, nested subtasks, drag and drop, the
 // per-task menu and multi-selection.
 
-import { createContext, useContext, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { createContext, useContext, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import {
   closestCenter,
   DndContext,
@@ -13,6 +13,8 @@ import {
   useSensor,
   useSensors,
   type DragEndEvent,
+  type DragMoveEvent,
+  type DragStartEvent,
 } from '@dnd-kit/core';
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
@@ -20,7 +22,7 @@ import {
   ArrowRightLeft, CalendarDays, Check, ChevronDown, ChevronRight, Copy, CopyPlus, Flag, GripVertical, Hash, Link2, ListPlus, ListTree,
   MessageSquare, MoreHorizontal, Pencil, Plus, Repeat, Target, Trash2,
 } from 'lucide-react';
-import { addDays, formatDue, startOfWeek, type Task } from '@todont/shared';
+import { addDays, formatDue, insertTarget, startOfWeek, type InsertRow, type InsertTarget, type Task } from '@todont/shared';
 import { data, useData } from '../session';
 import { completeTasks, deleteTasks, duplicateTasks, moveTasks, placeTask, uncompleteTask, updateTask, updateTasks, type Place } from '../actions';
 import { openTask } from '../router';
@@ -28,7 +30,7 @@ import { InlineText } from './markdown';
 import { Avatar } from './Avatar';
 import { TaskEditor } from './TaskEditor';
 import { openMenu, type MenuItem } from './overlay';
-import { dueOf, openDatePicker, pickDestination, priorityItems } from './pickers';
+import { dueOf, openDatePicker, pickDestination, priorityItems, tint } from './pickers';
 import { toast } from './toasts';
 
 // ---- selection -----------------------------------------------------------------
@@ -133,9 +135,102 @@ function siblingsAt(place: Place): Task[] {
   return (place.parentId ? d.children(place.parentId) : d.topLevel(place.projectId, place.sectionId)).filter((t) => !t.completedAt);
 }
 
+/** In a project's list layout a drag shows a guide line instead of shuffling the rows. */
+const DndGuide = createContext(false);
+
+/** Sideways travel per level when dragging; the Android app uses the same. */
+const LEVEL_STEP = 21;
+/** How far past the middle of a neighbor the pointer must go before the guide changes gap. */
+const HYSTERESIS = 14;
+
+interface GuideRow {
+  el: HTMLElement;
+  row: InsertRow;
+}
+interface GuideState {
+  rows: GuideRow[];
+  boundary: number;
+  anchorX: number;
+  target: InsertTarget | null;
+}
+
+function readRows(area: HTMLElement, draggedId: string): GuideRow[] {
+  // The dragged task's own subtasks move with it, so they are not places to drop it.
+  const draggedLi = area.querySelector(`[data-task="${CSS_escape(draggedId)}"]`)?.closest('.task-li');
+  return [...area.querySelectorAll<HTMLElement>('[data-drag-row]')]
+    .filter((el) => !draggedLi || !draggedLi.contains(el))
+    .map((el) => {
+      const kind = el.dataset.dragRow as InsertRow['kind'];
+      return {
+        el,
+        row: { kind, id: el.dataset.id ?? null, depth: +(el.dataset.depth ?? 0), sectionId: el.dataset.section || null, collapsed: el.dataset.collapsed === 'true' },
+      };
+    });
+}
+function CSS_escape(s: string): string {
+  return window.CSS?.escape ? window.CSS.escape(s) : s.replace(/["\\]/g, '\\$&');
+}
+
 /** Wrap lists or columns whose tasks can be dragged between each other. */
-export function DndArea({ children }: { children: ReactNode }) {
+export function DndArea({ children, guide = false }: { children: ReactNode; guide?: boolean }) {
   const [dragging, setDragging] = useState<string | null>(null);
+  const areaRef = useRef<HTMLDivElement>(null);
+  const g = useRef<GuideState | null>(null);
+  const [line, setLine] = useState<{ top: number; left: number; subtask: boolean } | null>(null);
+
+  const startGuide = (e: DragStartEvent) => {
+    if (!guide || !areaRef.current) return;
+    const p = e.activatorEvent as PointerEvent;
+    g.current = { rows: readRows(areaRef.current, String(e.active.id)), boundary: -1, anchorX: p.clientX ?? 0, target: null };
+  };
+  const moveGuide = (e: DragMoveEvent) => {
+    const st = g.current;
+    const area = areaRef.current;
+    if (!guide || !st || !area) return;
+    const p = e.activatorEvent as PointerEvent;
+    const x = (p.clientX ?? 0) + e.delta.x;
+    const y = (p.clientY ?? 0) + e.delta.y;
+    const rects = st.rows.map((r) => r.el.getBoundingClientRect());
+    // Hysteresis: the guide leaves its gap only once the pointer is well past the middle of the neighboring row.
+    let boundary = rects.length;
+    for (let i = 0; i < rects.length; i++) {
+      const mid = rects[i]!.top + rects[i]!.height / 2;
+      const threshold = st.boundary < 0 ? mid : i < st.boundary ? mid - HYSTERESIS : mid + HYSTERESIS;
+      if (y < threshold) { boundary = i; break; }
+    }
+    if (boundary !== st.boundary) { st.boundary = boundary; st.anchorX = x; }
+    const shift = Math.trunc((x - st.anchorX) / LEVEL_STEP);
+    const target = insertTarget(st.rows.map((r) => r.row), boundary, shift);
+    // Movement beyond what the place allows is forgotten, so a small move back takes effect at once.
+    const above = st.rows[boundary - 1]?.row;
+    if (target.kind === 'task' && above?.kind === 'task') {
+      const allowed = target.depth - (above.depth ?? 0);
+      if (allowed !== shift) st.anchorX = x - allowed * LEVEL_STEP;
+    }
+    st.target = target.kind === 'task' ? target : null;
+    if (!st.target || st.target.kind !== 'task') return setLine(null);
+    const box = area.getBoundingClientRect();
+    const top = (boundary < rects.length ? rects[boundary]!.top : rects[rects.length - 1]?.bottom ?? box.top) - box.top;
+    // The line starts where a checkbox of that depth starts.
+    const depth = st.target.depth;
+    const checks = st.rows.filter((r) => r.row.kind === 'task').map((r) => ({ d: r.row.depth ?? 0, x: r.el.querySelector('.check')!.getBoundingClientRect().left }));
+    const at0 = checks.find((c) => c.d === 0)?.x ?? checks[0]?.x ?? box.left;
+    const at1 = checks.find((c) => c.d === 1)?.x;
+    const indent = at1 !== undefined ? at1 - at0 : 27;
+    setLine({ top, left: (checks.find((c) => c.d === depth)?.x ?? at0 + depth * indent) - box.left, subtask: st.target.asSubtask });
+  };
+  const endGuide = (id: string) => {
+    const t = g.current?.target;
+    g.current = null;
+    setLine(null);
+    if (!t || t.kind !== 'task') return;
+    const d = data();
+    const task = d.task(id);
+    if (!task) return;
+    const place: Place = { projectId: task.projectId, sectionId: t.sectionId, parentId: t.parentId };
+    if (wouldLoop(id, place)) return;
+    placeTask(id, place, d.task(t.afterId), d.task(t.beforeId));
+  };
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 8 } }),
@@ -143,6 +238,7 @@ export function DndArea({ children }: { children: ReactNode }) {
   );
   const onDragEnd = (e: DragEndEvent) => {
     setDragging(null);
+    if (guide) return endGuide(String(e.active.id));
     const { active, over } = e;
     if (!over || active.id === over.id) return;
     const id = String(active.id);
@@ -167,14 +263,19 @@ export function DndArea({ children }: { children: ReactNode }) {
   const task = dragging ? data().task(dragging) : undefined;
   return (
     <DndOn.Provider value={true}>
+      <DndGuide.Provider value={guide}>
       <DndContext
         sensors={sensors}
         collisionDetection={closestCenter}
-        onDragStart={(e) => setDragging(String(e.active.id))}
-        onDragCancel={() => setDragging(null)}
+        onDragStart={(e) => { setDragging(String(e.active.id)); startGuide(e); }}
+        onDragMove={moveGuide}
+        onDragCancel={() => { setDragging(null); g.current = null; setLine(null); }}
         onDragEnd={onDragEnd}
       >
-        {children}
+        <div className="dnd-area" ref={areaRef}>
+          {children}
+          {line && <div className={`drop-guide${line.subtask ? ' is-subtask' : ''}`} style={{ top: line.top, left: line.left }} />}
+        </div>
         <DragOverlay dropAnimation={null}>
           {task && (
             <div className="task-ghost">
@@ -184,6 +285,7 @@ export function DndArea({ children }: { children: ReactNode }) {
           )}
         </DragOverlay>
       </DndContext>
+      </DndGuide.Provider>
     </DndOn.Provider>
   );
 }
@@ -270,7 +372,7 @@ function TaskMeta({ task, opts }: { task: Task; opts: ListOptions }) {
         </span>
       )}
       {task.labels.map((l) => (
-        <span key={l} className={`meta label c-${d.labelColor(l)}`}>{l}</span>
+        <span key={l} {...tint(d.labelColor(l), 'meta label')}>{l}</span>
       ))}
       {comments > 0 && (
         <span className="meta">
@@ -283,7 +385,7 @@ function TaskMeta({ task, opts }: { task: Task; opts: ListOptions }) {
         <span className="meta project">
           {project.name}
           {section ? ` / ${section.name}` : ''}
-          <Hash size={11} className={`c-${project.color}`} />
+          <Hash size={11} {...tint(project.color)} />
         </span>
       )}
     </div>
@@ -294,6 +396,7 @@ export function TaskItem({ task, opts, depth = 0 }: { task: Task; opts: ListOpti
   const d = useData();
   const sel = useSelection();
   const dnd = useContext(DndOn) && !!opts.sortable && !task.completedAt;
+  const guide = useContext(DndGuide);
   const place: Place = { projectId: task.projectId, sectionId: task.sectionId, parentId: task.parentId };
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: task.id,
@@ -333,14 +436,16 @@ export function TaskItem({ task, opts, depth = 0 }: { task: Task; opts: ListOpti
     <li
       ref={setNodeRef}
       className={`task-li${isDragging ? ' is-dragging' : ''}`}
-      style={{ transform: CSS.Translate.toString(transform), transition }}
+      // With a guide line the rows stay put while one is dragged.
+      style={guide ? undefined : { transform: CSS.Translate.toString(transform), transition }}
     >
       <div
         className={`task${opts.card ? ' task-card' : ''}${task.completedAt ? ' is-done' : ''}${completing ? ' is-completing' : ''}${isSelected ? ' is-selected' : ''}`}
         tabIndex={0}
         data-task={task.id}
-        // A board card is dragged by any part of it; a list row by its handle.
-        {...(dnd && opts.card ? { ...attributes, ...listeners, role: undefined } : {})}
+        {...(dnd && !opts.card ? { 'data-drag-row': 'task', 'data-id': task.id, 'data-depth': depth, 'data-section': task.sectionId ?? '' } : {})}
+        // Dragged by any part of the row; the handle is still there for the keyboard.
+        {...(dnd ? { ...attributes, ...listeners, role: undefined, tabIndex: 0 } : {})}
         onClick={(e) => {
           if ((e.target as Element).closest('a, button, input')) return;
           if (e.metaKey || e.ctrlKey || sel.size) toggleSelected(task.id);
@@ -447,11 +552,11 @@ export function TaskList({ tasks, opts, depth = 0, containerId, place, adding, o
 }
 
 /** "Add task" row that turns into the editor. */
-export function AddTask({ place, defaults, label = 'Add task' }: { place: Place; defaults?: Partial<Task>; label?: string }) {
+export function AddTask({ place, defaults, label = 'Add task', dragRow }: { place: Place; defaults?: Partial<Task>; label?: string; dragRow?: boolean }) {
   const [open, setOpen] = useState(false);
   if (open) return <TaskEditor place={place} defaults={defaults} keepOpen onDone={() => setOpen(false)} />;
   return (
-    <button className="add-task" onClick={() => setOpen(true)}>
+    <button className="add-task" onClick={() => setOpen(true)} {...(dragRow ? { 'data-drag-row': 'add', 'data-section': place.sectionId ?? '' } : {})}>
       <Plus size={16} />
       {label}
     </button>

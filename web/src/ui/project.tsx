@@ -16,7 +16,7 @@ import { navigate, openTask } from '../router';
 import { post, api } from '../api';
 import { AddTask, DndArea, TaskList, type ListOptions } from './tasks';
 import { confirm, openDialog, openMenu, prompt, type MenuItem } from './overlay';
-import { ColorSwatches } from './pickers';
+import { ColorSwatches, tint } from './pickers';
 import { InlineText, Markdown } from './markdown';
 import { toast } from './toasts';
 import { downloadTodoistCsv, readImportFile } from '../transfer';
@@ -72,7 +72,7 @@ function SectionBlock({ project, section, opts }: { project: Project; section: S
   return (
     <section className="section">
       {section && (
-        <header className="section-head">
+        <header className="section-head" data-drag-row="section" data-id={section.id} data-collapsed={collapsed}>
           <button className="twist" aria-label={collapsed ? 'Expand section' : 'Collapse section'} aria-expanded={!collapsed} onClick={() => updateSection(section.id, { collapsed: !collapsed })}>
             {collapsed ? <ChevronRight size={16} /> : <ChevronDown size={16} />}
           </button>
@@ -87,7 +87,7 @@ function SectionBlock({ project, section, opts }: { project: Project; section: S
       {!collapsed && (
         <>
           <TaskList tasks={tasks} opts={opts} containerId={`sec:${section?.id ?? 'none'}`} place={place} />
-          <AddTask place={place} />
+          <AddTask place={place} dragRow />
         </>
       )}
     </section>
@@ -98,7 +98,7 @@ function ListLayout({ project, opts }: { project: Project; opts: ListOptions }) 
   const d = useData();
   const sections = d.sections(project.id);
   return (
-    <DndArea>
+    <DndArea guide>
       <div className="list-layout">
         {!sections.length && !d.projectTasks(project.id).some((t) => !t.completedAt && !t.parentId) && (
           <div className="empty">
@@ -307,7 +307,7 @@ function ShareDialog({ project, close }: { project: Project; close: () => void }
             ) : isOwner ? (
               <>
                 <button className="btn" disabled={busy} onClick={() => run(() => post(`/api/projects/${project.id}/owner`, { userId: m.userId }))}>Make owner</button>
-                <button className="btn btn-danger-quiet" disabled={busy} onClick={() => run(() => api('DELETE', `/api/projects/${project.id}/members/${m.userId}`))}>Remove</button>
+                <button className="btn btn-danger-quiet" disabled={busy} onClick={async () => { if (await confirm({ title: `Remove ${d.user(m.userId)?.name ?? 'them'} from "${project.name}"?`, body: 'They lose access to this project.', action: 'Remove', danger: true })) await run(() => api('DELETE', `/api/projects/${project.id}/members/${m.userId}`)); }}>Remove</button>
               </>
             ) : null}
           </li>
@@ -508,13 +508,14 @@ export function ProjectView({ id }: { id: string }) {
       icon: showCompleted ? <EyeOff size={16} /> : <Eye size={16} />,
       onSelect: () => updateProject(id, { showCompleted: !showCompleted }),
     },
+    ...(shared ? ['separator' as const, { note: 'This setting is synced to everyone on this project.' }] : []),
   ];
   const current = layouts.find((l) => l.v === project.view) ?? layouts[0];
   return (
     <div className={`page page-${project.view}`}>
       <header className="page-head">
         <div className="page-title">
-          {project.isInbox ? <Inbox size={24} className="page-icon" /> : <Hash size={24} className={`page-icon c-${project.color}`} />}
+          {project.isInbox ? <Inbox size={24} className="page-icon" /> : <Hash size={24} {...tint(project.color, 'page-icon')} />}
           <h1>{project.name}</h1>
           {project.archivedAt && <span className="badge">Archived</span>}
           <span className="grow" />

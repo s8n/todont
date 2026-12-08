@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  Activity, CalendarDays, CalendarRange, ChevronDown, ChevronRight, CloudOff, Filter as FilterIcon, Hash, Inbox, LayoutGrid, LoaderCircle, LogOut, Plus,
+  Activity, CalendarDays, CalendarRange, ChevronDown, ChevronRight, CloudOff, Filter as FilterIcon, Hash, Inbox, LayoutGrid, LoaderCircle, LogOut, MoreHorizontal, Plus,
   Search, Settings, Tag, TriangleAlert, Users,
 } from 'lucide-react';
 import { closestCenter, DndContext, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
@@ -11,7 +11,7 @@ import { getMe, signOut, useData, useSyncStatus } from '../session';
 import { addProject, setMembership } from '../actions';
 import { navigate, onLinkClick, useLocation } from '../router';
 import { openDialog, openMenu } from './overlay';
-import { ColorSwatches } from './pickers';
+import { ColorSwatches, tint } from './pickers';
 import { openQuickAdd } from './QuickAdd';
 import { openPalette } from './Palette';
 import { projectContextMenu } from './project';
@@ -80,10 +80,25 @@ function ProjectItem({ project, active, sortable }: { project: Project; active: 
         openMenu({ x: e.clientX, y: e.clientY }, projectContextMenu(project));
       }}
     >
-      <span className="nav-icon"><Hash size={17} className={`c-${project.color}`} /></span>
+      <span className="nav-icon"><Hash size={17} {...tint(project.color)} /></span>
       <span className="nav-label">{project.name}</span>
       {d.isShared(project.id) && <Users size={13} className="nav-shared" aria-label="Shared" />}
       {d.openCount(project.id) > 0 && <span className="nav-count">{d.openCount(project.id)}</span>}
+      {/* On hover the count gives way to the same menu a right-click opens. */}
+      <button
+        type="button"
+        className="nav-more"
+        aria-label={`Actions for ${project.name}`}
+        title="More actions"
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          openMenu(e.currentTarget, projectContextMenu(project), 'end');
+        }}
+      >
+        <MoreHorizontal size={16} />
+      </button>
     </a>
   );
 }
@@ -172,10 +187,10 @@ export function Sidebar({ page }: { page?: boolean }) {
           </div>
           {favoritesOpen && favorites.map((p) => <ProjectItem key={p.id} project={p} active={isProject(p.id)} sortable={false} />)}
           {favoritesOpen && favFilters.map((f) => (
-            <NavItem key={f.id} href={`/filter/${f.id}`} icon={<FilterIcon size={17} className={`c-${f.color}`} />} label={f.name} active={r.name === 'filter' && r.id === f.id} />
+            <NavItem key={f.id} href={`/filter/${f.id}`} icon={<FilterIcon size={17} {...tint(f.color)} />} label={f.name} active={r.name === 'filter' && r.id === f.id} />
           ))}
           {favoritesOpen && favLabels.map((l) => (
-            <NavItem key={l.id} href={`/label/${encodeURIComponent(l.name)}`} icon={<Tag size={17} className={`c-${l.color}`} />} label={l.name} active={r.name === 'label' && r.label === l.name} />
+            <NavItem key={l.id} href={`/label/${encodeURIComponent(l.name)}`} icon={<Tag size={17} {...tint(l.color)} />} label={l.name} active={r.name === 'label' && r.label === l.name} />
           ))}
         </div>
       )}

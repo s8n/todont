@@ -182,7 +182,7 @@ function Account() {
         <Avatar userId={me.user.id} className="avatar avatar-large" />
         <input ref={pictureRef} type="file" accept="image/*" hidden onChange={(e) => void setPicture(e.target.files?.[0])} />
         <button className="btn" disabled={busy} onClick={() => pictureRef.current?.click()}>Choose a picture</button>
-        {hasPicture && <button className="btn btn-quiet" disabled={busy} onClick={() => run(async () => { await api('DELETE', '/api/me/avatar'); getStore().requestSync(); }, 'Picture removed')}>Remove</button>}
+        {hasPicture && <button className="btn btn-quiet" disabled={busy} onClick={async () => { if (await confirm({ title: 'Remove your picture?', body: 'Your initial is shown instead.', action: 'Remove picture', danger: true })) await run(async () => { await api('DELETE', '/api/me/avatar'); getStore().requestSync(); }, 'Picture removed'); }}>Remove</button>}
       </div>
       <p className="muted small">Other people on this instance will be able to see it next to your name.</p>
 
@@ -457,7 +457,7 @@ function Connections() {
         {hooks.map((h) => (
           <li key={h.id}>
             <span className="grow">{h.url}{h.failures > 0 && <small className="field-error">{h.failures} failed deliveries in a row</small>}</span>
-            <button className="btn btn-quiet" onClick={() => attempt(() => api('DELETE', `/api/webhooks/${h.id}`)).then(loadHooks)}>Remove</button>
+            <button className="btn btn-quiet btn-danger-quiet" onClick={async () => { if (await confirm({ title: 'Remove this webhook?', body: h.url, action: 'Remove webhook', danger: true })) await attempt(() => api('DELETE', `/api/webhooks/${h.id}`)).then(loadHooks); }}>Remove</button>
           </li>
         ))}
       </ul>

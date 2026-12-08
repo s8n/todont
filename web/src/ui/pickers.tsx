@@ -2,7 +2,7 @@
 // labels, priority, color.
 
 import { useMemo, useRef, useState } from 'react';
-import { CalendarDays, CalendarX, ChevronLeft, ChevronRight, Flag, Hash, Inbox, Repeat, Sofa, Sun, Sunrise, X } from 'lucide-react';
+import { CalendarDays, CalendarX, ChevronLeft, ChevronRight, Flag, Hash, Inbox, Palette, Repeat, Sofa, Sun, Sunrise, X } from 'lucide-react';
 import {
   addDays,
   addMonths,
@@ -223,7 +223,7 @@ function DestinationList({ title, onPick, close }: { title: string; onPick: (p: 
             onMouseEnter={() => setActive(i)}
             onClick={() => choose(i)}
           >
-            {r.depth === 0 ? (r.inbox ? <Inbox size={16} /> : <Hash size={16} className={`c-${r.color}`} />) : <span className="dest-indent" />}
+            {r.depth === 0 ? (r.inbox ? <Inbox size={16} /> : <Hash size={16} {...tint(r.color)} />) : <span className="dest-indent" />}
             <span>{r.label}</span>
           </button>
         ))}
@@ -285,7 +285,7 @@ export function LabelPicker({ value, onChange }: { value: string[]; onChange: (v
         {names.map((n) => (
           <label key={n} className="menu-item">
             <input type="checkbox" checked={sel.includes(n)} onChange={() => toggle(n)} />
-            <span className={`label-dot c-${d.labelColor(n)}`} />
+            <span {...tint(d.labelColor(n), 'label-dot')} />
             <span className="menu-label">{n}</span>
           </label>
         ))}
@@ -320,7 +320,18 @@ export function openPriorityMenu(anchor: Element, current: number | null, onPick
   openMenu(anchor, priorityItems(current, onPick));
 }
 
+/**
+ * A project, filter or label color as props: a named color uses its class, a
+ * custom one (#rrggbb) an inline color. `extra` holds any other classes.
+ */
+export function tint(color: string | null | undefined, extra = ''): { className?: string; style?: React.CSSProperties } {
+  const c = color ?? 'charcoal';
+  if (/^#[0-9a-f]{6}$/i.test(c)) return { className: extra || undefined, style: { color: c } };
+  return { className: `${extra ? extra + ' ' : ''}c-${c}` };
+}
+
 export function ColorSwatches({ value, onChange }: { value: string; onChange: (c: string) => void }) {
+  const custom = /^#[0-9a-f]{6}$/i.test(value);
   return (
     <div className="swatches" role="radiogroup" aria-label="Color">
       {PROJECT_COLORS.map((c) => (
@@ -335,6 +346,15 @@ export function ColorSwatches({ value, onChange }: { value: string; onChange: (c
           onClick={() => onChange(c)}
         />
       ))}
+      {/* Any other color, through the browser's own picker. */}
+      <label
+        className={`swatch swatch-custom${custom ? ' is-selected' : ''}`}
+        style={custom ? { background: value } : undefined}
+        title="Custom color"
+      >
+        {!custom && <Palette size={15} />}
+        <input type="color" aria-label="Custom color" value={custom ? value : '#7c7c8a'} onChange={(e) => onChange(e.target.value)} />
+      </label>
     </div>
   );
 }

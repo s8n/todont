@@ -10,7 +10,7 @@ import { navigate, onLinkClick, useLocation } from '../router';
 import { AddTask, TaskList, type ListOptions } from './tasks';
 import { CalendarLayout } from './project';
 import { openDialog, openMenu, confirm, type MenuItem } from './overlay';
-import { ColorSwatches } from './pickers';
+import { ColorSwatches, tint } from './pickers';
 
 const CROSS: ListOptions = { showProject: true, flat: true };
 
@@ -241,7 +241,7 @@ export function FiltersLabelsView() {
           {filters.map((f) => (
             <li key={f.id}>
               <a href={`/filter/${f.id}`} onClick={onLinkClick} className="row-link">
-                <FilterIcon size={16} className={`c-${f.color}`} />
+                <FilterIcon size={16} {...tint(f.color)} />
                 <span>{f.name}</span>
                 <code className="muted">{f.query}</code>
               </a>
@@ -261,7 +261,7 @@ export function FiltersLabelsView() {
           {labels.map((l) => (
             <li key={l.id}>
               <a href={`/label/${encodeURIComponent(l.name)}`} onClick={onLinkClick} className="row-link">
-                <Tag size={16} className={`c-${l.color}`} />
+                <Tag size={16} {...tint(l.color)} />
                 <span>{l.name}</span>
                 <span className="count">{counts.get(l.name) ?? ''}</span>
               </a>
@@ -302,7 +302,7 @@ export function FilterView({ id }: { id: string }) {
     <div className="page">
       <header className="page-head">
         <div className="page-title">
-          <FilterIcon size={24} className={`page-icon c-${f.color}`} />
+          <FilterIcon size={24} {...tint(f.color, 'page-icon')} />
           <h1>{f.name}</h1>
           <span className="grow" />
           <button className="icon-btn" aria-label="Filter actions" onClick={(e) => openMenu(e.currentTarget, filterMenu(f), 'end')}><MoreHorizontal size={18} /></button>
@@ -333,7 +333,7 @@ export function LabelView({ name }: { name: string }) {
     <div className="page">
       <header className="page-head">
         <div className="page-title">
-          <Tag size={24} className={`page-icon c-${d.labelColor(name)}`} />
+          <Tag size={24} {...tint(d.labelColor(name), 'page-icon')} />
           <h1>{name}</h1>
           <span className="grow" />
           {label && <button className="icon-btn" aria-label="Label actions" onClick={(e) => openMenu(e.currentTarget, labelMenu(label), 'end')}><MoreHorizontal size={18} /></button>}

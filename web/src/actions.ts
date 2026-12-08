@@ -359,6 +359,10 @@ export function deleteFilter(id: string): void {
 export function addComment(target: { taskId?: string; projectId?: string }, content: string, attachment: unknown = null): void {
   mutate([put('comments', newId(), { ...target, content, attachment })]);
 }
+export function editComment(id: string, content: string): void {
+  mutate([put('comments', id, { content })]);
+}
+
 export function deleteComment(id: string): void {
   mutate([{ op: 'del', table: 'comments', id }]);
 }
