@@ -179,7 +179,7 @@ function Enroll() {
   return (
     <Card>
       <h1>{info.kind === 'invite' ? "You're invited" : `Add a passkey for ${info.name}`}</h1>
-      <p>{info.kind === 'invite' ? 'Create your account.' : 'This link lets you add a new passkey to your account on this device.'}</p>
+      <p>{info.kind === 'invite' ? 'Create your account by saving the passkey to your device or password manager.' : 'This link lets you add a new passkey to your account on this device.'}</p>
       <form
         className="form"
         onSubmit={(e) => {
