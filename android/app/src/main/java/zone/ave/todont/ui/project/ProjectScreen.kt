@@ -103,6 +103,12 @@ import androidx.compose.ui.layout.PinnableContainer
 import androidx.compose.ui.layout.LocalPinnableContainer
 import androidx.compose.ui.layout.layout
 import zone.ave.todont.logic.moveTarget
+import zone.ave.todont.logic.nearestGap
+import zone.ave.todont.logic.sectionEnd
+import zone.ave.todont.logic.sectionGaps
+import zone.ave.todont.logic.sectionMove
+import zone.ave.todont.logic.withoutSection
+import androidx.compose.ui.draw.shadow
 import zone.ave.todont.logic.startShift
 import zone.ave.todont.logic.subtreeEnd
 import zone.ave.todont.logic.withoutSubtree
@@ -164,7 +170,7 @@ import kotlinx.serialization.json.put
 private sealed interface Line {
     val key: String
 
-    data class Head(val section: Section, val count: Int) : Line {
+    data class Head(val section: Section, val count: Int, val collapsed: Boolean) : Line {
         override val key get() = "s:" + section.id
     }
     data class Item(val task: Task, val depth: Int, val collapsed: Boolean?) : Line {
@@ -178,8 +184,11 @@ private sealed interface Line {
 private fun visible(t: Task, showCompleted: Boolean, lingering: Set<String>) =
     t.completedAt == null || showCompleted || t.id in lingering
 
-/** Flatten a project into lines: loose tasks first, then each section, subtasks under their parents, done tasks last. */
-private fun buildLines(s: Snapshot, projectId: String, showCompleted: Boolean, lingering: Set<String>): List<Line> {
+/**
+ * Flatten a project into lines: loose tasks first, then each section, subtasks under their parents, done tasks last.
+ * `folded` are the sections collapsed on this phone.
+ */
+private fun buildLines(s: Snapshot, projectId: String, showCompleted: Boolean, lingering: Set<String>, folded: Set<String>): List<Line> {
     val out = ArrayList<Line>()
     val all = s.tasksByProject[projectId].orEmpty()
     val top = all.filter { it.parentId == null }.groupBy { it.sectionId }
@@ -201,8 +210,9 @@ private fun buildLines(s: Snapshot, projectId: String, showCompleted: Boolean, l
 
     addGroup(null)
     for (sec in s.sections(projectId)) {
-        out.add(Line.Head(sec, all.count { it.sectionId == sec.id && it.completedAt == null }))
-        if (!sec.collapsed) {
+        val collapsed = sec.id in folded
+        out.add(Line.Head(sec, all.count { it.sectionId == sec.id && it.completedAt == null }, collapsed))
+        if (!collapsed) {
             addGroup(sec.id)
             out.add(Line.Add(sec.id))
         }
@@ -248,7 +258,8 @@ private fun ProjectBody(projectId: String, s: Snapshot, today: String) {
         return
     }
     val lingering = ui.lingering.keys.toSet()
-    val lines = remember(s, projectId, showCompleted, lingering) { buildLines(s, projectId, showCompleted, lingering) }
+    val foldedSections = ui.collapsedSections.toSet()
+    val lines = remember(s, projectId, showCompleted, lingering, foldedSections) { buildLines(s, projectId, showCompleted, lingering, foldedSections) }
     val rows = remember(lines) { lines.map { it.toInsertRow() } }
     val haptics = LocalHapticFeedback.current
     val listState = rememberLazyListState()
@@ -363,21 +374,78 @@ private fun ProjectBody(projectId: String, s: Snapshot, today: String) {
         moved(ui, s, task, target)
     }
 
+    // A section header held and dragged: its tasks fold away, and it lands only between sections.
+    var movingSection by remember { mutableStateOf<TaskDrag?>(null) }
+    val sectionHold = remember { BoundaryHold() }
+    val ms = movingSection
+    val sFrom = if (ms == null) -1 else lines.indexOfFirst { it.key == ms.id }
+    val sEnd = if (sFrom < 0) -1 else sectionEnd(rows, sFrom)
+    val sectionGuide: SectionGuide? = if (ms == null || sFrom < 0 || !ms.travelled) null else with(density) {
+        val gaps = sectionGaps(withoutSection(rows, sFrom))
+        val top = listState.layoutInfo.beforeContentPadding
+        // Visible rows outside the held section, as (index once it is taken out, top, bottom).
+        val seen = listState.layoutInfo.visibleItemsInfo.filter { it.index !in sFrom until sEnd }
+            .map { Triple(if (it.index >= sEnd) it.index - (sEnd - sFrom) else it.index, (top + it.offset).toFloat(), (top + it.offset + it.size).toFloat()) }
+        if (seen.isEmpty()) null
+        else {
+            // Gaps scrolled out of sight get a y estimated from the average row, so the nearest one is still found.
+            val avg = (seen.last().third - seen.first().second) / seen.size
+            val ys = gaps.map { b ->
+                seen.firstOrNull { it.first == b }?.second
+                    ?: seen.firstOrNull { it.first == b - 1 }?.third
+                    ?: if (b < seen.first().first) seen.first().second - (seen.first().first - b) * avg
+                    else seen.last().third + (b - seen.last().first - 1) * avg
+            }
+            val k = nearestGap(ys, ms.finger.y, sectionHold.current, 14.dp.toPx())
+            sectionHold.current = k
+            // In the room above the next header rather than on the edge of the card before it.
+            SectionGuide(k, ys[k] + 8.dp.toPx())
+        }
+    }
+    LaunchedEffect(sectionGuide?.gap) { if (sectionGuide != null) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+    val latestSection by rememberUpdatedState(sectionGuide)
+    hooks.sectionStart = start@{ key ->
+        val at = lines.indexOfFirst { it.key == key }
+        val item = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == key } ?: return@start
+        if (at < 0) return@start
+        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        val p = pointer.at
+        // It starts in its own gap: as many sections above it as there are.
+        sectionHold.current = lines.subList(0, at).count { it is Line.Head }
+        movingSection = TaskDrag(key, p, p.y - item.offset)
+    }
+    hooks.sectionStop = stop@{ cancelled ->
+        val d = movingSection ?: return@stop
+        movingSection = null
+        d.pin?.release()
+        // A long press without a drag leaves the section as it was.
+        if (cancelled || !d.travelled) return@stop
+        val gap = latestSection?.gap ?: return@stop
+        val at = lines.indexOfFirst { it.key == d.id }
+        val section = (lines.getOrNull(at) as? Line.Head)?.section ?: return@stop
+        val orders = sectionMove(s.sections(projectId).map { it.id to it.sortOrder }, section.id, gap)
+        if (orders.isEmpty()) return@stop
+        settling = lines.subList(at, sectionEnd(rows, at)).map { it.key }.toSet()
+        ui.act("Section moved") { ui.app.actions.reorderSections(orders) }
+    }
+
     // Near the top or bottom edge the list scrolls under the finger.
-    val scrolling = drag != null || m?.travelled == true
+    val scrolling = drag != null || m?.travelled == true || ms?.travelled == true
     LaunchedEffect(scrolling) {
         if (!scrolling) return@LaunchedEffect
         val edge = with(density) { 88.dp.toPx() }
         val fastest = with(density) { 12.dp.toPx() }
         while (true) {
             withFrameNanos { }
-            val y = ui.fabDrag?.let { it.y - origin.y } ?: moving?.finger?.y ?: break
+            val y = ui.fabDrag?.let { it.y - origin.y } ?: moving?.finger?.y ?: movingSection?.finger?.y ?: break
             if (y in 0f..edge) listState.scrollBy(-fastest * (1 - y / edge))
             else if (y in (extent.height - edge)..extent.height.toFloat()) listState.scrollBy(fastest * (1 - (extent.height - y) / edge))
         }
     }
 
-    val folded = if (m?.travelled == true && from >= 0) lines.subList(from, end).map { it.key }.toSet() + settling else settling
+    val folded = settling +
+        (if (m?.travelled == true && from >= 0) lines.subList(from, end).map { it.key } else emptyList()) +
+        (if (ms?.travelled == true && sFrom >= 0) lines.subList(sFrom, sEnd).map { it.key } else emptyList())
     Box(
         Modifier.fillMaxSize()
             .onGloballyPositioned { origin = it.positionInRoot(); extent = it.size }
@@ -389,7 +457,7 @@ private fun ProjectBody(projectId: String, s: Snapshot, today: String) {
                         val e = awaitPointerEvent(PointerEventPass.Initial)
                         val p = e.changes.firstOrNull()?.position ?: continue
                         pointer.at = p
-                        val d = moving ?: continue
+                        val d = moving ?: movingSection ?: continue
                         d.finger = p
                         if (!d.travelled && (p - d.start).getDistance() > slop) d.travelled = true
                     }
@@ -401,7 +469,25 @@ private fun ProjectBody(projectId: String, s: Snapshot, today: String) {
             val fold by animateFloatAsState(if (line.key in folded) 0f else 1f, if (LocalMotion.current) spring(stiffness = 900f) else snap(), label = "fold")
             Box(itemMotion().then(if (fold < 1f) Modifier.foldHeight(fold) else Modifier)) {
                 when (line) {
-                    is Line.Head -> SectionHeader(line.section, line.count)
+                    is Line.Head -> {
+                        val pinnable = LocalPinnableContainer.current
+                        SectionHeader(
+                            line.section, line.count, line.collapsed,
+                            lifted = ms != null && !ms.travelled && ms.id == line.key,
+                            dragModifier = Modifier.pointerInput(line.key, ui.selecting, readOnly) {
+                                if (ui.selecting || readOnly) return@pointerInput
+                                detectDragGesturesAfterLongPress(
+                                    onDragStart = {
+                                        hooks.sectionStart(line.key)
+                                        movingSection?.takeIf { it.id == line.key }?.pin = pinnable?.pin()
+                                    },
+                                    onDragEnd = { hooks.sectionStop(false) },
+                                    onDragCancel = { hooks.sectionStop(true) },
+                                    onDrag = { change, _ -> change.consume() },
+                                )
+                            },
+                        )
+                    }
                     is Line.Add -> AddTaskRow { ui.sheet = Sheet.QuickAdd(projectId, line.sectionId) }
                     is Line.Item -> {
                         val lifted = m != null && !m.travelled && m.id == line.key
@@ -449,8 +535,19 @@ private fun ProjectBody(projectId: String, s: Snapshot, today: String) {
             collapsed = item.collapsed,
         )
     }
+    // A dragged section hangs under the guide like a dragged task, folded to its title.
+    if (ms != null && ms.travelled && sFrom >= 0) {
+        val head = lines[sFrom] as Line.Head
+        val spec = if (LocalMotion.current) spring<Float>(dampingRatio = 0.85f, stiffness = 900f) else snap()
+        val y by animateFloatAsState(sectionGuide?.y ?: (ms.finger.y - ms.grab), spec, label = "section y")
+        SectionTitle(
+            head.section, head.count, collapsed = true, lifted = true,
+            modifier = Modifier.offset { IntOffset(0, (if (sectionGuide != null) y + 3.dp.toPx() else ms.finger.y - ms.grab).roundToInt()) },
+        )
+    }
     val shown = moveGuide ?: guide
     if (shown != null) InsertGuideLine(shown)
+    if (sectionGuide != null) InsertGuideLine(InsertGuide(InsertTarget.Section(null, null), sectionGuide.y), label = null)
     }
 }
 
@@ -469,6 +566,8 @@ private class TaskDrag(val id: String, val start: Offset, val grab: Float) {
 private class DragHooks {
     var start: (String) -> Unit = {}
     var stop: (cancelled: Boolean) -> Unit = {}
+    var sectionStart: (String) -> Unit = {}
+    var sectionStop: (cancelled: Boolean) -> Unit = {}
 }
 
 /** Lays a row out at a fraction of its height, clipped: how dragged rows fold away and come back. */
@@ -515,6 +614,9 @@ private fun moved(ui: Ui, s: Snapshot, task: Task, t: InsertTarget.Task) {
 
 private class InsertGuide(val target: InsertTarget, val y: Float)
 
+/** Where a dragged section would land: `gap` as in [sectionGaps], `y` in the list's box. */
+private class SectionGuide(val gap: Int, val y: Float)
+
 /** The gap the guide is in, remembered between frames for hysteresis; -1 while not dragging. */
 private class BoundaryHold { var current = -1 }
 
@@ -545,7 +647,7 @@ private class DepthTracker {
 }
 
 private fun Line.toInsertRow(): InsertRow = when (this) {
-    is Line.Head -> InsertRow(InsertRowKind.Section, section.id, collapsed = section.collapsed)
+    is Line.Head -> InsertRow(InsertRowKind.Section, section.id, collapsed = collapsed)
     is Line.Item -> InsertRow(InsertRowKind.Task, task.id, depth, task.sectionId)
     is Line.Add -> InsertRow(InsertRowKind.AddTask, sectionId = sectionId)
 }
@@ -553,10 +655,10 @@ private fun Line.toInsertRow(): InsertRow = when (this) {
 /**
  * The line that shows where the dragged add button would put something: thin
  * and indented to its depth for a task, thick, full-width and labelled for a
- * new section.
+ * new section. A section being moved gets the thick line with no label.
  */
 @Composable
-private fun InsertGuideLine(guide: InsertGuide) {
+private fun InsertGuideLine(guide: InsertGuide, label: String? = "Add section") {
     val accent = extra.accent
     // The line glides to its new place instead of jumping, which also makes each change easy to follow.
     val motion = LocalMotion.current
@@ -577,8 +679,8 @@ private fun InsertGuideLine(guide: InsertGuide) {
                 drawLine(accent, Offset(ROW_MARGIN.toPx(), y), Offset(size.width - ROW_MARGIN.toPx(), y), strokeWidth = 5.dp.toPx(), cap = StrokeCap.Round)
             },
         ) {
-            Text(
-                "Add section", style = MaterialTheme.typography.labelLarge, color = extra.onAccent,
+            if (label != null) Text(
+                label, style = MaterialTheme.typography.labelLarge, color = extra.onAccent,
                 modifier = Modifier.align(Alignment.TopCenter)
                     .offset { IntOffset(0, (y - 14.dp.toPx()).roundToInt()) }
                     .height(28.dp).clip(RoundedCornerShape(14.dp)).background(accent).padding(horizontal = 12.dp).wrapContentHeight(),
@@ -607,17 +709,34 @@ private fun SectionMenu(section: Section, expanded: Boolean, onDismiss: () -> Un
     }
 }
 
-/** Name and open-task count on the left; collapse chevron and overflow menu on the right. */
+/**
+ * Name and open-task count on the left; collapse chevron and overflow menu on
+ * the right. Folding is this phone's own, not synced. Long press and drag
+ * moves the section (`dragModifier`).
+ */
 @Composable
-private fun SectionHeader(section: Section, count: Int) {
+private fun SectionHeader(section: Section, count: Int, collapsed: Boolean, lifted: Boolean, dragModifier: Modifier) {
+    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(top = 16.dp, bottom = 6.dp)) {
+        SectionTitle(section, count, collapsed, lifted, dragModifier = dragModifier)
+        // The rule under a section's name, as on the web.
+        HorizontalDivider(Modifier.padding(start = ROW_MARGIN, end = ROW_MARGIN, bottom = 4.dp), color = MaterialTheme.colorScheme.outline)
+    }
+}
+
+/** The header's row. `lifted` raises it onto a shadowed card, as when it is picked up to be moved. */
+@Composable
+private fun SectionTitle(section: Section, count: Int, collapsed: Boolean, lifted: Boolean, modifier: Modifier = Modifier, dragModifier: Modifier = Modifier) {
     val ui = LocalUi.current
     var menu by remember { mutableStateOf(false) }
-    val toggle = { ui.edit { ui.app.actions.updateSection(section.id) { put("collapsed", !section.collapsed) } } }
-    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(top = 16.dp, bottom = 6.dp)) {
+    val toggle = { ui.toggleSection(section.id) }
+    val shape = RoundedCornerShape(12.dp)
     Row(
-        Modifier.fillMaxWidth()
-            .clickable(onClickLabel = if (section.collapsed) "Expand section" else "Collapse section", onClick = toggle)
-            .padding(start = ROW_MARGIN, end = 6.dp),
+        modifier.fillMaxWidth()
+            // Lifted, it is a card as wide as a task's, its name set in a little from the card's edge.
+            .then(if (lifted) Modifier.padding(horizontal = ROW_MARGIN).shadow(6.dp, shape).clip(shape).background(extra.raised) else Modifier)
+            .clickable(onClickLabel = if (collapsed) "Expand section" else "Collapse section", onClick = toggle)
+            .then(dragModifier)
+            .padding(start = if (lifted) 16.dp else ROW_MARGIN, end = if (lifted) 0.dp else 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Name and count take what is left of the row, so the buttons sit at its right end.
@@ -627,15 +746,12 @@ private fun SectionHeader(section: Section, count: Int) {
             Text("$count", style = MaterialTheme.typography.bodyMedium, color = extra.muted)
         }
         IconButton(toggle, Modifier.size(40.dp)) {
-            Icon(if (section.collapsed) Icons.Outlined.ChevronRight else Icons.Outlined.ExpandMore, null, Modifier.size(20.dp), tint = extra.muted)
+            Icon(if (collapsed) Icons.Outlined.ChevronRight else Icons.Outlined.ExpandMore, null, Modifier.size(20.dp), tint = extra.muted)
         }
         Box {
             IconButton({ menu = true }, Modifier.size(40.dp)) { Icon(Icons.Outlined.MoreVert, "Section actions", Modifier.size(18.dp), tint = extra.muted) }
             SectionMenu(section, menu) { menu = false }
         }
-    }
-    // The rule under a section's name, as on the web.
-    HorizontalDivider(Modifier.padding(start = ROW_MARGIN, end = ROW_MARGIN, bottom = 4.dp), color = MaterialTheme.colorScheme.outline)
     }
 }
 

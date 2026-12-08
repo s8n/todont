@@ -56,8 +56,13 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("askedNotifications", false)
         set(v) = sp.edit { putBoolean("askedNotifications", v) }
 
+    /** Sections folded on this phone. Kept here rather than on the section so it doesn't fold them for everyone. */
+    var collapsedSections: Set<String>
+        get() = sp.getStringSet("collapsedSections", null)?.toSet().orEmpty()
+        set(v) = sp.edit { putStringSet("collapsedSections", v) }
+
     fun clearSession() = sp.edit {
-        remove("token"); remove("userId"); remove("pushEndpoint"); remove("remindersShownUntil"); remove("lastTimezone")
+        remove("token"); remove("userId"); remove("pushEndpoint"); remove("remindersShownUntil"); remove("lastTimezone"); remove("collapsedSections")
     }
 
     private fun key(): SecretKey {

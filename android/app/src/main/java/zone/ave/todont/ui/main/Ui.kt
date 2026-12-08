@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import zone.ave.todont.App
@@ -92,6 +93,13 @@ class Ui(val app: App, val scope: CoroutineScope, val snackbar: SnackbarHostStat
     var selection by mutableStateOf<Set<String>>(emptySet())
     /** Tasks completed a moment ago, kept on screen long enough to watch the strike-through. */
     val lingering = mutableStateMapOf<String, Boolean>()
+    /** Sections folded on this phone only; never synced. */
+    val collapsedSections = mutableStateSetOf<String>().apply { addAll(app.prefs.collapsedSections) }
+
+    fun toggleSection(id: String) {
+        if (!collapsedSections.remove(id)) collapsedSections.add(id)
+        app.prefs.collapsedSections = collapsedSections.toSet()
+    }
 
     /** While the add button is being dragged into a list: where the finger is, in root coordinates. */
     var fabDrag by mutableStateOf<Offset?>(null)

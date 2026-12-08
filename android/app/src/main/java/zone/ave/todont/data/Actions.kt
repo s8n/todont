@@ -199,6 +199,14 @@ class Actions(private val repo: Repository, private val clock: () -> Long = Syst
     }
 
     suspend fun updateSection(id: String, build: JsonObjectBuilder.() -> Unit) = repo.submit(listOf(put("sections", id, build)))
+    /** Several sections' new sortOrders in one edit, so a move is undone as one. */
+    suspend fun reorderSections(orders: Map<String, Double>): Submitted {
+        val old = orders.keys.mapNotNull { id -> s.t.sections[id]?.let { id to it.sortOrder } }
+        val done = repo.submit(orders.map { (id, order) -> put("sections", id) { put("sortOrder", order) } })
+        if (done.errors.isNotEmpty()) return done
+        // The repository works out undo for tasks only; putting the old orders back undoes a move.
+        return Submitted(done.undo + old.map { (id, order) -> put("sections", id) { put("sortOrder", order) } }, done.errors)
+    }
     suspend fun deleteSection(id: String) = repo.submit(listOf(Op("del", "sections", id)))
 
     suspend fun saveLabel(id: String?, name: String, color: String) =
