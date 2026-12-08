@@ -74,6 +74,12 @@ share.delete('/projects/:id/members/:userId', async (c) => {
     db.prepare(`UPDATE members SET deletedAt = ?1, updatedAt = ?1, seq = ${SEQ} WHERE id = ?2 AND deletedAt IS NULL`).bind(now, memberId(projectId, target)),
     db.prepare(`UPDATE tasks SET assigneeId = NULL, updatedAt = ?1, seq = ${SEQ} WHERE projectId = ?2 AND assigneeId = ?3`).bind(now, projectId, target),
     db
+      .prepare(
+        `UPDATE reminders SET deletedAt = ?1, updatedAt = ?1, seq = ${SEQ}
+         WHERE deletedAt IS NULL AND userId = ?3 AND taskId IN (SELECT id FROM tasks WHERE projectId = ?2)`,
+      )
+      .bind(now, projectId, target),
+    db
       .prepare("INSERT INTO activity (at, userId, projectId, kind, title, extra) VALUES (?1, ?2, ?3, 'member.removed', ?4, ?5)")
       .bind(now, a.userId, projectId, mine.name, JSON.stringify({ userId: target })),
   ]);

@@ -513,6 +513,15 @@ function delProject(tx: Tx, id: string): void {
         .bind(tx.now, id),
     );
   }
+  // Reminders hang off tasks; without this they would outlive the project.
+  tx.cascades.push(
+    tx.db
+      .prepare(
+        `UPDATE reminders SET deletedAt = ?1, updatedAt = ?1, seq = ${SEQ}
+         WHERE deletedAt IS NULL AND taskId IN (SELECT id FROM tasks WHERE projectId = ?2)`,
+      )
+      .bind(tx.now, id),
+  );
   const mine = tx.get('members', memberId(id, tx.userId));
   if (mine) tx.table('members').set(mine.id, { ...mine, deletedAt: tx.now });
   tx.result.projects.add(id);
@@ -535,6 +544,12 @@ function delMember(tx: Tx, id: string): void {
   tx.cascades.push(
     tx.db
       .prepare(`UPDATE tasks SET assigneeId = NULL, updatedAt = ?1, seq = ${SEQ} WHERE projectId = ?2 AND assigneeId = ?3`)
+      .bind(tx.now, m.projectId, tx.userId),
+    tx.db
+      .prepare(
+        `UPDATE reminders SET deletedAt = ?1, updatedAt = ?1, seq = ${SEQ}
+         WHERE deletedAt IS NULL AND userId = ?3 AND taskId IN (SELECT id FROM tasks WHERE projectId = ?2)`,
+      )
       .bind(tx.now, m.projectId, tx.userId),
   );
   tx.result.projects.add(m.projectId);

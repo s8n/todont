@@ -183,6 +183,12 @@ describe('sync', () => {
     expect(gone.changes.projects).toBeUndefined();
     const left = await rows('SELECT (SELECT count(*) FROM tasks WHERE projectId = ?1 AND deletedAt IS NULL) AS t, (SELECT count(*) FROM sections WHERE projectId = ?1 AND deletedAt IS NULL) AS s', p);
     expect(left[0]).toEqual({ t: 0, s: 0 });
+    // Reminders on its tasks go too, and the owner is told.
+    const [p2, t2, r2] = [newId(), newId(), newId()];
+    await syncOps(ave, put('projects', p2, { name: 'short-lived' }), put('tasks', t2, { projectId: p2, title: 'x', dueDate: '2027-01-01', dueTime: '10:00' }), put('reminders', r2, { taskId: t2, kind: 'before', minutesBefore: 5 }));
+    const gone2 = await syncOps(ave, del('projects', p2));
+    expect(gone2.changes.reminders![0]).toMatchObject({ id: r2 });
+    expect(gone2.changes.reminders![0]!.deletedAt).toBeTruthy();
   });
 
   it('renames and removes labels on tasks', async () => {

@@ -53,6 +53,7 @@ through `/.well-known/assetlinks.json`, which the server builds from the
   is optional if the invite fixed one) or a reset link's token.
 - `{}` while signed in, to add another passkey to one's own account.
 
+Each form also takes `"related"`, as for login.
 Returns `{ "challengeId", "options" }` (`PublicKeyCredentialCreationOptionsJSON`).
 Then `POST /api/auth/register/verify` with
 `{ "challengeId", "response": <RegistrationResponseJSON>, "passkeyName": "Phone", "kind": "app", "deviceName": "…" }`.
@@ -99,7 +100,10 @@ Conventions:
   (`YYYY-MM-DD`) with an optional local time (`HH:MM`); they have no zone.
 - `priority` 1 is the highest (p1); 4 is the default.
 - `tasks.labels` is a list of label names. The `labels` table only holds each
-  user's colours and ordering for those names.
+  user's colours and ordering for those names. Label names have no spaces: the
+  server replaces whitespace in a label row's name with `_`.
+- `users` holds every account on the instance (id and name only), so that a
+  project can be shared with any of them.
 - `sortOrder` is a number; rows sort ascending, ties by `createdAt` then `id`.
   To insert between two rows use the midpoint.
 - A `members` row has id `<projectId>:<userId>` and carries that user's own
@@ -169,8 +173,9 @@ Response:
 
 Losing a project: the client receives its own `members` row with `deletedAt`
 set (the project was deleted, or the user was removed). It must then delete
-that project's project, section, task, comment and member rows locally; the
-server does not send tombstones for them.
+that project's project, section, task, comment and member rows locally, and
+its own reminders on those tasks; the server does not send tombstones for the
+rows the user can no longer see.
 
 Gaining a project: all of its rows arrive in the next pull.
 
@@ -187,7 +192,8 @@ Gaining a project: all of its rows arrive in the next pull.
 `complete` (tasks only) completes a task:
 `{ "op": "complete", "table": "tasks", "id": "…", "at": 1765152000000, "today": "2026-12-08" }`.
 `today` is the user's local date. If the task recurs and has a next date, it
-stays open and its `dueDate` moves there, and its subtasks are reopened.
+stays open and its `dueDate` moves there, and its subtasks are reopened; `at`
+is not stored, and the completion shows only in the activity log.
 Otherwise it and its open subtasks get `completedAt = at`.
 To reopen, `put` with `{ "completedAt": null }`.
 
@@ -259,6 +265,11 @@ UnifiedPush distributors deliver as-is. The decrypted payload is JSON:
 ```
 
 `type` is `reminder` or `test`.
+
+The server sends automatic reminders (for timed tasks without a reminder of
+their own, per `settings.autoReminder`) only to users with a registered push
+subscription. A client that does not use push has to schedule those itself
+from its local data.
 
 ## Shared logic
 

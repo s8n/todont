@@ -63,6 +63,7 @@ export function descendantsOf(tasks: Map<string, Task>, rootId: string, includeD
 /** Forget a project and everything in it (it was deleted, or we left it). */
 export function purgeProject(w: Writer, projectId: string): void {
   w.remove('projects', projectId);
+  for (const r of [...w.t.reminders.values()]) if (w.t.tasks.get(r.taskId)?.projectId === projectId) w.remove('reminders', r.id);
   for (const table of ['members', 'sections', 'tasks', 'comments'] as const) {
     for (const row of [...w.t[table].values()]) if (row.projectId === projectId) w.remove(table, row.id);
   }
