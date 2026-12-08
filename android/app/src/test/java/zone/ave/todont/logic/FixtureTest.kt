@@ -126,6 +126,14 @@ class FixtureTest {
             val rule = J.decodeFromJsonElement(Recurrence.serializer(), o["rule"]!!)
             assertEquals("firstOccurrence $o", o["out"].strOrNull(), firstOccurrence(rule, o["today"]!!.jsonPrimitive.content))
         }
+        val anchor = f["anchor"]!!.jsonArray
+        assertTrue(anchor.isNotEmpty())
+        for (c in anchor) {
+            val o = c.jsonObject
+            val rule = J.decodeFromJsonElement(Recurrence.serializer(), o["rule"]!!)
+            val want = J.decodeFromJsonElement(Recurrence.serializer(), o["out"]!!)
+            assertEquals("anchorRule $o", want, anchorRule(rule, o["due"].strOrNull()))
+        }
         for (c in f["formatDue"]!!.jsonArray) {
             val o = c.jsonObject
             val got = formatDue(o["date"]!!.jsonPrimitive.content, o["today"]!!.jsonPrimitive.content, o["time"].strOrNull())

@@ -67,6 +67,8 @@ android {
 
 ksp {
     arg("room.generateKotlin", "true")
+    // Room writes each database version's schema here; keep them in git to test future migrations.
+    arg("room.schemaLocation", "$projectDir/schemas")
 }
 
 dependencies {

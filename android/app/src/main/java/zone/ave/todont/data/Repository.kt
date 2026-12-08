@@ -50,14 +50,23 @@ class Repository(
 
     val snapshot: Snapshot get() = _state.value
 
-    /** Read everything from disk. `forUser` is the signed-in account; another account's leftovers are dropped. */
-    suspend fun open(forUser: String) = mutex.withLock {
-        if (loaded && userId == forUser) return@withLock
+    /**
+     * Read everything from disk. `forUser` is the signed-in account; another
+     * account's leftovers are dropped. `newClient` gives this install a fresh
+     * client id while keeping the data and the outbox, for a new sign-in to
+     * the same account: if the data was copied from another phone, the two
+     * must not share an id, or the server would skip one's ops as already seen.
+     */
+    suspend fun open(forUser: String, newClient: Boolean = false) = mutex.withLock {
+        if (loaded && userId == forUser && !newClient) return@withLock
         var s = store.load()
         if (s.meta[MetaKeys.USER_ID] != forUser || s.meta[MetaKeys.CLIENT_ID].isNullOrEmpty()) {
             // A client id belongs to one account on the server, so a new sign-in gets a new one.
             store.wipe()
             store.setMeta(mapOf(MetaKeys.USER_ID to forUser, MetaKeys.CLIENT_ID to newId(), MetaKeys.SINCE to "0", MetaKeys.NEXT_MID to "1"))
+            s = store.load()
+        } else if (newClient) {
+            store.setMeta(mapOf(MetaKeys.CLIENT_ID to newId()))
             s = store.load()
         }
         userId = forUser
@@ -136,15 +145,26 @@ class Repository(
         SyncRequest(clientId, since, outbox.take(1000).map { OutOp(it.mid, JCompact.decodeFromString(Op.serializer(), it.op)) })
     }
 
-    /** Take in a sync response. Returns how many queued ops it settled. */
-    suspend fun applyResponse(res: SyncResponse): Int = mutex.withLock {
+    /**
+     * Take in a sync response to a request sent with `sentSince`. Returns how
+     * many queued ops it settled.
+     *
+     * An answer to since = 0 is the complete state even when the server does
+     * not flag it as a reset: it holds only live rows, so a row deleted (or a
+     * project lost) since our copy was taken would otherwise stay here for
+     * good. That is the case after a migration sets `since` back to 0, so it
+     * is treated as a reset too: the synced tables are replaced and the outbox
+     * is kept and applied on top again.
+     */
+    suspend fun applyResponse(res: SyncResponse, sentSince: Long = since): Int = mutex.withLock {
         if (!loaded) return@withLock 0
-        val next = if (res.reset) Tables() else base.copy()
+        val reset = res.reset || sentSince == 0L
+        val next = if (reset) Tables() else base.copy()
         next.merge(res.changes)
         // Our own membership arriving deleted is how we learn a project is gone.
         val lost = res.changes.members.filter { it.userId == userId && !it.isLive }.map { it.projectId }
         for (p in lost) next.purgeProject(p)
-        store.commitSync(res.reset, res.changes, lost, res.seq, res.lastMid)
+        store.commitSync(reset, res.changes, lost, res.seq, res.lastMid)
         base = next
         since = res.seq
         val settled = outbox.count { it.mid <= res.lastMid }

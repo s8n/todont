@@ -117,4 +117,9 @@ object Notifier {
     fun cancel(context: Context, taskId: String) {
         NotificationManagerCompat.from(context).cancel(idFor(taskId))
     }
+
+    /** Take down everything this app shows, as on sign-out. */
+    fun cancelAll(context: Context) {
+        NotificationManagerCompat.from(context).cancelAll()
+    }
 }

@@ -147,15 +147,24 @@ private fun EditableMarkdown(
 ) {
     var editing by remember { mutableStateOf(startEditing) }
     // The caret starts at the end: editing a title mostly means adding to it.
-    var field by remember(value) { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
+    var field by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
+    // The text the edit started from. A change arriving by sync while the user types
+    // leaves the field alone; only text the user actually changed is saved.
+    var startedFrom by remember { mutableStateOf(value) }
+    val latestValue by rememberUpdatedState(value)
+    fun beginEdit() {
+        field = TextFieldValue(latestValue, TextRange(latestValue.length))
+        startedFrom = latestValue
+        editing = true
+    }
     val focus = remember { FocusRequester() }
     val latest by rememberUpdatedState(onCommit)
     fun commit() {
-        if (field.text != value) latest(field.text)
+        if (field.text != startedFrom && field.text != latestValue) latest(field.text)
     }
     DisposableEffect(Unit) { onDispose { if (editing) commit() } }
     if (!editing) {
-        Box(Modifier.fillMaxWidth().clickable(onClickLabel = "Edit") { editing = true }) {
+        Box(Modifier.fillMaxWidth().clickable(onClickLabel = "Edit") { beginEdit() }) {
             if (value.isBlank()) Text(placeholder, style = style, color = extra.muted)
             else if (singleLine) StruckTitle(value, done, style)
             else Text(inlineMarkdown(value), style = style, color = MaterialTheme.colorScheme.onSurface)

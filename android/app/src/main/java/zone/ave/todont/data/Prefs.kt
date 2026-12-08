@@ -61,6 +61,20 @@ class Prefs(context: Context) {
         get() = sp.getStringSet("collapsedSections", null)?.toSet().orEmpty()
         set(v) = sp.edit { putStringSet("collapsedSections", v) }
 
+    /** A token is stored but this install cannot read it (its Keystore key is gone, as after a copy to another phone). */
+    val tokenUnreadable: Boolean
+        get() = sp.contains("token") && token == null
+
+    /**
+     * Forget what belongs to the server session rather than to the account:
+     * the push endpoint (the server dropped it with the session, so it has
+     * to be registered again), how far local reminders were shown, and the
+     * time zone last sent. Used when the server stops accepting the session.
+     */
+    fun clearSessionState() = sp.edit {
+        remove("pushEndpoint"); remove("remindersShownUntil"); remove("lastTimezone")
+    }
+
     fun clearSession() = sp.edit {
         remove("token"); remove("userId"); remove("pushEndpoint"); remove("remindersShownUntil"); remove("lastTimezone"); remove("collapsedSections")
     }

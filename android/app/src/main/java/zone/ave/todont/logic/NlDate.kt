@@ -94,6 +94,12 @@ private fun fullYear(text: String): Int {
     return if (text.length == 2) 2000 + n else n
 }
 
+/** A time (as matchTime reads one, bare hours included) follows position `at`. */
+private fun timeFollows(s: String, at: Int): Boolean {
+    val next = skipSpace(s, at)
+    return next > at && matchTime(s.jsSlice(next), true) != null
+}
+
 /** A calendar date at the start of `s`. */
 fun matchDate(s: String, today: DateStr): Pair<Int, DateStr>? {
     var m: MatchResult?
@@ -105,7 +111,8 @@ fun matchDate(s: String, today: DateStr): Pair<Int, DateStr>? {
     }
     m = rx("(tomorrow|tmrw|tmr|tom)$B").find(s)
     if (m != null) {
-        if (m.g(1) == "tom" && !edgeOrTime(s, m.value.length)) return null
+        // "tom" is also a name ("Call Tom"): it only means tomorrow when a time follows.
+        if (m.g(1) == "tom" && !timeFollows(s, m.value.length)) return null
         return Pair(m.value.length, addDays(today, 1))
     }
     m = rx("yesterday$B").find(s)
@@ -244,6 +251,8 @@ private fun matchRecurrence(s: String, today: DateStr): DateMatch? {
             val d = b!!.g(1)!!.toInt()
             if (d < 1 || d > 31) return null
             val mon = b!!.g(2)
+            // "every 2nd monday" (a weekday of the month) isn't supported; better left as text than read as the 2nd.
+            if (mon.isNullOrEmpty() && rx("\\s*$WD$B").find(r.jsSlice(b!!.value.length)) != null) return null
             rule = if (!mon.isNullOrEmpty()) Recurrence(freq = "year", interval = 1, month = monIndex(mon), monthDay = d)
             else Recurrence(freq = "month", interval = 1, monthDay = d)
         } else if (rx("$MON\\s+(\\d{1,2})$ORD?$B").find(r).also { b = it } != null) {
@@ -288,6 +297,8 @@ private fun matchRecurrence(s: String, today: DateStr): DateMatch? {
     return DateMatch(pos, start ?: firstOccurrence(recurrence, today), time, recurrence)
 }
 
+private val AT_SPACE = jsRegex("^at\\s")
+
 /**
  * A date phrase at the start of `s` (which must already be lowercase).
  * Returns null if `s` does not start with one.
@@ -304,6 +315,14 @@ fun matchDatePhrase(s: String, today: DateStr): DateMatch? {
         else DateMatch(d.first, d.second, null, null)
     }
 
+    // "at 9 tomorrow": a bare hour counts only after "at" and with a date after it,
+    // so numbers in titles ("meet at 10", "room 9") stay text.
+    val bare = if (AT_SPACE.containsMatchIn(s)) matchTime(s, true) else null
+    if (bare != null) {
+        val next = skipSpace(s, bare.first)
+        val d2 = if (next > bare.first) matchDate(s.jsSlice(next), today) else null
+        if (d2 != null) return DateMatch(next + d2.first, d2.second, bare.second, null)
+    }
     val t = matchTime(s, false)
     if (t != null) {
         val next = skipSpace(s, t.first)

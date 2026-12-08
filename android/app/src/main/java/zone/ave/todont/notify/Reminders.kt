@@ -10,6 +10,7 @@ import zone.ave.todont.logic.localParts
 import zone.ave.todont.sync.SyncWorker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.buildJsonObject
@@ -113,8 +114,11 @@ class ReminderActionReceiver : BroadcastReceiver() {
                     }
                 }
                 app.reminders.refresh()
-                // Try now; if the phone is offline WorkManager finishes the job later.
-                if (withTimeoutOrNull(8000) { app.sync.syncNow() } != true) SyncWorker.flushWhenOnline(context)
+                // Try now, in the app's scope so that giving up waiting does not cancel a
+                // request already on its way (which would send the same ops again later).
+                // If it is not done in time or the phone is offline, WorkManager finishes the job.
+                val run = app.scope.async { app.sync.syncNow() }
+                if (withTimeoutOrNull(8000) { run.await() } != true) SyncWorker.flushWhenOnline(context)
             } finally {
                 done.finish()
             }

@@ -87,7 +87,8 @@ interface SyncDao {
         Comment::class, Reminder::class, User::class, Settings::class, OutboxEntry::class, Meta::class,
     ],
     version = 3,
-    exportSchema = false,
+    // Written to app/schemas (see build.gradle.kts) so migrations can be tested against them.
+    exportSchema = true,
 )
 @TypeConverters(Converters::class)
 abstract class TodontDatabase : RoomDatabase() {
@@ -97,8 +98,12 @@ abstract class TodontDatabase : RoomDatabase() {
         fun open(context: Context): TodontDatabase =
             Room.databaseBuilder(context.applicationContext, TodontDatabase::class.java, "todont.db")
                 .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
-                // Only for a version no migration knows (a downgrade): everything except the outbox can be fetched again.
-                .fallbackToDestructiveMigration(dropAllTables = true)
+                // A downgrade (an older build installed over a newer one) cannot be migrated:
+                // every table is dropped, the outbox and meta included, so changes not yet
+                // sent are lost and the next open starts over with a new client id and a
+                // full pull. An upgrade without a migration is a bug and fails loudly
+                // instead of dropping the outbox the same way.
+                .fallbackToDestructiveMigrationOnDowngrade(dropAllTables = true)
                 .build()
 
         /**
@@ -122,7 +127,9 @@ abstract class TodontDatabase : RoomDatabase() {
                 )
                 db.execSQL("DROP TABLE members")
                 db.execSQL("ALTER TABLE members_new RENAME TO members")
-                // The old build pulled rows without keeping these fields, so the next sync fetches everything again.
+                // The old build pulled rows without keeping these fields, so the next sync fetches
+                // everything again; Repository takes the answer to since = 0 as the complete state
+                // and replaces the synced tables with it (the outbox stays).
                 db.execSQL("UPDATE meta SET value = '0' WHERE `key` = 'since'")
             }
         }
@@ -131,7 +138,8 @@ abstract class TodontDatabase : RoomDatabase() {
         val MIGRATION_2_3 = object : Migration(2, 3) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE members ADD COLUMN mcpAccess TEXT NOT NULL DEFAULT 'rw'")
-                // Rows pulled so far came without the field, so the next sync fetches everything again.
+                // Rows pulled so far came without the field, so the next sync fetches everything
+                // again, replacing the synced tables (see MIGRATION_1_2).
                 db.execSQL("UPDATE meta SET value = '0' WHERE `key` = 'since'")
             }
         }

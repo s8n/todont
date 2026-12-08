@@ -59,6 +59,11 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         Notifier.ensureChannels(this)
+        // A token this install cannot decrypt (data copied from another phone) is no session at all.
+        if (prefs.tokenUnreadable) {
+            prefs.token = null
+            prefs.clearSessionState()
+        }
         _signedIn.value = prefs.signedIn
         sync.start(scope)
 
@@ -96,6 +101,8 @@ class App : Application() {
             sync.status.collect {
                 if (it.state == SyncState.SignedOut && prefs.signedIn) {
                     prefs.token = null
+                    // The push registration went with the session; signing in again registers anew.
+                    prefs.clearSessionState()
                     live.stop()
                     _signedIn.value = false
                 }
@@ -119,20 +126,25 @@ class App : Application() {
     }
 
     /** Load the local database if needed. False when nobody is signed in. Used by everything that can run without the UI. */
-    suspend fun ensureOpen(): Boolean = openLock.withLock {
+    suspend fun ensureOpen(newClient: Boolean = false): Boolean = openLock.withLock {
         val user = prefs.userId
         if (!prefs.signedIn || user == null) return false
-        if (!repo.isOpen) repo.open(user)
+        if (!repo.isOpen || newClient) repo.open(user, newClient)
         true
     }
 
     suspend fun onSignedIn(serverUrl: String, userId: String, token: String) {
+        val sameAccount = prefs.userId == userId && prefs.serverUrl == serverUrl
         prefs.serverUrl = serverUrl
         prefs.userId = userId
         prefs.token = token
-        // Opening for a different account than before drops the old account's data.
+        // A new session registers push and sends the time zone again.
+        prefs.clearSessionState()
+        if (!sameAccount) prefs.collapsedSections = emptySet()
+        // Opening for a different account than before drops the old account's data;
+        // either way this sign-in gets its own client id, in case the data was copied here.
         repo.close()
-        ensureOpen()
+        ensureOpen(newClient = true)
         _signedIn.value = true
         SyncWorker.schedulePeriodic(this)
         if (foreground) live.start()
@@ -150,6 +162,8 @@ class App : Application() {
         prefs.clearSession()
         repo.wipe()
         avatars.clear()
+        java.io.File(cacheDir, "attachments").deleteRecursively()
+        Notifier.cancelAll(this)
         _signedIn.value = false
         updateWidgets(this)
     }
@@ -159,8 +173,14 @@ class App : Application() {
         if (!repo.isOpen) return
         val zone = ZoneId.systemDefault().id
         val known = repo.snapshot.timezone
-        // Before the first pull there is no settings row to compare with; prefs remember what was sent.
-        if (known == zone || (known == null && prefs.lastTimezone == zone)) return
+        // Only a change of the phone's own zone is sent. prefs remember the zone this
+        // phone was last in (sent or already there), so a zone set elsewhere, on the web
+        // or by a phone in another zone, is not overwritten on every start.
+        if (prefs.lastTimezone == zone) return
+        if (known == zone) {
+            prefs.lastTimezone = zone
+            return
+        }
         actions.setSetting("timezone", JsonPrimitive(zone))
         prefs.lastTimezone = zone
     }

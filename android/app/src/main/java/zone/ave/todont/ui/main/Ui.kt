@@ -91,8 +91,15 @@ class Ui(val app: App, val scope: CoroutineScope, val snackbar: SnackbarHostStat
     var openTask by mutableStateOf<String?>(null)
     var sheet by mutableStateOf<Sheet?>(null)
     var selection by mutableStateOf<Set<String>>(emptySet())
-    /** Tasks completed a moment ago, kept on screen long enough to watch the strike-through. */
-    val lingering = mutableStateMapOf<String, Boolean>()
+    /**
+     * Tasks completed a moment ago, kept on screen long enough to watch the
+     * strike-through; the value tells one completion from the next. Only the
+     * list keeps them: whether a row is struck follows the task's own
+     * completedAt, so a completion the server skips (the task had moved to
+     * another date) shows the task open again as soon as its row arrives.
+     */
+    val lingering = mutableStateMapOf<String, Long>()
+    private var lingerCount = 0L
     /** Sections folded on this phone only; never synced. */
     val collapsedSections = mutableStateSetOf<String>().apply { addAll(app.prefs.collapsedSections) }
 
@@ -182,10 +189,15 @@ class Ui(val app: App, val scope: CoroutineScope, val snackbar: SnackbarHostStat
 
     fun complete(ids: Set<String>) {
         val recurring = ids.size == 1 && snap.task(ids.first())?.recurrence != null
-        for (id in ids) lingering[id] = true
+        val mark = ++lingerCount
+        for (id in ids) lingering[id] = mark
         scope.launch {
-            delay(900)
-            for (id in ids) lingering.remove(id)
+            try {
+                delay(900)
+            } finally {
+                // Only this completion's marks: completing again meanwhile starts its own 900 ms.
+                for (id in ids) if (lingering[id] == mark) lingering.remove(id)
+            }
         }
         act(if (recurring) "Done. Moved to the next date" else count(ids.size, "Task completed", "tasks completed")) { app.actions.complete(ids) }
     }

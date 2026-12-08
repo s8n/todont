@@ -139,6 +139,52 @@ class ApplyTest {
     }
 
     @Test
+    fun aCompletionForAnotherDateIsSkipped() {
+        put("tasks", "lasagna") {
+            put("dueDate", "2026-12-08")
+            put("recurrence", buildJsonObject { put("freq", "week"); put("interval", 1); put("text", "every week") })
+        }
+        // Two devices complete the 8 December occurrence; only the first moves the task on.
+        applyOp(t, Op.complete("lasagna", 9000, "2026-12-08", "2026-12-08"), me, 9001)
+        assertEquals("2026-12-15", t.tasks["lasagna"]!!.dueDate)
+        applyOp(t, Op.complete("lasagna", 9002, "2026-12-08", "2026-12-08"), me, 9003)
+        assertEquals("2026-12-15", t.tasks["lasagna"]!!.dueDate)
+        assertNull(t.tasks["lasagna"]!!.completedAt)
+        // An undated task completed as undated is completed; one that got a date meanwhile is not.
+        put("tasks", "mince") { }
+        applyOp(t, Op.complete("mince", 9004, "2026-12-08", null), me, 9005)
+        assertEquals(9004L, t.tasks["mince"]!!.completedAt)
+        put("tasks", "sheets") { put("dueDate", "2026-12-09") }
+        applyOp(t, Op.complete("sheets", 9006, "2026-12-08", null), me, 9007)
+        assertNull(t.tasks["sheets"]!!.completedAt)
+        // Without due (an op from an older build) there is no check.
+        applyOp(t, Op("complete", "tasks", "sheets", at = 9008, today = "2026-12-08"), me, 9009)
+        assertEquals(9008L, t.tasks["sheets"]!!.completedAt)
+    }
+
+    @Test
+    fun aMonthlyRuleKeepsTheDayItStartedOn() {
+        put("tasks", "lasagna") {
+            put("dueDate", "2027-01-31")
+            put("recurrence", buildJsonObject { put("freq", "month"); put("interval", 1); put("text", "every month") })
+        }
+        applyOp(t, Op.complete("lasagna", 9000, "2027-01-31", "2027-01-31"), me, 9001)
+        assertEquals("2027-02-28", t.tasks["lasagna"]!!.dueDate)
+        assertEquals(31, t.tasks["lasagna"]!!.recurrence!!.monthDay)
+        applyOp(t, Op.complete("lasagna", 9002, "2027-02-28", "2027-02-28"), me, 9003)
+        assertEquals("2027-03-31", t.tasks["lasagna"]!!.dueDate)
+    }
+
+    @Test
+    fun aNewSubtaskFollowsItsParentToItsNewProject() {
+        // Added offline under lasagna while it still was in recipes; it has moved to shopping since.
+        put("tasks", "lasagna") { put("projectId", "shopping") }
+        put("tasks", "salt") { put("projectId", "recipes"); put("title", "salt"); put("parentId", "lasagna") }
+        assertEquals("shopping", t.tasks["salt"]!!.projectId)
+        assertEquals("lasagna", t.tasks["salt"]!!.parentId)
+    }
+
+    @Test
     fun aRecurringTaskPastItsEndDateCompletesForGood() {
         put("tasks", "lasagna") {
             put("dueDate", "2026-12-08")
@@ -218,10 +264,12 @@ class ApplyTest {
     }
 
     @Test
-    fun notifyChoicesAreSentWholeAndRead() {
+    fun notifyChoicesMergeKeyByKey() {
         put("settings", me) { put("data", buildJsonObject { put("notify", buildJsonObject { put("comments", false); put("assigned", true) }) }) }
         assertEquals(setOf("comments"), Snapshot(t, me).notifyOff)
-        put("settings", me) { put("data", buildJsonObject { put("accent", "teal"); put("notify", buildJsonObject { }) }) }
+        put("settings", me) { put("data", buildJsonObject { put("notify", buildJsonObject { put("memberLeft", false) }) }) }
+        assertEquals(setOf("comments", "memberLeft"), Snapshot(t, me).notifyOff)
+        put("settings", me) { put("data", buildJsonObject { put("accent", "teal"); put("notify", buildJsonObject { put("comments", true); put("memberLeft", true) }) }) }
         val s = Snapshot(t, me)
         assertEquals(emptySet<String>(), s.notifyOff)
         assertEquals("teal", s.accent)
@@ -397,5 +445,13 @@ class ApplyTest {
         assertEquals("""{"op":"put","table":"tasks","id":"x","fields":{"dueDate":null}}""", put)
         assertNotNull(JCompact.decodeFromString(Op.serializer(), put).fields)
         assertEquals(JsonObject(mapOf("dueDate" to JsonNull)), JCompact.decodeFromString(Op.serializer(), put).fields)
+        // due is sent only on complete ops that set it, and then even when null.
+        val dated = JCompact.encodeToString(Op.serializer(), Op.complete("lasagna", 5, "2026-12-08", "2026-12-01"))
+        assertEquals("""{"op":"complete","table":"tasks","id":"lasagna","at":5,"today":"2026-12-08","due":"2026-12-01"}""", dated)
+        val undated = JCompact.encodeToString(Op.serializer(), Op.complete("lasagna", 5, "2026-12-08", null))
+        assertEquals("""{"op":"complete","table":"tasks","id":"lasagna","at":5,"today":"2026-12-08","due":null}""", undated)
+        assertEquals(Op.complete("lasagna", 5, "2026-12-08", null), JCompact.decodeFromString(Op.serializer(), undated))
+        assertEquals(Op.complete("lasagna", 5, "2026-12-08", "2026-12-01"), J.decodeFromString(Op.serializer(), dated))
+        assertFalse(JCompact.decodeFromString(Op.serializer(), JCompact.encodeToString(Op.serializer(), op)).checkDue)
     }
 }

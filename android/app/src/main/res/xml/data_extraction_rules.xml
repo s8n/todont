@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+ ignores allowBackup="false" for device-to-device transfer.
+     The database holds this install's clientId (two phones sharing one would
+     skip each other's ops) and the outbox; the shared prefs hold a token
+     encrypted with a Keystore key that does not travel. Neither may be copied;
+     a new phone signs in and pulls everything afresh. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="." />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="." />
+    </device-transfer>
+</data-extraction-rules>

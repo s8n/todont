@@ -8,6 +8,7 @@
 
 package zone.ave.todont.data
 
+import zone.ave.todont.logic.anchorRule
 import zone.ave.todont.logic.collapseSpaces
 import zone.ave.todont.logic.jsTrim
 import zone.ave.todont.logic.nextOccurrence
@@ -131,6 +132,11 @@ private fun putTask(tx: Tx, id: String, raw: JsonObject?) {
         var t = merged(Task.serializer(), Task(id = id, projectId = projectId, createdAt = tx.now), f)
             .copy(id = id, deletedAt = null, createdBy = tx.userId)
         if (t.completedAt != null) t = t.copy(completedBy = tx.userId)
+        // A subtask added (perhaps offline) under a parent that has since moved goes where the parent is now.
+        val parent = tx.live(tx.t.tasks, t.parentId)
+        if (parent != null && parent.projectId != t.projectId && tx.isMember(parent.projectId) && tx.live(tx.t.projects, parent.projectId) != null) {
+            t = t.copy(projectId = parent.projectId)
+        }
         tx.put(normalizeTask(tx, t))
         return
     }
@@ -205,14 +211,18 @@ private fun restoreTask(tx: Tx, id: String) {
     }
 }
 
-private fun completeTask(tx: Tx, id: String, at: Long?, today: String?) {
+private fun completeTask(tx: Tx, id: String, at: Long?, today: String?, checkDue: Boolean, due: String?) {
     val t = needTask(tx, id)
     if (t.completedAt != null) return
+    // Completed against another date than the task has now: that occurrence is
+    // already done (or the task was rescheduled), so this changes nothing.
+    if (checkDue && t.dueDate != due) return
     if (today == null || !DATE_RE.matches(today)) throw OpError("today must be YYYY-MM-DD")
-    val next = t.recurrence?.let { nextOccurrence(it, t.dueDate, today) }
+    val rule = t.recurrence?.let { anchorRule(it, t.dueDate) }
+    val next = rule?.let { nextOccurrence(it, t.dueDate, today) }
     if (next != null) {
-        // A recurring task stays open and moves on; its subtasks are reset.
-        tx.put(t.copy(dueDate = next))
+        // A recurring task stays open and moves on, its rule pinned to the day it started on; its subtasks are reset.
+        tx.put(t.copy(dueDate = next, recurrence = rule))
         for (d in tx.descendants(id)) {
             if (d.completedAt != null) tx.put(d.copy(completedAt = null, completedBy = null))
         }
@@ -403,9 +413,15 @@ private fun putSettings(tx: Tx, id: String, raw: JsonObject?) {
     if (id != tx.userId) throw OpError("No such settings")
     val data = raw?.get("data") as? JsonObject ?: throw OpError("data must be an object")
     val old = tx.t.settings[id]
+    val merged = LinkedHashMap<String, JsonElement>(old?.data ?: emptyMap())
+    for ((k, v) in data) {
+        // notify merges one level deeper, so switching one kind leaves the others alone.
+        val was = merged[k]
+        merged[k] = if (k == "notify" && v is JsonObject && was is JsonObject) JsonObject(was + v) else v
+    }
     tx.t.settings[id] = Settings(
         id = id, seq = old?.seq ?: 0, updatedAt = tx.now, userId = tx.userId,
-        data = JsonObject((old?.data ?: emptyMap()) + data),
+        data = JsonObject(merged),
     )
 }
 
@@ -420,7 +436,7 @@ fun applyOp(t: Tables, op: Op, userId: String, now: Long) {
         "tasks.put" -> putTask(tx, op.id, op.fields)
         "tasks.del" -> delTask(tx, op.id)
         "tasks.restore" -> restoreTask(tx, op.id)
-        "tasks.complete" -> completeTask(tx, op.id, op.at, op.today)
+        "tasks.complete" -> completeTask(tx, op.id, op.at, op.today, op.checkDue, op.due)
         "projects.put" -> putProject(tx, op.id, op.fields)
         "projects.del" -> delProject(tx, op.id)
         "members.put" -> putMember(tx, op.id, op.fields)

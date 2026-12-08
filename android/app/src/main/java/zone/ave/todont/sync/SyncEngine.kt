@@ -5,12 +5,14 @@ import zone.ave.todont.data.SyncRequest
 import zone.ave.todont.data.SyncResponse
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 
@@ -61,7 +63,12 @@ class SyncEngine(
         }
     }
 
-    /** Sync until the outbox is empty or the server stops taking ops. False if the server could not be reached. */
+    /**
+     * Sync until the outbox is empty or the server stops taking ops. False if
+     * the server could not be reached. Single-flight: a call made while
+     * another runs waits for it and then syncs again, so the same mids are
+     * never in two requests at once.
+     */
     suspend fun syncNow(): Boolean = lock.withLock {
         if (!repo.isOpen) return@withLock false
         _status.value = _status.value.copy(state = SyncState.Syncing, message = null)
@@ -69,8 +76,15 @@ class SyncEngine(
             // Bounded: each round either settles ops or is the last.
             for (round in 0 until 50) {
                 val req = repo.nextRequest() ?: break
-                val res = api.sync(req)
-                val settled = repo.applyResponse(res)
+                // Once ops are on their way, the answer is awaited and stored even if
+                // the caller gives up: the server applies them either way, and a
+                // client that forgot it sent them would send the same mids again.
+                // OkHttp's own timeouts bound the wait.
+                val settled = if (req.ops.isEmpty()) {
+                    repo.applyResponse(api.sync(req), req.since)
+                } else {
+                    withContext(NonCancellable) { repo.applyResponse(api.sync(req), req.since) }
+                }
                 if (!repo.hasPending() || (req.ops.isNotEmpty() && settled == 0)) break
             }
             _status.value = SyncStatus(SyncState.Idle, null, clock())

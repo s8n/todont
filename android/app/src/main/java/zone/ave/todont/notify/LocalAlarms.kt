@@ -33,6 +33,8 @@ object LocalAlarms {
         val out = ArrayList<DueReminder>()
         val today = todayIn(null, now)
         val withReminder = HashSet<String>()
+        // As on the server, tasks in archived projects stay quiet (openTasks below already leaves them out).
+        val active = s.projects.mapTo(HashSet()) { it.id }
         fun body(taskId: String): String {
             val t = s.t.tasks[taskId] ?: return ""
             return t.dueDate?.let { "Due " + formatDue(it, today, t.dueTime).replaceFirstChar { c -> c.lowercase() } } ?: ""
@@ -41,7 +43,7 @@ object LocalAlarms {
             if (!r.isLive || r.userId != s.userId) continue
             withReminder.add(r.taskId)
             val task = s.task(r.taskId) ?: continue
-            if (task.completedAt != null) continue
+            if (task.completedAt != null || task.projectId !in active) continue
             val at = when (r.kind) {
                 "at" -> r.at?.takeIf { it.length >= 16 }?.let { runCatching { zonedToUtc(it.substring(0, 10), it.substring(11, 16), null) }.getOrNull() }
                 // A task due on a day without a time counts as due at 09:00.
@@ -65,8 +67,14 @@ object LocalAlarms {
         context, 1, Intent(context, AlarmReceiver::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
+    /**
+     * Stop local alarms, as when push takes over. Reminders count as shown up
+     * to now, so falling back to local alarms later does not show again what
+     * push has already delivered meanwhile.
+     */
     fun cancel(context: Context) {
         context.getSystemService(AlarmManager::class.java).cancel(pending(context))
+        (context.applicationContext as App).prefs.remindersShownUntil = System.currentTimeMillis()
     }
 
     /** Show what has come due since the last look, then set the alarm for the next one. */

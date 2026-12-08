@@ -4,6 +4,7 @@ import zone.ave.todont.sync.SyncEngine
 import zone.ave.todont.sync.SyncState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -295,6 +296,146 @@ class SyncTest {
         assertTrue(sync.syncNow())
         assertTrue(server.db.tasks["sub"]!!.isLive)
         assertNull(server.db.tasks["sub"]!!.completedAt)
+    }
+
+    @Test
+    fun aPullFromZeroReplacesWhatIsHereButKeepsTheOutbox() = runTest {
+        ready()
+        server.mutate { it.tasks["gone"] = Task(id = "gone", projectId = "inbox-u1", title = "gone") }
+        server.mutate {
+            it.projects["shared"] = Project(id = "shared", name = "Shared", ownerId = "u2")
+            it.members[memberId("shared", "u2")] = Member(id = memberId("shared", "u2"), projectId = "shared", userId = "u2", role = "owner")
+            it.members[memberId("shared", me)] = Member(id = memberId("shared", me), projectId = "shared", userId = me, role = "member")
+            it.tasks["theirs"] = Task(id = "theirs", projectId = "shared", title = "theirs")
+        }
+        assertTrue(sync.syncNow())
+        assertNotNull(repo.snapshot.task("gone"))
+        assertNotNull(repo.snapshot.project("shared"))
+        // Deleted elsewhere and the project lost, while this copy sits at since = 0
+        // (as a migration leaves it). Tombstones fall out of a since = 0 answer.
+        server.mutate {
+            it.tasks["gone"] = it.tasks["gone"]!!.copy(deletedAt = 5)
+            it.members.remove(memberId("shared", me))
+        }
+        store.meta[MetaKeys.SINCE] = "0"
+        repo.close()
+        repo.open(me)
+        repo.submit(listOf(putTask("queued")))
+        server.offline = true
+        assertFalse(sync.syncNow())
+        server.offline = false
+        // Still here until the next pull.
+        assertNotNull(repo.snapshot.task("gone"))
+        assertTrue(sync.syncNow())
+        assertNull(repo.snapshot.t.tasks["gone"])
+        assertNull(store.tables.tasks["gone"])
+        assertNull(repo.snapshot.project("shared"))
+        assertNull(repo.snapshot.t.tasks["theirs"])
+        assertNotNull(repo.snapshot.task("queued"))
+        assertNotNull(server.db.tasks["queued"])
+    }
+
+    @Test
+    fun anOutboxOpKeptAcrossAPullFromZeroIsAppliedAgain() = runTest {
+        ready()
+        server.offline = true
+        repo.submit(listOf(putTask("queued", title = "local")))
+        assertFalse(sync.syncNow())
+        server.offline = false
+        // The response to since = 0 does not hold "queued" yet when the op is not sent with it.
+        val res = server.handle(me, SyncRequest("other-client", 0, emptyList()))
+        repo.applyResponse(res, 0)
+        assertEquals("local", repo.snapshot.task("queued")?.title)
+        assertEquals(1, repo.pending.value)
+    }
+
+    @Test
+    fun aSecondCompletionOfTheSameOccurrenceIsSkipped() = runTest {
+        ready()
+        val weekly = buildJsonObject {
+            put("dueDate", "2026-12-08")
+            put("recurrence", buildJsonObject { put("freq", "week"); put("interval", 1); put("text", "every week") })
+        }
+        repo.submit(listOf(putTask("t1", extra = weekly)))
+        assertTrue(sync.syncNow())
+        val act = Actions(repo) { 1_796_731_200_000 } // 2026-12-08 12:00 UTC
+        // Another device completes this occurrence first.
+        server.mutate { it.tasks["t1"] = it.tasks["t1"]!!.copy(dueDate = "2026-12-15") }
+        act.complete(listOf("t1"))
+        assertEquals("2026-12-15", repo.snapshot.task("t1")!!.dueDate) // locally it moved on too
+        assertTrue(sync.syncNow())
+        // The server skipped ours: the task is on 15 December, not 22, and open.
+        assertEquals("2026-12-15", server.db.tasks["t1"]!!.dueDate)
+        assertEquals("2026-12-15", repo.snapshot.task("t1")!!.dueDate)
+        assertNull(repo.snapshot.task("t1")!!.completedAt)
+    }
+
+    @Test
+    fun aSkippedCompletionLeavesTheTaskOpenWithItsNewDate() = runTest {
+        ready()
+        repo.submit(listOf(putTask("t1", extra = buildJsonObject { put("dueDate", "2026-12-08") })))
+        assertTrue(sync.syncNow())
+        // Moved to another day elsewhere; this phone has not heard yet and completes it.
+        server.mutate { it.tasks["t1"] = it.tasks["t1"]!!.copy(dueDate = "2026-12-10") }
+        Actions(repo) { 1_796_731_200_000 }.complete(listOf("t1"))
+        assertNotNull(repo.snapshot.task("t1")!!.completedAt) // struck through for now
+        assertTrue(sync.syncNow())
+        assertNull(server.db.tasks["t1"]!!.completedAt)
+        assertNull(repo.snapshot.task("t1")!!.completedAt)
+        assertEquals("2026-12-10", repo.snapshot.task("t1")!!.dueDate)
+    }
+
+    @Test
+    fun aSyncCalledWhileOneRunsWaitsInsteadOfResending() = runTest {
+        var inFlight = 0
+        var maxInFlight = 0
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val seen = ArrayList<List<Long>>()
+        val slow = SyncEngine(repo, object : zone.ave.todont.sync.SyncApi {
+            override suspend fun sync(req: SyncRequest): SyncResponse {
+                inFlight++; maxInFlight = maxOf(maxInFlight, inFlight)
+                seen.add(req.ops.map { it.mid })
+                if (req.ops.isNotEmpty()) gate.await()
+                inFlight--
+                return server.handle(me, req)
+            }
+        })
+        ready()
+        assertTrue(repo.submit(listOf(putTask("t1"))).errors.isEmpty())
+        val first = async { slow.syncNow() }
+        val second = async { slow.syncNow() }
+        kotlinx.coroutines.yield()
+        gate.complete(Unit)
+        assertTrue(first.await())
+        assertTrue(second.await())
+        assertEquals(1, maxInFlight)
+        assertEquals(1, seen.count { it.isNotEmpty() }) // the second call found nothing left to send
+    }
+
+    @Test
+    fun givingUpOnASyncDoesNotForgetOpsAlreadySent() = runTest {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val sent = ArrayList<List<Long>>()
+        val slow = SyncEngine(repo, object : zone.ave.todont.sync.SyncApi {
+            override suspend fun sync(req: SyncRequest): SyncResponse {
+                sent.add(req.ops.map { it.mid })
+                // The server takes the ops at once; the answer is slow to come back.
+                val res = server.handle(me, req)
+                if (req.ops.isNotEmpty()) gate.await()
+                return res
+            }
+        })
+        ready()
+        assertTrue(repo.submit(listOf(putTask("t1"))).errors.isEmpty())
+        val job = launch { slow.syncNow() }
+        kotlinx.coroutines.yield()
+        job.cancel()
+        gate.complete(Unit)
+        job.join()
+        // The answer was stored although the caller left, so nothing goes out twice.
+        assertEquals(0, repo.pending.value)
+        assertTrue(slow.syncNow())
+        assertEquals(1, sent.count { it.isNotEmpty() })
     }
 
     @Test

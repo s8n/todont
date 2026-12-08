@@ -89,7 +89,7 @@ class Actions(private val repo: Repository, private val clock: () -> Long = Syst
     suspend fun complete(ids: Collection<String>): Submitted {
         val now = clock()
         val today = todayIn(null, now)
-        return repo.submit(roots(ids).filter { it.completedAt == null }.map { Op("complete", "tasks", it.id, at = now, today = today) })
+        return repo.submit(roots(ids).filter { it.completedAt == null }.map { Op.complete(it.id, now, today, it.dueDate) })
     }
 
     suspend fun uncomplete(id: String): Submitted = update(id) { put("completedAt", JsonNull) }
@@ -249,12 +249,10 @@ class Actions(private val repo: Repository, private val clock: () -> Long = Syst
         repo.submit(listOf(put("settings", s.userId) { put("data", JsonObject(mapOf(key to value))) }))
 
     /**
-     * Switch one account-level notification kind on or off. A put replaces
-     * `notify` as a whole, so the map is sent complete; only the kinds that
-     * are off are listed.
+     * Switch one account-level notification kind on or off. The server merges
+     * `notify` key by key, so only the kind that changed is sent; a kind that
+     * is not listed counts as on.
      */
-    suspend fun setNotify(event: String, on: Boolean) {
-        val off = if (on) s.notifyOff - event else s.notifyOff + event
-        setSetting("notify", JsonObject(off.associateWith { JsonPrimitive(false) }))
-    }
+    suspend fun setNotify(event: String, on: Boolean) =
+        setSetting("notify", JsonObject(mapOf(event to JsonPrimitive(on))))
 }

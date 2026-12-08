@@ -6,7 +6,21 @@ package zone.ave.todont.data
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.descriptors.buildClassSerialDescriptor
+import kotlinx.serialization.descriptors.element
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.json.JsonDecoder
+import kotlinx.serialization.json.JsonEncoder
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.longOrNull
+import kotlinx.serialization.json.put
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import java.security.SecureRandom
@@ -228,8 +242,16 @@ data class Settings(
 
 // ---- sync protocol ---------------------------------------------------------
 
-/** One of put / del / restore / complete; unused parts stay null and are not sent. */
-@Serializable
+/**
+ * One of put / del / restore / complete; unused parts stay null and are not sent.
+ *
+ * `due` is only for complete: the task's dueDate when the user completed it,
+ * so the server (and [applyOp]) skip the op if the task has moved on since,
+ * say because another device completed this occurrence of a recurring task
+ * first. It can be null (an undated task) and still be sent, so `checkDue`
+ * says whether it is set; build it with [Op.complete].
+ */
+@Serializable(with = OpSerializer::class)
 data class Op(
     val op: String,
     val table: String,
@@ -237,7 +259,52 @@ data class Op(
     val fields: JsonObject? = null,
     val at: Long? = null,
     val today: String? = null,
-)
+    val due: String? = null,
+    val checkDue: Boolean = false,
+) {
+    companion object {
+        fun complete(id: String, at: Long, today: String, due: String?) =
+            Op("complete", "tasks", id, at = at, today = today, due = due, checkDue = true)
+    }
+}
+
+/** By hand, because `due` must go out as null when set to null and be left out when not set. */
+object OpSerializer : KSerializer<Op> {
+    override val descriptor: SerialDescriptor = buildClassSerialDescriptor("zone.ave.todont.data.Op") {
+        element<String>("op"); element<String>("table"); element<String>("id")
+        element("fields", JsonObject.serializer().descriptor, isOptional = true)
+        element<Long?>("at", isOptional = true); element<String?>("today", isOptional = true); element<String?>("due", isOptional = true)
+    }
+
+    override fun serialize(encoder: Encoder, value: Op) {
+        val out = encoder as? JsonEncoder ?: throw SerializationException("Op is JSON only")
+        out.encodeJsonElement(
+            buildJsonObject {
+                put("op", value.op); put("table", value.table); put("id", value.id)
+                value.fields?.let { put("fields", it) }
+                value.at?.let { put("at", it) }
+                value.today?.let { put("today", it) }
+                if (value.checkDue) put("due", value.due?.let { JsonPrimitive(it) } ?: JsonNull)
+            },
+        )
+    }
+
+    override fun deserialize(decoder: Decoder): Op {
+        val inp = decoder as? JsonDecoder ?: throw SerializationException("Op is JSON only")
+        val o = inp.decodeJsonElement() as? JsonObject ?: throw SerializationException("An op is an object")
+        fun s(k: String): String? = (o[k] as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content
+        return Op(
+            op = s("op") ?: throw SerializationException("op is missing"),
+            table = s("table") ?: throw SerializationException("table is missing"),
+            id = s("id") ?: throw SerializationException("id is missing"),
+            fields = o["fields"] as? JsonObject,
+            at = (o["at"] as? JsonPrimitive)?.longOrNull,
+            today = s("today"),
+            due = s("due"),
+            checkDue = "due" in o,
+        )
+    }
+}
 
 @Serializable
 data class OutOp(val mid: Long, val op: Op)
