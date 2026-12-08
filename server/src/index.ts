@@ -5,6 +5,16 @@ import { auth } from './auth/routes';
 import { getInstance } from './auth/instance';
 import { sync } from './api/sync';
 import { webhooks } from './api/webhooks';
+import { rest } from './api/rest';
+import { share } from './api/share';
+import { misc } from './api/misc';
+import { transfer } from './api/transfer';
+import { admin } from './api/admin';
+import { oauthApi, oauthPublic } from './mcp/oauth';
+import { mcp } from './mcp/server';
+import { calendarFeed } from './ics';
+import { handleEmail } from './email';
+import { daily } from './housekeeping';
 import { runReminders } from './reminders';
 import { pokeUsers } from './notify';
 
@@ -24,6 +34,16 @@ app.onError((err, c) => {
 app.route('/api', auth);
 app.route('/api', sync);
 app.route('/api', webhooks);
+app.route('/api', share);
+app.route('/api', misc);
+app.route('/api', transfer);
+app.route('/api', admin);
+app.route('/api', oauthApi);
+app.route('/api/v1', rest);
+app.route('/', oauthPublic);
+app.route('/', mcp);
+
+app.get('/cal/:file', (c) => calendarFeed(c.env, c.req.param('file').replace(/\.ics$/, '')));
 
 // Lets browsers use this instance's passkeys on its other domains.
 app.get('/.well-known/webauthn', async (c) => {
@@ -47,8 +67,12 @@ app.all('/api/*', (c) => c.json({ error: 'No such endpoint' }, 404));
 
 export default {
   fetch: app.fetch,
-  async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+  async scheduled(event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
     const r = await runReminders(env);
     if (r.users.length) ctx.waitUntil(pokeUsers(env, r.users));
+    // The trigger fires every minute; the daily chores take one of them.
+    const t = new Date(event.scheduledTime);
+    if (t.getUTCHours() === 3 && t.getUTCMinutes() === 17) ctx.waitUntil(daily(env));
   },
+  email: handleEmail,
 } satisfies ExportedHandler<Env>;

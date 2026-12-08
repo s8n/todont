@@ -89,6 +89,8 @@ export async function authenticate(env: Env, req: Request): Promise<Auth | null>
     .first<{ id: string; userId: string; kind: SessionKind; scope: string; lastUsedAt: number; expiresAt: number | null; name: string; isAdmin: number }>();
   const now = Date.now();
   if (!row || (row.expiresAt && row.expiresAt < now)) return null;
+  // Feed and inbound-mail tokens open one door each, not the API.
+  if (row.scope !== 'rw' && row.scope !== 'ro') return null;
 
   // Cookies ride along on cross-site requests; only accept writes from our own pages.
   if (!bearer && !query && req.method !== 'GET' && req.method !== 'HEAD') {

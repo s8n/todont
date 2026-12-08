@@ -29,8 +29,13 @@ async function userCount(env: Env): Promise<number> {
   return r?.n ?? 0;
 }
 
-function allowedOrigins(inst: Instance, origin: string): string[] {
-  return [...new Set([...inst.origins, ...inst.androidOrigins, origin])];
+/**
+ * Origins a passkey response may have been made on: the instance's listed
+ * domains, the Android app, and the host this request arrived at (never the
+ * Origin header, which is the caller's own claim).
+ */
+function allowedOrigins(inst: Instance, reqUrl: string): string[] {
+  return [...new Set([...inst.origins, ...inst.androidOrigins, new URL(reqUrl).origin])];
 }
 
 /** Refuse ceremonies from pages that are not this instance. */
@@ -265,14 +270,13 @@ auth.post('/auth/register/verify', async (c) => {
   const env = c.env;
   const { challenge, rpId, data } = await takeChallenge(env, body.challengeId, 'register');
   const inst = await getInstance(env);
-  const origin = requestOrigin(c.req.raw);
 
   let verified;
   try {
     verified = await verifyRegistrationResponse({
       response: body.response,
       expectedChallenge: challenge,
-      expectedOrigin: allowedOrigins(inst, origin),
+      expectedOrigin: allowedOrigins(inst, c.req.url),
       expectedRPID: rpId,
       requireUserVerification: false,
     });
@@ -351,7 +355,7 @@ auth.post('/auth/login/verify', async (c) => {
     verified = await verifyAuthenticationResponse({
       response: body.response,
       expectedChallenge: challenge,
-      expectedOrigin: allowedOrigins(inst, requestOrigin(c.req.raw)),
+      expectedOrigin: allowedOrigins(inst, c.req.url),
       expectedRPID: rpId,
       credential: {
         id: cred.id,

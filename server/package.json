@@ -12,7 +12,8 @@
   "dependencies": {
     "@simplewebauthn/server": "^14.1.0",
     "@todont/shared": "workspace:*",
-    "hono": "^4.13.24"
+    "hono": "^4.13.24",
+    "postal-mime": "^4.2.1"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "latest",
