@@ -52,11 +52,31 @@ export interface World {
   users: Map<string, User>;
   children: Map<string, Task[]>;
   inboxId: string;
+  /** For an AI assistant: projects it may read but not change. Empty otherwise. */
+  readOnly: Set<string>;
 }
 
 /** Everything the user can see, loaded in one go. Fine at the size of a personal instance. */
-export async function loadWorld(env: Env, userId: string): Promise<World> {
+export async function loadWorld(env: Env, userId: string, opts: { mcp?: boolean } = {}): Promise<World> {
   const { changes } = await pull(env, userId, 0);
+  // An AI assistant sees each project as its member set it: hidden, read only, or in full.
+  const readOnly = new Set<string>();
+  if (opts.mcp) {
+    const hidden = new Set<string>();
+    for (const m of changes.members ?? []) {
+      if (m.userId !== userId || m.deletedAt) continue;
+      if (m.mcpAccess === 'none') hidden.add(m.projectId);
+      else if (m.mcpAccess === 'ro') readOnly.add(m.projectId);
+    }
+    if (hidden.size) {
+      const keep = <T extends { projectId?: string | null }>(rows: T[] | undefined) => rows?.filter((r) => !r.projectId || !hidden.has(r.projectId));
+      changes.projects = changes.projects?.filter((p) => !hidden.has(p.id));
+      changes.sections = keep(changes.sections);
+      changes.tasks = keep(changes.tasks);
+      changes.comments = keep(changes.comments);
+      changes.members = keep(changes.members);
+    }
+  }
   const settings = changes.settings?.[0]?.data ?? {};
   const projects = new Map((changes.projects ?? []).map((p) => [p.id, p]));
   const tasks = new Map((changes.tasks ?? []).map((t) => [t.id, t]));
@@ -75,7 +95,38 @@ export async function loadWorld(env: Env, userId: string): Promise<World> {
     users: new Map((changes.users ?? []).map((u) => [u.id, u])),
     children: childrenIndex(tasks.values()),
     inboxId: inbox?.id ?? '',
+    readOnly,
   };
+}
+
+/** The projects an op touches, as far as the loaded world can tell. */
+function opProjects(w: World, op: Op): (string | null | undefined)[] {
+  const f = ((op as { fields?: Record<string, unknown> }).fields ?? {}) as Record<string, string | null | undefined>;
+  const taskProject = (id: string | null | undefined) => (id ? w.tasks.get(id)?.projectId : undefined);
+  switch (op.table) {
+    case 'projects': return [op.id];
+    case 'sections': return [f.projectId, w.sections.get(op.id)?.projectId];
+    case 'tasks': return [f.projectId, taskProject(op.id), taskProject(f.parentId)];
+    case 'comments': {
+      const c = w.comments.find((x) => x.id === op.id);
+      return [f.projectId, taskProject(f.taskId), c?.projectId, taskProject(c?.taskId)];
+    }
+    case 'reminders': return [taskProject(f.taskId)];
+    case 'members': return [op.id.split(':')[0]];
+    default: return [];
+  }
+}
+
+/** Apply ops for whoever loaded `w`, refusing changes to projects that are read only for them. */
+async function runIn(env: Env, ctx: Waiter, w: World, ops: Op[], opts: { bulk?: boolean } = {}): Promise<void> {
+  for (const op of ops) {
+    for (const id of opProjects(w, op)) {
+      if (id && w.readOnly.has(id)) {
+        bad(`"${w.projects.get(id)?.name ?? 'That project'}" is read-only for AI assistants; its owner can change that in the project's settings`, 403);
+      }
+    }
+  }
+  await run(env, ctx, w.userId, ops, opts);
 }
 
 /** Apply ops on the user's behalf; a refused op is an error for the caller. */
@@ -449,7 +500,7 @@ export async function addTasks(env: Env, ctx: Waiter, w: World, inputs: (TaskInp
     buildTaskOps(w, inp, { projectId, sectionId, parentId, sortOrder: order }, ops, created);
     top.push(created[0]!);
   }
-  await run(env, ctx, w.userId, ops);
+  await runIn(env, ctx, w, ops);
   return top;
 }
 
@@ -478,20 +529,20 @@ export async function updateTask(env: Env, ctx: Waiter, w: World, id: string, pa
   if (patch.durationMin !== undefined) fields.durationMin = patch.durationMin;
   if (patch.assignee !== undefined) fields.assigneeId = patch.assignee ? findUser(w, t.projectId, patch.assignee) : null;
   if (!Object.keys(fields).length) return;
-  await run(env, ctx, w.userId, [{ op: 'put', table: 'tasks', id, fields }]);
+  await runIn(env, ctx, w, [{ op: 'put', table: 'tasks', id, fields }]);
 }
 
 export async function completeTasks(env: Env, ctx: Waiter, w: World, ids: string[]): Promise<void> {
   const now = Date.now();
-  await run(env, ctx, w.userId, ids.map((id) => ({ op: 'complete', table: 'tasks', id: findTask(w, id).id, at: now, today: w.today })));
+  await runIn(env, ctx, w, ids.map((id) => ({ op: 'complete', table: 'tasks', id: findTask(w, id).id, at: now, today: w.today })));
 }
 
 export async function uncompleteTask(env: Env, ctx: Waiter, w: World, id: string): Promise<void> {
-  await run(env, ctx, w.userId, [{ op: 'put', table: 'tasks', id: findTask(w, id).id, fields: { completedAt: null } }]);
+  await runIn(env, ctx, w, [{ op: 'put', table: 'tasks', id: findTask(w, id).id, fields: { completedAt: null } }]);
 }
 
 export async function deleteTasks(env: Env, ctx: Waiter, w: World, ids: string[]): Promise<void> {
-  await run(env, ctx, w.userId, ids.map((id) => ({ op: 'del', table: 'tasks', id: findTask(w, id).id })));
+  await runIn(env, ctx, w, ids.map((id) => ({ op: 'del', table: 'tasks', id: findTask(w, id).id })));
 }
 
 export interface Destination {
@@ -516,7 +567,7 @@ export async function moveTask(env: Env, ctx: Waiter, w: World, id: string, d: D
   const t = findTask(w, id);
   const dest = resolveDestination(w, t, d);
   const sortOrder = orderAfter(siblings(w, dest.projectId, dest.sectionId, dest.parentId));
-  await run(env, ctx, w.userId, [{ op: 'put', table: 'tasks', id, fields: { ...dest, sortOrder } }]);
+  await runIn(env, ctx, w, [{ op: 'put', table: 'tasks', id, fields: { ...dest, sortOrder } }]);
 }
 
 /**
@@ -540,7 +591,7 @@ export async function duplicateTask(
   // Include completed subtasks in the copy; they come out uncompleted.
   const ops = duplicateOps(t, w.children, { ...dest, sortOrder }, { subtasksOnly: d.subtasksOnly, now: Date.now(), userId: w.userId });
   if (!ops.length) bad('That task has no subtasks to copy', 422);
-  await run(env, ctx, w.userId, ops);
+  await runIn(env, ctx, w, ops);
   return ops.filter((o) => o.fields.parentId === dest.parentId).map((o) => o.id);
 }
 
@@ -557,7 +608,7 @@ export async function addProject(
   (input.sections ?? []).forEach((name, i) =>
     ops.push({ op: 'put', table: 'sections', id: newId(), fields: { projectId: id, name, sortOrder: i + 1 } }),
   );
-  await run(env, ctx, w.userId, ops);
+  await runIn(env, ctx, w, ops);
   return id;
 }
 
@@ -577,29 +628,29 @@ export async function updateProject(
   if (patch.favorite !== undefined) {
     ops.push({ op: 'put', table: 'members', id: memberId(p.id, w.userId), fields: { favorite: patch.favorite } });
   }
-  await run(env, ctx, w.userId, ops);
+  await runIn(env, ctx, w, ops);
 }
 
 export async function deleteProject(env: Env, ctx: Waiter, w: World, ref: string): Promise<void> {
-  await run(env, ctx, w.userId, [{ op: 'del', table: 'projects', id: findProject(w, ref).id }]);
+  await runIn(env, ctx, w, [{ op: 'del', table: 'projects', id: findProject(w, ref).id }]);
 }
 
 export async function addSection(env: Env, ctx: Waiter, w: World, project: string, name: string): Promise<string> {
   const p = findProject(w, project);
   const id = newId();
   const sortOrder = orderAfter([...w.sections.values()].filter((s) => s.projectId === p.id));
-  await run(env, ctx, w.userId, [{ op: 'put', table: 'sections', id, fields: { projectId: p.id, name, sortOrder } }]);
+  await runIn(env, ctx, w, [{ op: 'put', table: 'sections', id, fields: { projectId: p.id, name, sortOrder } }]);
   return id;
 }
 
 export async function updateSection(env: Env, ctx: Waiter, w: World, project: string, ref: string, name: string): Promise<void> {
   const s = findSection(w, findProject(w, project).id, ref);
-  await run(env, ctx, w.userId, [{ op: 'put', table: 'sections', id: s.id, fields: { name } }]);
+  await runIn(env, ctx, w, [{ op: 'put', table: 'sections', id: s.id, fields: { name } }]);
 }
 
 export async function deleteSection(env: Env, ctx: Waiter, w: World, project: string, ref: string): Promise<void> {
   const s = findSection(w, findProject(w, project).id, ref);
-  await run(env, ctx, w.userId, [{ op: 'del', table: 'sections', id: s.id }]);
+  await runIn(env, ctx, w, [{ op: 'del', table: 'sections', id: s.id }]);
 }
 
 export async function addComment(env: Env, ctx: Waiter, w: World, target: { taskId?: string; project?: string }, content: string): Promise<string> {
@@ -607,7 +658,7 @@ export async function addComment(env: Env, ctx: Waiter, w: World, target: { task
   const fields: Record<string, unknown> = { content };
   if (target.taskId) fields.taskId = findTask(w, target.taskId).id;
   else fields.projectId = findProject(w, target.project).id;
-  await run(env, ctx, w.userId, [{ op: 'put', table: 'comments', id, fields }]);
+  await runIn(env, ctx, w, [{ op: 'put', table: 'comments', id, fields }]);
   return id;
 }
 
@@ -621,7 +672,7 @@ export async function saveLabel(env: Env, ctx: Waiter, w: World, input: { name: 
   if (input.color !== undefined) fields.color = input.color;
   if (input.favorite !== undefined) fields.favorite = input.favorite;
   if (!existing) fields.sortOrder = orderAfter(w.labels);
-  await run(env, ctx, w.userId, [{ op: 'put', table: 'labels', id, fields }]);
+  await runIn(env, ctx, w, [{ op: 'put', table: 'labels', id, fields }]);
   return id;
 }
 
@@ -629,7 +680,7 @@ export async function deleteLabel(env: Env, ctx: Waiter, w: World, name: string)
   const want = name.replace(/^@/, '').toLowerCase();
   const l = w.labels.find((x) => x.name.toLowerCase() === want);
   if (!l) bad(`No label called "${name}"`, 404);
-  await run(env, ctx, w.userId, [{ op: 'del', table: 'labels', id: l.id }]);
+  await runIn(env, ctx, w, [{ op: 'del', table: 'labels', id: l.id }]);
 }
 
 /** Label names in use: the user's own label rows plus any that only appear on tasks. */

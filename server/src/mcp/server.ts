@@ -417,7 +417,7 @@ async function handle(msg: Rpc, auth: Auth, env: Env, ctx: svc.Waiter): Promise<
         reply({ content: [{ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value) }], isError });
       if (tool.write && auth.scope !== 'rw') return text('This connection is read-only, so nothing was changed.', true);
       try {
-        const w = await svc.loadWorld(env, auth.userId);
+        const w = await svc.loadWorld(env, auth.userId, { mcp: true });
         return text(await tool.run(msg.params?.arguments ?? {}, { env, ctx, w }));
       } catch (e) {
         // Tool failures go back as results the model can read and correct.

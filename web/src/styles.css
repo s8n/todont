@@ -143,6 +143,12 @@ kbd { color: var(--muted); border: 1px solid var(--line); border-radius: 4px; pa
 .btn-danger { background: var(--danger); color: #fff; border-color: transparent; font-weight: 650; }
 .btn-danger:hover:not(:disabled) { background: var(--danger); filter: brightness(1.08); }
 .icon-btn.icon-danger { color: var(--danger); }
+.disclosure-body { display: grid; gap: 8px; margin-top: 10px; justify-items: start; }
+.disclosure > summary { display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; font-size: 14px; list-style: none; }
+.disclosure > summary::before { content: '›'; display: inline-block; width: 10px; color: var(--muted); transition: transform 0.15s; }
+.disclosure[open] > summary::before { transform: rotate(90deg); }
+.disclosure > summary .muted { margin-left: auto; font-weight: 450; font-size: 13px; }
+.disclosure > summary::-webkit-details-marker { display: none; }
 .archived-banner { display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 14px; margin-bottom: 16px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); color: var(--muted); }
 .archived-banner .btn { color: var(--text); }
 .archived-list li > svg { flex: none; }

@@ -206,7 +206,7 @@ export function updateProject(id: string, fields: Record<string, unknown>): void
   mutate([put('projects', id, fields)]);
 }
 
-export function setMembership(projectId: string, fields: { favorite?: boolean; notifyAdded?: boolean; notifyCompleted?: boolean; sortOrder?: number }): void {
+export function setMembership(projectId: string, fields: { favorite?: boolean; notifyAdded?: boolean; notifyCompleted?: boolean; mcpAccess?: 'rw' | 'ro' | 'none'; sortOrder?: number }): void {
   mutate([put('members', memberId(projectId, data().me), fields)]);
 }
 

@@ -35,6 +35,7 @@ export const TABLES = {
       favorite: 'bool',
       notifyAdded: 'bool',
       notifyCompleted: 'bool',
+      mcpAccess: 'text',
       joinedAt: 'int',
     },
     serverOnly: ['projectId', 'userId', 'role', 'joinedAt'],
@@ -156,6 +157,8 @@ export interface Member extends Row {
   notifyAdded: boolean;
   /** Notify this member when any task in the project is completed. */
   notifyCompleted: boolean;
+  /** What this member's AI assistants (MCP) may do here: read and write, read only, or nothing. */
+  mcpAccess: 'rw' | 'ro' | 'none';
   joinedAt: number;
 }
 

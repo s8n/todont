@@ -55,3 +55,13 @@ themselves with a client metadata document. Access tokens last an hour and are
 renewed with a refresh token that changes on every use. The account routes
 (passkeys, sessions, tokens, approving other connections) refuse OAuth and API
 tokens, so an assistant's connection cannot manage your account.
+
+## Per-project access
+
+Each project's settings (Edit project, or Settings in the Inbox's menu) have
+an "AI assistants" choice: read and write (the default), read only, or no
+access. It is your own setting and only affects assistants connected to your
+account. With no access the project and everything in it is invisible to the
+assistant; with read only, the assistant can read it but every change to it is
+refused with an explanation.
+

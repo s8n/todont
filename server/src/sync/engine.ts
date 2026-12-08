@@ -482,6 +482,7 @@ function putProject(tx: Tx, id: string, raw: Record<string, unknown>): void {
       favorite: false,
       notifyAdded: false,
       notifyCompleted: false,
+      mcpAccess: 'rw',
       joinedAt: tx.now,
     });
     tx.result.users.add(tx.userId);
@@ -539,7 +540,9 @@ function delProject(tx: Tx, id: string): void {
 function putMember(tx: Tx, id: string, raw: Record<string, unknown>): void {
   const m = tx.live('members', id);
   if (!m || m.userId !== tx.userId) throw new OpError('No such membership');
-  tx.put('members', { ...m, ...sanitize('members', raw) });
+  const f = sanitize('members', raw);
+  if (f.mcpAccess !== undefined && !['rw', 'ro', 'none'].includes(f.mcpAccess as string)) throw new OpError('mcpAccess is rw, ro or none');
+  tx.put('members', { ...m, ...f });
   tx.result.users.add(tx.userId);
 }
 

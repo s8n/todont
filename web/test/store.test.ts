@@ -11,7 +11,7 @@ function seeded() {
   const w = new Writer(t);
   const apply = (...ops: Op[]) => ops.forEach((op) => applyOp(w, op, 'me', 1000));
   w.set('projects', { id: 'inbox', name: 'Inbox', color: 'grey', description: '', view: 'list', showCompleted: false, isInbox: true, ownerId: 'me', archivedAt: null, createdAt: 1 });
-  w.set('members', { id: memberId('inbox', 'me'), projectId: 'inbox', userId: 'me', role: 'owner', sortOrder: 0, favorite: false, notifyAdded: false, notifyCompleted: false, joinedAt: 1 });
+  w.set('members', { id: memberId('inbox', 'me'), projectId: 'inbox', userId: 'me', role: 'owner', sortOrder: 0, favorite: false, notifyAdded: false, notifyCompleted: false, mcpAccess: 'rw', joinedAt: 1 });
   return { t, w, apply };
 }
 

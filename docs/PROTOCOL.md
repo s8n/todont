@@ -110,8 +110,10 @@ Conventions:
 - `sortOrder` is a number; rows sort ascending, ties by `createdAt` then `id`.
   To insert between two rows use the midpoint.
 - A `members` row has id `<projectId>:<userId>` and carries that user's own
-  view of the project: `sortOrder` in their sidebar, `favorite`, and the two
-  per-project notification switches `notifyAdded` and `notifyCompleted`.
+  view of the project: `sortOrder` in their sidebar, `favorite`, the two
+  per-project notification switches `notifyAdded` and `notifyCompleted`, and
+  `mcpAccess` (`rw`, `ro` or `none`): what that member's AI assistants may do
+  in the project.
 - A project's `view` (`list`, `board`, `calendar`) and `showCompleted` belong
   to the project, so every member sees the same layout.
 - `users.avatarAt` is null, or the time the account picture last changed. The

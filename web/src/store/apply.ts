@@ -211,7 +211,7 @@ export function applyOp(w: Writer, op: Op, me: string, now: number): void {
       for (const m of t.members.values()) if (m.userId === me && !m.deletedAt && m.sortOrder > order) order = m.sortOrder;
       w.set('members', {
         id: memberId(op.id, me), deletedAt: null, projectId: op.id, userId: me, role: 'owner',
-        sortOrder: Math.floor(order) + 1, favorite: false, notifyAdded: false, notifyCompleted: false, joinedAt: now,
+        sortOrder: Math.floor(order) + 1, favorite: false, notifyAdded: false, notifyCompleted: false, mcpAccess: 'rw', joinedAt: now,
       });
       return;
     }

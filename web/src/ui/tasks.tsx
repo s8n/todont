@@ -467,6 +467,8 @@ export function TaskItem({ task, opts, depth = 0 }: { task: Task; opts: ListOpti
           else openTask(task.id);
         }}
         onContextMenu={(e) => {
+          // On a link the browser's own menu is more useful (open in a new tab, copy the address).
+          if ((e.target as Element).closest('a[href]')) return;
           e.preventDefault();
           openMenu({ x: e.clientX, y: e.clientY }, taskMenu(task, e.currentTarget, { edit: () => setEditing(true) }));
         }}

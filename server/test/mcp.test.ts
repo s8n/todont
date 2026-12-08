@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { exports } from 'cloudflare:workers';
 import { b64url } from '../src/db';
 import { createSession } from '../src/auth/session';
-import { E, api, json, makeUser, type TestUser } from './helpers';
+import { E, api, json, makeUser, put, syncOps, type TestUser } from './helpers';
 
 const fetchWorker = (req: Request): Promise<Response> => (exports as any).default.fetch(req);
 
@@ -149,6 +149,30 @@ describe('MCP', () => {
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' }),
     }));
     expect(viaCookie.status).toBe(401);
+  });
+
+  it('respects each project\'s assistant access', async () => {
+    const u = await makeUser('ave');
+    const t = (await createSession(E, u.id, 'oauth', { ttl: 3_600_000 })).token;
+    const diary = (await call(t, 'add_project', { name: 'diary' })).data.id;
+    const shop = (await call(t, 'add_project', { name: 'shopping' })).data.id;
+    const [task] = (await call(t, 'add_tasks', { tasks: [{ title: 'milk', project: 'shopping' }] })).data.ids;
+    await call(t, 'add_tasks', { tasks: [{ title: 'secret', project: 'diary' }] });
+    // The member's own settings, as the apps write them.
+    await syncOps(u, put('members', `${diary}:${u.id}`, { mcpAccess: 'none' }), put('members', `${shop}:${u.id}`, { mcpAccess: 'ro' }));
+
+    const overview = await call(t, 'get_overview');
+    expect(overview.data.projects.map((p: any) => p.name)).toEqual(['Inbox', 'shopping']);
+    expect((await call(t, 'list_tasks', {})).data.tasks.map((x: any) => x.title)).toEqual(['milk']);
+    expect((await call(t, 'get_project', { project: 'diary' })).isError).toBe(true);
+    // Readable, but nothing in it changes.
+    expect((await call(t, 'get_project', { project: 'shopping' })).data.tasks[0].title).toBe('milk');
+    const done = await call(t, 'complete_tasks', { ids: [task] });
+    expect(done.isError).toBe(true);
+    expect(done.data).toMatch(/read-only for AI assistants/);
+    expect((await call(t, 'add_tasks', { tasks: [{ title: 'eggs', project: 'shopping' }] })).isError).toBe(true);
+    // Values other than rw, ro and none are refused.
+    expect((await syncOps(u, put('members', `${shop}:${u.id}`, { mcpAccess: 'all' }))).rejected).toHaveLength(1);
   });
 
   it('copies a recipe into the shopping list', async () => {

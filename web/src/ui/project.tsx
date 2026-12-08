@@ -254,20 +254,39 @@ function EditProject({ project, close }: { project: Project; close: () => void }
   const [name, setName] = useState(project.name);
   const [color, setColor] = useState(project.color);
   const [description, setDescription] = useState(project.description);
+  const d = useData();
+  const access = d.membership(project.id)?.mcpAccess ?? 'rw';
+  const [mcp, setMcp] = useState<'rw' | 'ro' | 'none'>(access);
   return (
     <form
       className="form"
       onSubmit={(e) => {
         e.preventDefault();
         if (!name.trim()) return;
-        updateProject(project.id, { name: name.trim(), color, description });
+        if (!project.isInbox) updateProject(project.id, { name: name.trim(), color, description });
+        if (mcp !== access) setMembership(project.id, { mcpAccess: mcp });
         close();
       }}
     >
-      <h2>Edit project</h2>
-      <label className="field"><span>Name</span><input value={name} onChange={(e) => setName(e.target.value)} autoFocus disabled={project.isInbox} /></label>
-      <label className="field"><span>Description</span><textarea rows={3} value={description} onChange={(e) => setDescription(e.target.value)} /></label>
-      <div className="field"><span>Color</span><ColorSwatches value={color} onChange={setColor} /></div>
+      <h2>{project.isInbox ? 'Inbox settings' : 'Edit project'}</h2>
+      {!project.isInbox && (
+        <>
+          <label className="field"><span>Name</span><input value={name} onChange={(e) => setName(e.target.value)} autoFocus /></label>
+          <label className="field"><span>Description</span><textarea rows={3} value={description} onChange={(e) => setDescription(e.target.value)} /></label>
+        </>
+      )}
+      {!project.isInbox && <div className="field"><span>Color</span><ColorSwatches value={color} onChange={setColor} /></div>}
+      <details className="disclosure" open={access !== 'rw'}>
+        <summary>AI assistants<span className="muted">{mcp === 'rw' ? 'Read and write' : mcp === 'ro' ? 'Read only' : 'No access'}</span></summary>
+        <div className="disclosure-body">
+        <div className="segmented" role="radiogroup" aria-label="AI assistant access">
+          {([['none', 'No access'], ['ro', 'Read only'], ['rw', 'Read and write']] as const).map(([v, label]) => (
+            <button key={v} type="button" role="radio" aria-checked={mcp === v} aria-pressed={mcp === v} onClick={() => setMcp(v)}>{label}</button>
+          ))}
+        </div>
+        <small className="muted">What AI assistants connected to your account (MCP) can do in this project. Only affects you.</small>
+        </div>
+      </details>
       <div className="dialog-actions">
         <button type="button" className="btn" onClick={close}>Cancel</button>
         <button className="btn btn-primary">Save</button>
@@ -400,7 +419,12 @@ function importInto(project: Project): void {
 
 function projectMenu(project: Project, me: string, favorite: boolean, shared: boolean): MenuItem[] {
   const isOwner = project.ownerId === me;
-  if (project.isInbox) return [{ label: 'Activity', icon: <History size={16} />, onSelect: () => navigate(`/activity?project=${project.id}`) }];
+  if (project.isInbox) {
+    return [
+      { label: 'Settings', icon: <Pencil size={16} />, onSelect: () => openDialog((c) => <EditProject project={project} close={c} />, { label: 'Inbox settings' }) },
+      { label: 'Activity', icon: <History size={16} />, onSelect: () => navigate(`/activity?project=${project.id}`) },
+    ];
+  }
   return [
     { label: 'Edit', icon: <Pencil size={16} />, onSelect: () => openDialog((c) => <EditProject project={project} close={c} />, { label: 'Edit project' }) },
     { label: favorite ? 'Remove from favorites' : 'Add to favorites', icon: favorite ? <StarOff size={16} /> : <Star size={16} />, onSelect: () => setMembership(project.id, { favorite: !favorite }) },
