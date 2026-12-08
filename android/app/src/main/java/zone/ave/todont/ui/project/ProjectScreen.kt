@@ -433,13 +433,17 @@ private fun ProjectBody(projectId: String, s: Snapshot, today: String) {
     val scrolling = drag != null || m?.travelled == true || ms?.travelled == true
     LaunchedEffect(scrolling) {
         if (!scrolling) return@LaunchedEffect
-        val edge = with(density) { 88.dp.toPx() }
-        val fastest = with(density) { 12.dp.toPx() }
+        val edge = with(density) { 120.dp.toPx() }
+        val fastest = with(density) { 16.dp.toPx() }
+        // A held task or section hangs below the finger; going down, its lower edge is what meets the bottom.
+        val below = with(density) { 56.dp.toPx() }
         while (true) {
             withFrameNanos { }
             val y = ui.fabDrag?.let { it.y - origin.y } ?: moving?.finger?.y ?: movingSection?.finger?.y ?: break
-            if (y in 0f..edge) listState.scrollBy(-fastest * (1 - y / edge))
-            else if (y in (extent.height - edge)..extent.height.toFloat()) listState.scrollBy(fastest * (1 - (extent.height - y) / edge))
+            val low = if (ui.fabDrag != null) y else y + below
+            val h = extent.height.toFloat()
+            if (y < edge) listState.scrollBy(-fastest * (1 - y.coerceAtLeast(0f) / edge))
+            else if (low > h - edge) listState.scrollBy(fastest * ((low - (h - edge)) / edge).coerceAtMost(1f))
         }
     }
 
