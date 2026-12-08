@@ -284,7 +284,7 @@ fun TaskRow(
             .background(if (selected) extra.accent.copy(alpha = 0.14f) else Color.Transparent)
             .then(press)
             // 4 + the checkbox's own 10 puts the box 14dp in from the row's edge.
-            .padding(start = 4.dp + indent, end = 4.dp, top = 7.dp, bottom = 7.dp),
+            .padding(start = 4.dp + indent, end = 4.dp, top = 3.5.dp, bottom = 3.5.dp),
         verticalAlignment = Alignment.Top,
     ) {
         TaskCheckbox(done, task.priority, { ui.toggleComplete(task) })
@@ -330,7 +330,7 @@ fun GroupHeader(title: String, modifier: Modifier = Modifier, count: Int? = null
             action?.invoke()
         }
         // A little room below the rule, so the first row of the block below does not touch it.
-        HorizontalDivider(Modifier.padding(start = inset, end = inset, bottom = 8.dp), color = MaterialTheme.colorScheme.outline)
+        HorizontalDivider(Modifier.padding(start = inset, end = inset, bottom = 4.dp), color = MaterialTheme.colorScheme.outline)
     }
 }
 

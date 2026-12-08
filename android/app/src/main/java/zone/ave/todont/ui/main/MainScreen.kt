@@ -249,7 +249,8 @@ fun MainScreen(app: App, openTaskRequest: String?, openProjectRequest: String?, 
                                     if (count > 0) Badge(
                                         modifier = Modifier.offset(x = 8.dp, y = (-3).dp),
                                         containerColor = androidx.compose.ui.graphics.Color.Transparent,
-                                        contentColor = if (tab == Tab.Today && overdue) extra.danger else extra.muted,
+                                        // Red when something is overdue; otherwise the same color as the tab's icon.
+                                        contentColor = if (tab == Tab.Today && overdue) extra.danger else if (tab == current) extra.accentText else extra.muted,
                                     ) { Text("$count") }
                                 }) { Icon(tab.icon, null) }
                             },

@@ -635,7 +635,7 @@ private fun SectionHeader(section: Section, count: Int) {
         }
     }
     // The rule under a section's name, as on the web.
-    HorizontalDivider(Modifier.padding(start = ROW_MARGIN, end = ROW_MARGIN, bottom = 8.dp), color = MaterialTheme.colorScheme.outline)
+    HorizontalDivider(Modifier.padding(start = ROW_MARGIN, end = ROW_MARGIN, bottom = 4.dp), color = MaterialTheme.colorScheme.outline)
     }
 }
 
