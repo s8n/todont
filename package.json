@@ -1,0 +1,15 @@
+{
+  "name": "todont",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm --filter @todont/web build && pnpm --filter @todont/server dev",
+    "build": "pnpm --filter @todont/web build",
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r typecheck",
+    "deploy": "pnpm --filter @todont/web build && pnpm --filter @todont/server run deploy",
+    "admin": "node scripts/admin.mjs"
+  },
+  "packageManager": "pnpm@12.16.1"
+}
