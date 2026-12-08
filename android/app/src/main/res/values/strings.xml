@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">todont</string>
+    <string name="quick_add">Add task</string>
+    <string name="widget_name">todont tasks</string>
+    <string name="widget_description">Today or one project, with an add button</string>
+</resources>

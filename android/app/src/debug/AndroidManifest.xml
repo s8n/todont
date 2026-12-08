@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Debug builds only: fills the app with sample data so screens can be looked at without a server.
+             adb shell am broadcast -n app.todont.android/.debug.DemoReceiver -->
+        <receiver android:name=".debug.DemoReceiver" android:exported="true" />
+    </application>
+</manifest>
