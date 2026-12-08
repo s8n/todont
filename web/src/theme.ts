@@ -16,6 +16,13 @@ export function applyTheme(theme: string | undefined, accent?: string, animation
   const fill = ACCENTS[accent ?? ''] ?? ACCENTS.lamp!;
   root.style.setProperty('--accent', fill);
   root.style.setProperty('--on-accent', onColor(fill));
+  // The tab icon is drawn in the accent too. (An installed app keeps the icon
+  // it was installed with; the browser reads that one from the manifest.)
+  const icon =
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#1c1a24"/>` +
+    `<rect x="116" y="116" width="280" height="280" rx="64" fill="none" stroke="${fill}" stroke-width="36"/>` +
+    `<path d="M72 300 C 170 250, 330 300, 440 222" fill="none" stroke="${fill}" stroke-width="36" stroke-linecap="round"/></svg>`;
+  document.querySelector('link[rel="icon"]')?.setAttribute('href', `data:image/svg+xml,${encodeURIComponent(icon)}`);
   if (animations === false) root.dataset.motion = 'off';
   else delete root.dataset.motion;
   try {
