@@ -705,11 +705,13 @@ private val LAYOUTS = listOf(
 private fun ProjectConfirm(project: Project, s: Snapshot, ask: String, onDismiss: () -> Unit) {
     val ui = LocalUi.current
     when (ask) {
-        "delete" -> ConfirmDialog(
-            "Delete \"${project.name}\"?",
-            "All of its sections and tasks are deleted" + (if (s.isShared(project.id)) " for every member." else "."),
-            "Delete", onDismiss,
-        ) { ui.edit { ui.app.actions.deleteProject(project.id) } }
+        // A shared list is only deleted once nobody else is in it, so one slip can't take it from everyone.
+        "delete" -> if (s.isShared(project.id)) ConfirmDialog(
+            "\"${project.name}\" is shared", "Remove everyone it is shared with before deleting it.", "Open members", onDismiss, danger = false,
+        ) { ui.sheet = Sheet.Members(project.id) }
+        else ConfirmDialog("Delete \"${project.name}\"?", "This cannot be reversed.", "Delete", onDismiss) {
+            ui.edit { ui.app.actions.deleteProject(project.id) }
+        }
         "leave" -> ConfirmDialog("Leave \"${project.name}\"?", "You will no longer see this project.", "Leave", onDismiss) {
             ui.edit { ui.app.actions.leaveProject(project.id) }
         }

@@ -233,6 +233,12 @@ private fun CommentRow(c: Comment, s: Snapshot, today: String) {
     val ui = LocalUi.current
     val context = LocalContext.current
     val at = localParts(null, c.createdAt)
+    var editing by remember(c.id) { mutableStateOf(false) }
+    if (editing) {
+        TextPrompt("Edit comment", c.content, multiline = true, onDismiss = { editing = false }) { v ->
+            if (v.isNotBlank() && v != c.content) ui.edit { ui.app.actions.editComment(c.id, v.trim()) }
+        }
+    }
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Avatar(s.user(c.userId), size = 24.dp)
@@ -242,7 +248,8 @@ private fun CommentRow(c: Comment, s: Snapshot, today: String) {
             Text(formatDue(at.date, today, at.time), style = MaterialTheme.typography.bodySmall, color = extra.muted)
             Spacer(Modifier.weight(1f))
             if (c.userId == s.userId) {
-                Text("Delete", style = MaterialTheme.typography.bodySmall, color = extra.muted, modifier = Modifier.clip(MaterialTheme.shapes.small).clickable { ui.edit { ui.app.actions.deleteComment(c.id) } }.padding(horizontal = 8.dp, vertical = 11.dp))
+                Text("Edit", style = MaterialTheme.typography.bodySmall, color = extra.muted, modifier = Modifier.clip(MaterialTheme.shapes.small).clickable { editing = true }.padding(horizontal = 8.dp, vertical = 11.dp))
+                Text("Delete", style = MaterialTheme.typography.bodySmall, color = extra.danger, modifier = Modifier.clip(MaterialTheme.shapes.small).clickable { ui.edit { ui.app.actions.deleteComment(c.id) } }.padding(horizontal = 8.dp, vertical = 11.dp))
             }
         }
         // The text starts under the name, clear of the picture.
@@ -264,11 +271,11 @@ private fun CommentRow(c: Comment, s: Snapshot, today: String) {
 @Composable
 private fun FieldRow(icon: ImageVector, value: String, label: String, tint: Color? = null, valueColor: Color? = null, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClickLabel = "Change $label", onClick = onClick).padding(horizontal = 16.dp).heightIn(min = 52.dp),
+        Modifier.fillMaxWidth().clickable(onClickLabel = "Change $label", onClick = onClick).padding(start = FIELD_START, end = 16.dp).heightIn(min = 52.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, label, Modifier.size(22.dp), tint = tint ?: extra.muted)
-        Spacer(Modifier.width(16.dp))
+        // The same 40dp column as the checkbox above, so icon and box share a center line, and the text starts where the title does.
+        Box(Modifier.width(40.dp), contentAlignment = Alignment.Center) { Icon(icon, label, Modifier.size(20.dp), tint = tint ?: extra.muted) }
         Text(
             value, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge,
             color = valueColor ?: MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis,
@@ -286,7 +293,10 @@ private fun Card(content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-private fun CardDivider() = HorizontalDivider(Modifier.padding(start = 54.dp), color = extra.lineSoft)
+private fun CardDivider() = HorizontalDivider(Modifier.padding(start = FIELD_START + 40.dp), color = extra.lineSoft)
+
+/** Where the checkbox (and every field icon under it) starts inside the card. */
+private val FIELD_START = 6.dp
 
 /** A subtask and everything below it, as rows in the same style as the project list. */
 @Composable
@@ -331,7 +341,7 @@ fun TaskDetailSheet(taskId: String, s: Snapshot, today: String) {
     ModalBottomSheet({ ui.openTask = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().imePadding().padding(bottom = 24.dp)) {
             // Where it lives; tapping it moves the task.
-            Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Row(
                     Modifier.weight(1f, fill = false).clip(MaterialTheme.shapes.small)
                         .clickable(onClickLabel = "Move to…") { ui.sheet = Sheet.PickProject(setOf(taskId), PickMode.Move) }
@@ -349,7 +359,6 @@ fun TaskDetailSheet(taskId: String, s: Snapshot, today: String) {
                     )
                     Icon(Icons.Outlined.ChevronRight, null, Modifier.size(18.dp), tint = extra.muted)
                 }
-                Spacer(Modifier.weight(1f))
                 Box {
                     IconButton({ menu = true }) { Icon(Icons.Outlined.MoreVert, "More actions", tint = extra.muted) }
                     TaskMenu(task, s, menu) { menu = false }
@@ -371,7 +380,7 @@ fun TaskDetailSheet(taskId: String, s: Snapshot, today: String) {
             var showDescription by remember(taskId) { mutableStateOf(false) }
             val reminders = s.reminders(taskId)
             Card {
-                Row(Modifier.fillMaxWidth().padding(start = 6.dp, end = 16.dp, top = 6.dp, bottom = 10.dp), verticalAlignment = Alignment.Top) {
+                Row(Modifier.fillMaxWidth().padding(start = FIELD_START, end = 16.dp, top = 6.dp, bottom = 10.dp), verticalAlignment = Alignment.Top) {
                     TaskCheckbox(task.completedAt != null, task.priority, { ui.toggleComplete(task) })
                     Column(Modifier.weight(1f).padding(top = 6.dp)) {
                         key(taskId) {
@@ -387,13 +396,13 @@ fun TaskDetailSheet(taskId: String, s: Snapshot, today: String) {
                         }
                     }
                 }
-                CardDivider()
-                FieldRow(
-                    Icons.Outlined.CalendarToday,
-                    if (task.dueDate == null) "Date" else describeDue(DueChoice(task.dueDate, task.dueTime, task.recurrence), today), "date",
-                    tint = when { task.dueDate == null -> null; task.dueDate < today -> extra.danger; else -> extra.accentText },
-                    valueColor = if (task.dueDate == null) extra.muted else null,
-                ) { ui.sheet = Sheet.Date(setOf(taskId)) }
+                if (task.dueDate != null) {
+                    CardDivider()
+                    FieldRow(
+                        Icons.Outlined.CalendarToday, describeDue(DueChoice(task.dueDate, task.dueTime, task.recurrence), today), "date",
+                        tint = if (task.dueDate < today) extra.danger else extra.accentText,
+                    ) { ui.sheet = Sheet.Date(setOf(taskId)) }
+                }
                 if (task.deadline != null) {
                     CardDivider()
                     FieldRow(Icons.Outlined.EventBusy, "Deadline ${formatDue(task.deadline, today)}", "deadline", tint = if (task.deadline < today) extra.danger else null) { dialog = "deadline" }
@@ -416,9 +425,8 @@ fun TaskDetailSheet(taskId: String, s: Snapshot, today: String) {
                 }
                 if (reminders.isNotEmpty()) {
                     CardDivider()
-                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp).heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.Alarm, "Reminders", Modifier.size(22.dp), tint = extra.muted)
-                        Spacer(Modifier.width(12.dp))
+                    Row(Modifier.fillMaxWidth().padding(start = FIELD_START, end = 8.dp).heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.width(40.dp), contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Alarm, "Reminders", Modifier.size(20.dp), tint = extra.muted) }
                         FlowRow(Modifier.weight(1f).padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             for (r in reminders) Chip(reminderLabel(r, today), icon = Icons.Outlined.Close, selected = true) { ui.edit { actions.deleteReminder(r.id) } }
                         }
@@ -432,6 +440,7 @@ fun TaskDetailSheet(taskId: String, s: Snapshot, today: String) {
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                if (task.dueDate == null) Chip("Date", icon = Icons.Outlined.CalendarToday) { ui.sheet = Sheet.Date(setOf(taskId)) }
                 if (task.description.isBlank() && !showDescription) Chip("Description", icon = Icons.Outlined.Notes) { showDescription = true }
                 if (task.priority == 4) Chip("Priority", icon = Icons.Outlined.Flag) { ui.sheet = Sheet.Priority(setOf(taskId)) }
                 if (reminders.isEmpty()) {

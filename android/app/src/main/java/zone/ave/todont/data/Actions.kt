@@ -227,6 +227,8 @@ class Actions(private val repo: Repository, private val clock: () -> Long = Syst
 
     suspend fun deleteComment(id: String) = repo.submit(listOf(Op("del", "comments", id)))
 
+    suspend fun editComment(id: String, content: String) = repo.submit(listOf(put("comments", id) { put("content", content) }))
+
     suspend fun addReminder(taskId: String, at: String?, minutesBefore: Int?) =
         repo.submit(listOf(put("reminders", newId()) {
             put("taskId", taskId)

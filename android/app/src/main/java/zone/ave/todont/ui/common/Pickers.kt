@@ -567,6 +567,7 @@ fun TextPrompt(
     initial: String = "",
     placeholder: String = "",
     confirm: String = "Save",
+    multiline: Boolean = false,
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit,
 ) {
@@ -580,8 +581,8 @@ fun TextPrompt(
         title = { Text(title) },
         text = {
             OutlinedTextField(
-                text, { text = it }, placeholder = { Text(placeholder) }, singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                text, { text = it }, placeholder = { Text(placeholder) }, singleLine = !multiline, maxLines = if (multiline) 8 else 1,
+                keyboardOptions = KeyboardOptions(imeAction = if (multiline) ImeAction.Default else ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { if (text.isNotBlank()) { onConfirm(text.trim()); onDismiss() } }),
                 modifier = Modifier.fillMaxWidth().focusRequester(focus),
             )
@@ -590,10 +591,10 @@ fun TextPrompt(
 }
 
 @Composable
-fun ConfirmDialog(title: String, body: String, confirm: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+fun ConfirmDialog(title: String, body: String, confirm: String, onDismiss: () -> Unit, danger: Boolean = true, onConfirm: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        confirmButton = { TextButton({ onConfirm(); onDismiss() }) { Text(confirm, color = extra.danger) } },
+        confirmButton = { TextButton({ onConfirm(); onDismiss() }) { Text(confirm, color = if (danger) extra.danger else extra.accentText) } },
         dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
         title = { Text(title) },
         text = { Text(body) },
