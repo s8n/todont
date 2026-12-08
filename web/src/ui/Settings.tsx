@@ -41,6 +41,10 @@ function date(ms: number | null): string {
   return ms ? new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : 'never';
 }
 
+function dateTime(ms: number): string {
+  return new Date(ms).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
 function copy(text: string, what = 'Copied'): void {
   void navigator.clipboard?.writeText(text);
   toast(what);
@@ -595,7 +599,34 @@ function People() {
       >
         Invite someone
       </button>
-      {!!list?.invites.length && <p className="muted small">{list.invites.length} invite{list.invites.length === 1 ? ' is' : 's are'} waiting to be used.</p>}
+      {!!list?.invites.length && (
+        <>
+          <h3>Waiting invites</h3>
+          <ul className="rows">
+            {list.invites.map((i) => (
+              <li key={i.id}>
+                <span className="grow">
+                  {i.name ?? 'Anyone with the link'}
+                  {i.isAdmin ? ' (admin)' : ''}
+                  <small className="muted">
+                    Sent {dateTime(i.createdAt)}{i.createdBy ? ` by ${i.createdBy}` : ''}, works until {date(i.expiresAt)}
+                  </small>
+                </span>
+                <button
+                  className="btn btn-quiet btn-danger-quiet"
+                  onClick={async () => {
+                    if (!(await confirm({ title: `Revoke the invite${i.name ? ` for ${i.name}` : ''}?`, body: 'The link stops working.', action: 'Revoke invite', danger: true }))) return;
+                    await attempt(() => api('DELETE', `/api/admin/invites/${encodeURIComponent(i.id)}`), 'Invite revoked');
+                    void load();
+                  }}
+                >
+                  Revoke
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </>
   );
 }

@@ -152,6 +152,17 @@ describe('accounts', () => {
     ave = b;
   });
 
+  it('lists waiting invites and revokes one', async () => {
+    const made = await ave.call('POST', '/api/admin/invites', { name: 'robin' });
+    const list = (await ave.call('GET', '/api/admin/users')).body.invites;
+    const inv = list.find((i: any) => i.name === 'robin');
+    expect(inv).toMatchObject({ name: 'robin', createdBy: 'ave' });
+    expect(typeof inv.createdAt).toBe('number');
+    expect((await ave.call('DELETE', `/api/admin/invites/${encodeURIComponent(inv.id)}`)).status).toBe(200);
+    expect((await ave.call('GET', '/api/admin/users')).body.invites.some((i: any) => i.name === 'robin')).toBe(false);
+    expect((await new Browser().call('POST', '/api/auth/enroll/check', { token: made.body.token })).status).not.toBe(200);
+  });
+
   it('lets an admin mint a reset link for someone else', async () => {
     const users = (await ave.call('GET', '/api/admin/users')).body.users;
     const sam = users.find((u: any) => u.name === 'sam');

@@ -533,7 +533,12 @@ auth.get('/admin/users', requireAuth({ admin: true }), async (c) => {
     )
     .all();
   const invites = await c.env.DB
-    .prepare("SELECT name, isAdmin, createdAt, expiresAt FROM enroll_tokens WHERE kind = 'invite' AND usedAt IS NULL AND expiresAt > ?1")
+    // The token's hash identifies an invite for revoking; the link itself can't be recovered from it.
+    .prepare(
+      `SELECT e.hash AS id, e.name, e.isAdmin, e.createdAt, e.expiresAt, u.name AS createdBy
+       FROM enroll_tokens e LEFT JOIN users u ON u.id = e.createdBy
+       WHERE e.kind = 'invite' AND e.usedAt IS NULL AND e.expiresAt > ?1 ORDER BY e.createdAt DESC`,
+    )
     .bind(Date.now())
     .all();
   return c.json({ users: r.results.map((u) => ({ ...u, isAdmin: !!u.isAdmin })), invites: invites.results });
@@ -545,6 +550,15 @@ auth.post('/admin/invites', requireAuth({ admin: true }), async (c) => {
   if (name && (await nameTaken(c.env, name))) bad('That name is taken', 409, 'name_taken');
   const token = await mintEnrollToken(c.env, { kind: 'invite', userId: null, name, isAdmin: !!body.isAdmin, createdBy: c.get('auth').userId });
   return c.json({ token, path: `/enroll#${token}` });
+});
+
+/** Withdraw an unused invite link: it stops working at once. */
+auth.delete('/admin/invites/:id', requireAuth({ admin: true }), async (c) => {
+  await c.env.DB
+    .prepare("UPDATE enroll_tokens SET expiresAt = ?1 WHERE hash = ?2 AND kind = 'invite' AND usedAt IS NULL")
+    .bind(Date.now(), c.req.param('id'))
+    .run();
+  return c.json({ ok: true });
 });
 
 auth.post('/admin/users/:id/reset', requireAuth({ admin: true }), async (c) => {
