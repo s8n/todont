@@ -7,6 +7,26 @@ import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.material.icons.outlined.Alarm
+import androidx.compose.material.icons.outlined.CalendarToday
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.EventBusy
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.outlined.Notes
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Sell
+import androidx.compose.material.icons.outlined.SubdirectoryArrowRight
+import androidx.compose.material.icons.outlined.Tag
+import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import zone.ave.todont.ui.common.Chip
+import zone.ave.todont.ui.theme.projectColor
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -89,7 +109,6 @@ import zone.ave.todont.ui.common.DayPickerDialog
 import zone.ave.todont.ui.common.DueChoice
 import zone.ave.todont.ui.common.LabelsDialog
 import zone.ave.todont.ui.common.Pill
-import zone.ave.todont.ui.common.SettingRow
 import zone.ave.todont.ui.common.StruckTitle
 import zone.ave.todont.ui.common.TaskCheckbox
 import zone.ave.todont.ui.common.TaskMenu
@@ -121,9 +140,10 @@ private fun EditableMarkdown(
     style: TextStyle,
     singleLine: Boolean,
     done: Boolean = false,
+    startEditing: Boolean = false,
     onCommit: (String) -> Unit,
 ) {
-    var editing by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf(startEditing) }
     // The caret starts at the end: editing a title mostly means adding to it.
     var field by remember(value) { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
     val focus = remember { FocusRequester() }
@@ -240,31 +260,33 @@ private fun CommentRow(c: Comment, s: Snapshot, today: String) {
     }
 }
 
-/** A field as the web app shows it: a quiet label, then the value, which is muted while unset. */
+/** A field that has a value: its icon, then the value. Tapping changes it. */
 @Composable
-private fun FieldRow(label: String, value: String, unset: Boolean, onClick: () -> Unit) {
+private fun FieldRow(icon: ImageVector, value: String, label: String, tint: Color? = null, valueColor: Color? = null, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp).heightIn(min = 44.dp),
+        Modifier.fillMaxWidth().clickable(onClickLabel = "Change $label", onClick = onClick).padding(horizontal = 16.dp).heightIn(min = 52.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, Modifier.width(104.dp), style = MaterialTheme.typography.bodyMedium, color = extra.muted)
+        Icon(icon, label, Modifier.size(22.dp), tint = tint ?: extra.muted)
+        Spacer(Modifier.width(16.dp))
         Text(
             value, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge,
-            color = if (unset) extra.muted else MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            color = valueColor ?: MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis,
         )
     }
 }
 
+/** A rounded surface that groups rows, as Browse does. */
 @Composable
-private fun SectionLabel(text: String, action: (@Composable () -> Unit)? = null) {
-    Column(Modifier.fillMaxWidth().padding(top = 16.dp)) {
-        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp).heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            action?.invoke()
-        }
-        HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outline)
-    }
+private fun Card(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainer),
+        content = content,
+    )
 }
+
+@Composable
+private fun CardDivider() = HorizontalDivider(Modifier.padding(start = 54.dp), color = extra.lineSoft)
 
 /** A subtask and everything below it, as rows in the same style as the project list. */
 @Composable
@@ -305,75 +327,138 @@ fun TaskDetailSheet(taskId: String, s: Snapshot, today: String) {
         }
     }
 
-    ModalBottomSheet({ ui.openTask = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    // The page color behind, so the grouped cards stand out from it as they do in Browse.
+    ModalBottomSheet({ ui.openTask = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().imePadding().padding(bottom = 24.dp)) {
-            // Where it lives, and the actions.
-            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    (project?.name ?: "") + (section?.let { " / ${it.name}" } ?: ""),
-                    style = MaterialTheme.typography.bodySmall, color = extra.muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f).clickable(onClickLabel = "Move to…") { ui.sheet = Sheet.PickProject(setOf(taskId), PickMode.Move) }.padding(vertical = 8.dp),
-                )
+            // Where it lives; tapping it moves the task.
+            Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.weight(1f, fill = false).clip(MaterialTheme.shapes.small)
+                        .clickable(onClickLabel = "Move to…") { ui.sheet = Sheet.PickProject(setOf(taskId), PickMode.Move) }
+                        .padding(horizontal = 8.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        if (project?.isInbox != false) Icons.Outlined.Inbox else Icons.Outlined.Tag, null, Modifier.size(18.dp),
+                        tint = if (project?.isInbox != false) extra.muted else projectColor(project.color),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        (project?.name ?: "Inbox") + (section?.let { " / ${it.name}" } ?: ""),
+                        style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+                    )
+                    Icon(Icons.Outlined.ChevronRight, null, Modifier.size(18.dp), tint = extra.muted)
+                }
+                Spacer(Modifier.weight(1f))
                 Box {
                     IconButton({ menu = true }) { Icon(Icons.Outlined.MoreVert, "More actions", tint = extra.muted) }
                     TaskMenu(task, s, menu) { menu = false }
                 }
-                IconButton({ ui.openTask = null }) { Icon(Icons.Outlined.Close, "Close", tint = extra.muted) }
             }
             if (parent != null) {
                 Row(
                     Modifier.fillMaxWidth().clickable { ui.openTask = parent.id }.padding(horizontal = 20.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(Icons.Outlined.SubdirectoryArrowLeft, null, Modifier.size(14.dp), tint = extra.muted)
+                    Icon(Icons.Outlined.SubdirectoryArrowLeft, null, Modifier.size(16.dp), tint = extra.muted)
                     Spacer(Modifier.width(6.dp))
                     Text("Subtask of ", style = MaterialTheme.typography.bodySmall, color = extra.muted)
                     Text(inlineMarkdown(parent.title, clickableLinks = false), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            // 10dp in, so the box itself lines up with the fields below it.
-            Row(Modifier.fillMaxWidth().padding(start = 10.dp, end = 16.dp), verticalAlignment = Alignment.Top) {
-                TaskCheckbox(task.completedAt != null, task.priority, { ui.toggleComplete(task) })
-                Column(Modifier.weight(1f).padding(top = 7.dp)) {
-                    key(taskId) {
-                        EditableMarkdown(task.title, "Task name", MaterialTheme.typography.titleLarge, singleLine = true, done = task.completedAt != null) { v ->
-                            if (v.isNotBlank()) ui.edit { actions.update(taskId) { put("title", v.trim()) } }
-                        }
-                        Spacer(Modifier.height(6.dp))
-                        EditableMarkdown(task.description, "Description", MaterialTheme.typography.bodyMedium, singleLine = false) { v ->
-                            ui.edit { actions.update(taskId) { put("description", v.trim()) } }
+
+            // The task, and every field that has a value.
+            var showDescription by remember(taskId) { mutableStateOf(false) }
+            val reminders = s.reminders(taskId)
+            Card {
+                Row(Modifier.fillMaxWidth().padding(start = 6.dp, end = 16.dp, top = 6.dp, bottom = 10.dp), verticalAlignment = Alignment.Top) {
+                    TaskCheckbox(task.completedAt != null, task.priority, { ui.toggleComplete(task) })
+                    Column(Modifier.weight(1f).padding(top = 6.dp)) {
+                        key(taskId) {
+                            EditableMarkdown(task.title, "Task name", MaterialTheme.typography.titleLarge, singleLine = true, done = task.completedAt != null) { v ->
+                                if (v.isNotBlank()) ui.edit { actions.update(taskId) { put("title", v.trim()) } }
+                            }
+                            if (task.description.isNotBlank() || showDescription) {
+                                Spacer(Modifier.height(6.dp))
+                                EditableMarkdown(task.description, "Description", MaterialTheme.typography.bodyMedium, singleLine = false, startEditing = showDescription && task.description.isBlank()) { v ->
+                                    ui.edit { actions.update(taskId) { put("description", v.trim()) } }
+                                }
+                            }
                         }
                     }
                 }
+                CardDivider()
+                FieldRow(
+                    Icons.Outlined.CalendarToday,
+                    if (task.dueDate == null) "Date" else describeDue(DueChoice(task.dueDate, task.dueTime, task.recurrence), today), "date",
+                    tint = when { task.dueDate == null -> null; task.dueDate < today -> extra.danger; else -> extra.accentText },
+                    valueColor = if (task.dueDate == null) extra.muted else null,
+                ) { ui.sheet = Sheet.Date(setOf(taskId)) }
+                if (task.deadline != null) {
+                    CardDivider()
+                    FieldRow(Icons.Outlined.EventBusy, "Deadline ${formatDue(task.deadline, today)}", "deadline", tint = if (task.deadline < today) extra.danger else null) { dialog = "deadline" }
+                }
+                if (task.priority < 4) {
+                    CardDivider()
+                    FieldRow(Icons.Outlined.Flag, "Priority ${task.priority}", "priority", tint = extra.priority(task.priority)) { ui.sheet = Sheet.Priority(setOf(taskId)) }
+                }
+                if (task.labels.isNotEmpty()) {
+                    CardDivider()
+                    FieldRow(Icons.Outlined.Sell, task.labels.joinToString(", ") { "@$it" }, "labels") { dialog = "labels" }
+                }
+                if (task.durationMin != null) {
+                    CardDivider()
+                    FieldRow(Icons.Outlined.Timer, durationLabel(task.durationMin), "duration") { dialog = "duration" }
+                }
+                if (shared && task.assigneeId != null) {
+                    CardDivider()
+                    FieldRow(Icons.Outlined.Person, s.user(task.assigneeId)?.name ?: "Someone", "assignee") { dialog = "assignee" }
+                }
+                if (reminders.isNotEmpty()) {
+                    CardDivider()
+                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp).heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Outlined.Alarm, "Reminders", Modifier.size(22.dp), tint = extra.muted)
+                        Spacer(Modifier.width(12.dp))
+                        FlowRow(Modifier.weight(1f).padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            for (r in reminders) Chip(reminderLabel(r, today), icon = Icons.Outlined.Close, selected = true) { ui.edit { actions.deleteReminder(r.id) } }
+                        }
+                        IconButton({ dialog = "reminder" }) { Icon(Icons.Outlined.Add, "Add reminder", tint = extra.muted) }
+                    }
+                }
             }
-            Spacer(Modifier.height(8.dp))
 
-            Spacer(Modifier.height(8.dp))
-            FieldRow("Date", if (task.dueDate == null) "No date" else describeDue(DueChoice(task.dueDate, task.dueTime, task.recurrence), today), unset = task.dueDate == null) { ui.sheet = Sheet.Date(setOf(taskId)) }
-            FieldRow("Deadline", task.deadline?.let { formatDue(it, today) } ?: "None", unset = task.deadline == null) { dialog = "deadline" }
-            FieldRow("Priority", "Priority ${task.priority}", unset = task.priority == 4) { ui.sheet = Sheet.Priority(setOf(taskId)) }
-            FieldRow("Labels", if (task.labels.isEmpty()) "None" else task.labels.joinToString(", "), unset = task.labels.isEmpty()) { dialog = "labels" }
-            FieldRow("Duration", task.durationMin?.let { durationLabel(it) } ?: "None", unset = task.durationMin == null) { dialog = "duration" }
-            if (shared) FieldRow("Assignee", task.assigneeId?.let { s.user(it)?.name } ?: "Nobody", unset = task.assigneeId == null) { dialog = "assignee" }
-            FieldRow("Parent task", parent?.let { zone.ave.todont.logic.plainText(it.title) } ?: "None", unset = parent == null) { dialog = "parent" }
-
-            SectionLabel("Reminders") { IconButton({ dialog = "reminder" }, Modifier.size(40.dp)) { Icon(Icons.Outlined.Add, "Add reminder", tint = extra.muted) } }
-            val reminders = s.reminders(taskId)
-            if (reminders.isEmpty()) {
-                val auto = s.autoReminder
-                Text(
-                    if (task.dueTime != null && auto != null) "Automatic: ${minutesLabel(auto).replaceFirstChar { it.lowercase() }}" else "None",
-                    style = MaterialTheme.typography.bodyMedium, color = extra.muted, modifier = Modifier.padding(horizontal = 20.dp),
-                )
-            }
-            FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (r in reminders) Pill(reminderLabel(r, today) + "  ×") { ui.edit { actions.deleteReminder(r.id) } }
+            // What is not set yet, one tap away.
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (task.description.isBlank() && !showDescription) Chip("Description", icon = Icons.Outlined.Notes) { showDescription = true }
+                if (task.priority == 4) Chip("Priority", icon = Icons.Outlined.Flag) { ui.sheet = Sheet.Priority(setOf(taskId)) }
+                if (reminders.isEmpty()) {
+                    val auto = s.autoReminder
+                    Chip(if (task.dueTime != null && auto != null) "Reminders (auto)" else "Reminders", icon = Icons.Outlined.Alarm) { dialog = "reminder" }
+                }
+                if (task.labels.isEmpty()) Chip("Labels", icon = Icons.Outlined.Sell) { dialog = "labels" }
+                if (task.deadline == null) Chip("Deadline", icon = Icons.Outlined.EventBusy) { dialog = "deadline" }
+                if (task.durationMin == null) Chip("Duration", icon = Icons.Outlined.Timer) { dialog = "duration" }
+                if (shared && task.assigneeId == null) Chip("Assign", icon = Icons.Outlined.Person) { dialog = "assignee" }
+                Chip(if (parent == null) "Make subtask" else "Parent task", icon = Icons.Outlined.SubdirectoryArrowRight) { dialog = "parent" }
             }
 
             // Subtasks, laid out like the project list; hold and drag to reorder.
             val kids = s.children[taskId].orEmpty()
-            SectionLabel(if (kids.isEmpty()) "Subtasks" else "Subtasks  ${kids.count { it.completedAt != null }}/${kids.size}")
-            ReorderableColumn(
+            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 12.dp).heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Subtasks", style = MaterialTheme.typography.titleMedium)
+                if (kids.isNotEmpty()) {
+                    Spacer(Modifier.width(8.dp))
+                    Text("${kids.count { it.completedAt != null }}/${kids.size}", style = MaterialTheme.typography.bodyMedium, color = extra.muted)
+                }
+                Spacer(Modifier.weight(1f))
+                if (kids.isNotEmpty()) IconButton({ ui.edit { actions.update(taskId) { put("collapsed", !task.collapsed) } } }) {
+                    Icon(if (task.collapsed) Icons.Outlined.ExpandMore else Icons.Outlined.ExpandLess, if (task.collapsed) "Show subtasks" else "Hide subtasks", tint = extra.muted)
+                }
+            }
+            if (!task.collapsed) ReorderableColumn(
                 list = kids,
                 onSettle = { from, to ->
                     if (from != to) {
@@ -417,22 +502,37 @@ fun TaskDetailSheet(taskId: String, s: Snapshot, today: String) {
                 if (newSubtask.isNotBlank()) TextButton({ add() }) { Text("Add") }
             }
 
-            HorizontalDivider(Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.outline)
             val comments = s.comments(taskId)
-            SectionLabel(if (comments.isEmpty()) "Comments" else "Comments  ${comments.size}")
-            for (c in comments) key(c.id) { CommentRow(c, s, today) }
-            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
-                    newComment, { newComment = it }, placeholder = { Text("Add a comment") },
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp), maxLines = 5,
-                )
+            if (comments.isNotEmpty()) {
+                Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 16.dp).heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Comments", style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.width(8.dp))
+                    Text("${comments.size}", style = MaterialTheme.typography.bodyMedium, color = extra.muted)
+                }
+                for (c in comments) key(c.id) { CommentRow(c, s, today) }
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp).clip(RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.surfaceContainer)
+                    .padding(start = 20.dp, end = 4.dp).heightIn(min = 56.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.weight(1f).padding(vertical = 14.dp)) {
+                    if (newComment.isEmpty()) Text("Add a comment", style = MaterialTheme.typography.bodyLarge, color = extra.muted)
+                    BasicTextField(
+                        newComment, { newComment = it }, maxLines = 5,
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+                        cursorBrush = SolidColor(extra.accentText),
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
                 IconButton({ picker.launch("*/*") }) { Icon(Icons.Outlined.AttachFile, "Attach a file", tint = extra.muted) }
-                IconButton({
+                if (newComment.isNotBlank()) IconButton({
                     val text = newComment.trim()
                     newComment = ""
                     ui.edit { actions.addComment(taskId, text) }
-                }, enabled = newComment.isNotBlank()) {
-                    Icon(Icons.AutoMirrored.Outlined.Send, "Send comment", tint = if (newComment.isNotBlank()) extra.accentText else extra.muted)
+                }) {
+                    Icon(Icons.AutoMirrored.Outlined.Send, "Send comment", tint = extra.accentText)
                 }
             }
         }

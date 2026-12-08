@@ -398,14 +398,14 @@ fun EmptyState(title: String, hint: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun SettingRow(title: String, value: String, enabled: Boolean = true, onClick: (() -> Unit)? = null) {
+fun SettingRow(title: String, value: String, enabled: Boolean = true, titleColor: Color? = null, onClick: (() -> Unit)? = null) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 50.dp)
             .then(if (onClick != null && enabled) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(title, style = MaterialTheme.typography.bodyLarge, color = if (enabled) MaterialTheme.colorScheme.onSurface else extra.muted)
+        Text(title, style = MaterialTheme.typography.bodyLarge, color = if (!enabled) extra.muted else titleColor ?: MaterialTheme.colorScheme.onSurface)
         Spacer(Modifier.width(16.dp))
         Spacer(Modifier.weight(1f))
         Text(value, style = MaterialTheme.typography.bodyMedium, color = extra.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -427,7 +427,8 @@ fun PriorityDialog(current: Int?, onDismiss: () -> Unit, onPick: (Int) -> Unit) 
                     ) {
                         Icon(Icons.Outlined.Flag, null, tint = extra.priority(p))
                         Spacer(Modifier.width(12.dp))
-                        Text("Priority $p", Modifier.weight(1f))
+                        // 4 is what a task has when nobody chose a priority.
+                        Text(if (p == 4) "No priority" else "Priority $p", Modifier.weight(1f))
                         if (current == p) Icon(Icons.Outlined.Check, "Selected", tint = extra.accentText)
                     }
                 }

@@ -55,7 +55,7 @@ data class ActivityEntry(
 )
 
 @Serializable
-data class PasskeyInfo(val id: String, val name: String = "", val createdAt: Long = 0, val lastUsedAt: Long? = null)
+data class PasskeyInfo(val id: String, val name: String = "", val createdAt: Long = 0, val lastUsedAt: Long? = null, val rpId: String? = null)
 
 @Serializable
 data class MeUser(val id: String = "", val name: String = "", val isAdmin: Boolean = false)
@@ -205,6 +205,14 @@ class Api(private val prefs: Prefs) : SyncApi {
 
     suspend fun rename(name: String) {
         call("PATCH", "/api/me", json(buildJsonObject { put("name", name) }))
+    }
+
+    suspend fun renamePasskey(id: String, name: String) {
+        call("PATCH", "/api/auth/passkeys/$id", json(buildJsonObject { put("name", name) }))
+    }
+
+    suspend fun deletePasskey(id: String) {
+        call("DELETE", "/api/auth/passkeys/$id")
     }
 
     /** Sign another device out (or revoke a token or grant). */

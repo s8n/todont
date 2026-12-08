@@ -20,15 +20,21 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Smartphone
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
@@ -64,9 +70,11 @@ import zone.ave.todont.logic.localParts
 import zone.ave.todont.notify.Notifier
 import zone.ave.todont.notify.ReminderMode
 import zone.ave.todont.sync.MeInfo
+import zone.ave.todont.sync.PasskeyInfo
 import zone.ave.todont.sync.SessionInfo
 import zone.ave.todont.sync.SyncState
 import zone.ave.todont.sync.str
+import zone.ave.todont.ui.common.AccentButton
 import zone.ave.todont.ui.common.Avatar
 import zone.ave.todont.ui.common.ConfirmDialog
 import zone.ave.todont.ui.common.GroupHeader
@@ -74,6 +82,7 @@ import zone.ave.todont.ui.common.SettingRow
 import zone.ave.todont.ui.common.SwitchRow
 import zone.ave.todont.ui.common.TextPrompt
 import zone.ave.todont.ui.main.LocalUi
+import zone.ave.todont.ui.main.Screen
 import zone.ave.todont.ui.theme.accentColor
 import zone.ave.todont.ui.theme.extra
 import zone.ave.todont.ui.theme.onColor
@@ -212,29 +221,25 @@ fun SettingsScreen(s: Snapshot) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("Picture", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-            Text(if (s.me?.avatarAt != null) "Change" else "Add", style = MaterialTheme.typography.bodyMedium, color = extra.muted)
-            Spacer(Modifier.width(12.dp))
-            Avatar(s.me, size = 44.dp)
-        }
-        SettingRow("Name", s.me?.name ?: "") { dialog = "name" }
-        SettingRow("Passkeys", me?.let { m -> if (m.passkeys.size == 1) "1 passkey" else "${m.passkeys.size} passkeys" } ?: "")
-        SettingRow("Add a passkey on this phone", "") {
-            ui.online {
-                val url = app.prefs.serverUrl ?: return@online
-                val opts = app.api.registerOptions(url, null, null)
-                val response = Passkeys(context as Activity).create(opts["options"].toString()) ?: return@online
-                app.api.registerVerify(url, opts.str("challengeId") ?: "", response, Build.MODEL, signedIn = true)
-                loadMe()
-                ui.say("Passkey added")
+            // The picture itself is the control; a small pencil says it can be changed.
+            Box {
+                Avatar(s.me, size = 44.dp)
+                Box(
+                    Modifier.align(Alignment.BottomEnd).offset(x = 3.dp, y = 3.dp).size(20.dp).clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.background).padding(2.dp).clip(CircleShape).background(extra.raised),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Icons.Outlined.Edit, null, Modifier.size(12.dp), tint = MaterialTheme.colorScheme.onSurface) }
             }
         }
+        SettingRow("Name", s.me?.name ?: "") { dialog = "name" }
+        SettingRow("Passkeys", me?.let { m -> if (m.passkeys.size == 1) "1 passkey" else "${m.passkeys.size} passkeys" } ?: "") { ui.go(Screen.Passkeys) }
         me?.let { SettingRow("Recovery codes left", "${it.recoveryCodesLeft}") }
-        SettingRow("Sign out", "") { dialog = "signout" }
+        SettingRow("Sign out", "", titleColor = extra.danger) { dialog = "signout" }
 
         GroupHeader("Appearance")
         SettingRow("Theme", THEMES.firstOrNull { it.first == s.theme }?.second ?: "System") { dialog = "theme" }
         Text(
-            "Applies to the Android app on all your phones. The web app has its own theme.",
+            "The theme is synced between all your phones.",
             style = MaterialTheme.typography.bodySmall, color = extra.muted, modifier = Modifier.padding(horizontal = 20.dp),
         )
         Text("Accent color", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 4.dp))
@@ -243,12 +248,12 @@ fun SettingsScreen(s: Snapshot) {
             "Buttons, the selected tab and the app's icon on the home screen follow this color. Some launchers take a moment to show the new icon.",
             style = MaterialTheme.typography.bodySmall, color = extra.muted, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
         )
-        SwitchRow("Animations", "The line drawn through a finished task, and other motion that is only for show", s.animations) { set("animations", JsonPrimitive(it)) }
+        SwitchRow("Show animations", "", s.animations) { set("animations", JsonPrimitive(it)) }
 
         GroupHeader("General")
         SettingRow(
             "Start screen",
-            when (val h = s.home) { "today" -> "Today"; "inbox" -> "Inbox"; "upcoming" -> "Upcoming"; else -> s.project(h)?.name ?: "Today" },
+            when (val h = s.home) { "today" -> "Today"; "inbox" -> "Inbox"; "upcoming" -> "Upcoming"; else -> s.project(h)?.name?.let { "Project: $it" } ?: "Today" },
         ) { dialog = "home" }
         SettingRow("Week starts on", dayLong(s.weekStart.coerceIn(0, 6))) { dialog = "week" }
         SwitchRow("Link titles", "Replace a pasted link with the title of its page", s.unfurl) { set("unfurl", JsonPrimitive(it)) }
@@ -369,7 +374,7 @@ fun SettingsScreen(s: Snapshot) {
         )
         "home" -> Choice(
             "Start screen",
-            listOf("today" to "Today", "inbox" to "Inbox", "upcoming" to "Upcoming") + s.projects.filter { !it.isInbox }.map { it.id to it.name },
+            listOf("today" to "Today", "inbox" to "Inbox", "upcoming" to "Upcoming") + s.projects.filter { !it.isInbox && it.archivedAt == null }.map { it.id to "Project: ${it.name}" },
             s.home, { dialog = "" },
         ) { set("home", JsonPrimitive(it)) }
         "week" -> Choice("Week starts on", (0..6).map { "$it" to dayLong(it) }, "${s.weekStart}", { dialog = "" }) { set("weekStart", JsonPrimitive(it.toInt())) }
@@ -391,6 +396,91 @@ fun SettingsScreen(s: Snapshot) {
                     tick++
                 }
             }
+        }
+    }
+}
+
+/** Every passkey on the account: rename or remove one, or add one on this phone. */
+@Composable
+fun PasskeysScreen() {
+    val context = LocalContext.current
+    val app = LocalUi.current.app
+    val ui = LocalUi.current
+    var me by remember { mutableStateOf<MeInfo?>(null) }
+    var meState by remember { mutableStateOf("loading") }
+    var renaming by remember { mutableStateOf<PasskeyInfo?>(null) }
+    var removing by remember { mutableStateOf<PasskeyInfo?>(null) }
+    suspend fun load() {
+        meState = try { me = app.api.me(); "ok" } catch (e: Exception) { "offline" }
+    }
+    LaunchedEffect(Unit) { load() }
+    val today = remember { java.time.LocalDate.now().toString() }
+    val keys = me?.passkeys.orEmpty()
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
+        Text(
+            "Keeping multiple passkeys is highly recommended.",
+            style = MaterialTheme.typography.bodySmall, color = extra.muted, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 4.dp),
+        )
+        when (meState) {
+            "loading" -> Text("Loading…", style = MaterialTheme.typography.bodyMedium, color = extra.muted, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
+            "offline" -> {
+                Text(
+                    "Couldn't reach the server. Passkeys are kept there, so this list needs a connection.",
+                    style = MaterialTheme.typography.bodyMedium, color = extra.muted, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                )
+                SettingRow("Try again", "") { meState = "loading"; ui.edit { load() } }
+            }
+            else -> for (k in keys) {
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Outlined.Key, null, Modifier.size(20.dp), tint = extra.muted)
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(k.name.ifBlank { "Passkey" }, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            "Added ${dayOf(k.createdAt, today)}, last used ${k.lastUsedAt?.let { dayOf(it, today) } ?: "never"}" + (k.rpId?.let { ", for $it" } ?: ""),
+                            style = MaterialTheme.typography.bodySmall, color = extra.muted,
+                        )
+                    }
+                    IconButton({ renaming = k }) { Icon(Icons.Outlined.Edit, "Rename ${k.name}", Modifier.size(20.dp), tint = extra.muted) }
+                    IconButton({ removing = k }, enabled = keys.size > 1) {
+                        Icon(Icons.Outlined.Delete, "Remove ${k.name}", Modifier.size(20.dp), tint = if (keys.size > 1) extra.danger else extra.muted.copy(alpha = 0.4f))
+                    }
+                }
+            }
+        }
+        if (meState == "ok" && keys.size == 1) {
+            Text(
+                "Add another passkey before removing this one.",
+                style = MaterialTheme.typography.bodySmall, color = extra.muted, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.padding(horizontal = 20.dp)) {
+            AccentButton("Add a passkey on this phone", {
+                ui.online {
+                    val url = app.prefs.serverUrl ?: return@online
+                    val opts = app.api.registerOptions(url, null, null)
+                    val response = Passkeys(context as Activity).create(opts["options"].toString()) ?: return@online
+                    app.api.registerVerify(url, opts.str("challengeId") ?: "", response, Build.MODEL, signedIn = true)
+                    load()
+                    ui.say("Passkey added")
+                }
+            })
+        }
+    }
+
+    renaming?.let { k ->
+        TextPrompt("Rename passkey", k.name, onDismiss = { renaming = null }) { n ->
+            ui.online { app.api.renamePasskey(k.id, n); load() }
+        }
+    }
+    removing?.let { k ->
+        ConfirmDialog("Remove \"${k.name}\"?", "It will no longer sign you in.", "Remove", { removing = null }) {
+            ui.online { app.api.deletePasskey(k.id); load(); ui.say("Passkey removed") }
         }
     }
 }

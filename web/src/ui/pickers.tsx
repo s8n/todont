@@ -304,7 +304,7 @@ export function openLabelPicker(anchor: Element, value: string[], onChange: (v: 
   openPopover(anchor, () => <LabelPicker value={value} onChange={onChange} />);
 }
 
-export const PRIORITY_NAMES: Record<number, string> = { 1: 'Priority 1', 2: 'Priority 2', 3: 'Priority 3', 4: 'Priority 4' };
+export const PRIORITY_NAMES: Record<number, string> = { 1: 'Priority 1', 2: 'Priority 2', 3: 'Priority 3', 4: 'No priority' };
 
 export function priorityItems(current: number | null, onPick: (p: 1 | 2 | 3 | 4) => void): MenuItem[] {
   return ([1, 2, 3, 4] as const).map((p) => ({

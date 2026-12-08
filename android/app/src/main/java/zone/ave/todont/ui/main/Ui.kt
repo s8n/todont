@@ -28,6 +28,7 @@ sealed interface Screen {
     data object Browse : Screen
     data object Filters : Screen
     data object Settings : Screen
+    data object Passkeys : Screen
     data object Projects : Screen
     data class Project(val id: String) : Screen
     data class FilterView(val id: String) : Screen
@@ -36,7 +37,7 @@ sealed interface Screen {
     data class Activity(val projectId: String?) : Screen
 
     fun encode(): String = when (this) {
-        Today -> "today"; Upcoming -> "upcoming"; Search -> "search"; Browse -> "browse"; Filters -> "filters"; Settings -> "settings"; Projects -> "projects"
+        Today -> "today"; Upcoming -> "upcoming"; Search -> "search"; Browse -> "browse"; Filters -> "filters"; Settings -> "settings"; Passkeys -> "passkeys"; Projects -> "projects"
         is Project -> "project:$id"; is FilterView -> "filter:$id"; is LabelView -> "label:$name"; is Activity -> "activity:${projectId ?: ""}"
     }
 
@@ -44,7 +45,7 @@ sealed interface Screen {
         fun decode(s: String): Screen {
             val arg = s.substringAfter(':', "")
             return when (s.substringBefore(':')) {
-                "upcoming" -> Upcoming; "search" -> Search; "browse" -> Browse; "filters" -> Filters; "settings" -> Settings; "projects" -> Projects
+                "upcoming" -> Upcoming; "search" -> Search; "browse" -> Browse; "filters" -> Filters; "settings" -> Settings; "passkeys" -> Passkeys; "projects" -> Projects
                 "project" -> Project(arg); "filter" -> FilterView(arg); "label" -> LabelView(arg); "activity" -> Activity(arg.ifEmpty { null })
                 else -> Today
             }

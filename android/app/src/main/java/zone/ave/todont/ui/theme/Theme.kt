@@ -155,15 +155,15 @@ val Atkinson = FontFamily(face(400), face(500), face(600), face(700), face(800),
 private fun style(size: Double, line: Int, weight: Int = 400) =
     TextStyle(fontFamily = Atkinson, fontSize = size.sp, lineHeight = line.sp, fontWeight = FontWeight(weight))
 
-// One step up from the web app's phone layout, which read small on a phone
-// held at arm's length: 16 for task text, 14.5 for secondary text, 13.5 for
+// Two steps up from the web app's phone layout, which reads small on a phone
+// held at arm's length: 17.5 for task text, 16 for secondary text, 14.5 for
 // the line of dates and labels under a title.
 private val Type = Typography(
-    displayLarge = style(41.0, 49, 700), displayMedium = style(35.0, 43, 700), displaySmall = style(29.0, 37, 700),
-    headlineLarge = style(27.0, 35, 700), headlineMedium = style(23.0, 31, 700), headlineSmall = style(21.0, 27, 700),
-    titleLarge = style(21.0, 28, 700), titleMedium = style(16.0, 23, 700), titleSmall = style(16.0, 23, 700),
-    bodyLarge = style(16.0, 23), bodyMedium = style(14.5, 20), bodySmall = style(13.5, 18),
-    labelLarge = style(15.0, 21, 600), labelMedium = style(13.5, 17, 500), labelSmall = style(12.0, 16, 500),
+    displayLarge = style(42.0, 50, 700), displayMedium = style(36.0, 44, 700), displaySmall = style(30.0, 38, 700),
+    headlineLarge = style(28.0, 36, 700), headlineMedium = style(24.0, 32, 700), headlineSmall = style(22.0, 29, 700),
+    titleLarge = style(22.5, 30, 700), titleMedium = style(17.5, 25, 700), titleSmall = style(17.0, 24, 700),
+    bodyLarge = style(17.5, 25), bodyMedium = style(16.0, 22), bodySmall = style(14.5, 20),
+    labelLarge = style(16.0, 22, 600), labelMedium = style(14.5, 19, 500), labelSmall = style(13.0, 17, 500),
 )
 
 private val Forms = Shapes(

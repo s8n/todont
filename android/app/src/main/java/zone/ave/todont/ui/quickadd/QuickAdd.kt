@@ -251,7 +251,9 @@ fun QuickAddPanel(
             }
         }
         HorizontalDivider(color = extra.lineSoft)
-        Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 16.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        // SpaceBetween, not a weighted spacer: the project chip is weighted too, and two weights split the row,
+        // leaving the chip's unused half as a gap after the button.
+        Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 16.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             if (parent == null) {
                 Chip(
                     (project?.name ?: "Inbox") + (sectionId?.let { id -> s.t.sections[id]?.name }?.let { " / $it" } ?: ""),
@@ -266,7 +268,6 @@ fun QuickAddPanel(
                     style = MaterialTheme.typography.bodyMedium, color = extra.muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
-            Spacer(Modifier.weight(1f))
             Spacer(Modifier.width(12.dp))
             AccentButton(if (parent != null) "Add subtask" else "Add task", { submit() }, enabled = parsed.title.isNotBlank())
         }
@@ -286,16 +287,9 @@ fun QuickAddPanel(
 @Composable
 fun QuickAddSheet(s: Snapshot, today: String, request: Sheet.QuickAdd, onDismiss: () -> Unit) {
     val app = App.of(androidx.compose.ui.platform.LocalContext.current)
-    var last by remember { mutableStateOf<String?>(null) }
     ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), dragHandle = null) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding()) {
-            QuickAddPanel(app, s, today, request.projectId, request.sectionId, request.parentId, defaultDue = request.dueDate, sortOrder = request.sortOrder) { last = it }
-            if (last != null) {
-                Text(
-                    last ?: "", style = MaterialTheme.typography.bodySmall, color = extra.muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 10.dp),
-                )
-            }
+            QuickAddPanel(app, s, today, request.projectId, request.sectionId, request.parentId, defaultDue = request.dueDate, sortOrder = request.sortOrder) {}
         }
     }
 }

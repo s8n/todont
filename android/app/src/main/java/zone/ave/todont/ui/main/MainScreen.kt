@@ -95,6 +95,7 @@ import zone.ave.todont.ui.project.MembersSheet
 import zone.ave.todont.ui.project.ProjectActions
 import zone.ave.todont.ui.project.ProjectScreen
 import zone.ave.todont.ui.quickadd.QuickAddSheet
+import zone.ave.todont.ui.settings.PasskeysScreen
 import zone.ave.todont.ui.settings.SettingsScreen
 import zone.ave.todont.ui.task.TaskDetailSheet
 import zone.ave.todont.ui.theme.extra
@@ -252,7 +253,7 @@ fun MainScreen(app: App, openTaskRequest: String?, openProjectRequest: String?, 
             floatingActionButton = {
                 // A board has "Add task" at the foot of every column, where the button would sit on top of it.
                 val board = screen is Screen.Project && s.project(screen.id)?.view == "board"
-                if (!ui.selecting && !board && screen != Screen.Settings && screen !is Screen.Activity && screen != Screen.Projects) {
+                if (!ui.selecting && !board && screen != Screen.Settings && screen != Screen.Passkeys && screen !is Screen.Activity && screen != Screen.Projects) {
                     // Where a list takes it, the button can also be dragged into the list to say where the new task goes.
                     val dropHandler = ui.fabDropHandler
                     var rest by remember { mutableStateOf(Rect.Zero) }
@@ -297,6 +298,7 @@ fun MainScreen(app: App, openTaskRequest: String?, openProjectRequest: String?, 
                     Screen.Browse -> BrowseScreen(s)
                     Screen.Filters -> FiltersScreen(s)
                     Screen.Settings -> SettingsScreen(s)
+                    Screen.Passkeys -> PasskeysScreen()
                     Screen.Projects -> ManageProjectsScreen(s)
                     is Screen.Project -> ProjectScreen(screen.id, s, today)
                     is Screen.FilterView -> FilterScreen(screen.id, s, today)
@@ -339,6 +341,7 @@ private fun titleOf(screen: Screen, s: Snapshot): String = when (screen) {
     Screen.Browse -> s.me?.name ?: "Browse"
     Screen.Filters -> "Filters & Labels"
     Screen.Settings -> "Settings"
+    Screen.Passkeys -> "Passkeys"
     Screen.Projects -> "Projects"
     is Screen.Project -> s.project(screen.id)?.name ?: ""
     is Screen.FilterView -> s.filters.firstOrNull { it.id == screen.id }?.name ?: "Filter"
