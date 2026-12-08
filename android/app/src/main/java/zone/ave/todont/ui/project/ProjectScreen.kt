@@ -1,5 +1,6 @@
 package zone.ave.todont.ui.project
 
+import zone.ave.todont.ui.common.itemMotion
 import zone.ave.todont.ui.theme.LocalMotion
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -295,7 +296,7 @@ fun ProjectScreen(projectId: String, s: Snapshot, today: String) {
     Box(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInRoot(); extent = it.size }) {
     LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 96.dp)) {
         items(lines, key = { it.key }) { line ->
-            ReorderableItem(reorder, key = line.key, enabled = line is Line.Item) { dragging ->
+            ReorderableItem(reorder, key = line.key, enabled = line is Line.Item, animateItemModifier = itemMotion()) { dragging ->
                 when (line) {
                     is Line.Head -> SectionHeader(line.section, line.count)
                     is Line.Add -> AddTaskRow { ui.sheet = Sheet.QuickAdd(projectId, line.sectionId) }
@@ -567,7 +568,7 @@ private fun BoardView(project: Project, s: Snapshot, today: String, showComplete
                         }
                         // A short column keeps "Add task" right under its cards; a long one scrolls and pins it at the foot.
                         LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth(), contentPadding = PaddingValues(bottom = 4.dp)) {
-                            items(tasks, key = { it.id }) { t -> BoardCard(t, s, today) }
+                            items(tasks, key = { it.id }) { t -> Box(itemMotion()) { BoardCard(t, s, today) } }
                         }
                         Row(
                             Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp).clip(RoundedCornerShape(10.dp))
@@ -680,11 +681,11 @@ private fun CalendarView(project: Project, s: Snapshot, today: String, showCompl
             }
         }
         item(key = "day") { GroupHeader(dayTitle(selected, today), count = dayTasks.size.takeIf { it > 0 }) }
-        items(dayTasks, key = { it.id }) { TaskRow(it, s, today) }
+        items(dayTasks, key = { it.id }) { TaskRow(it, s, today, modifier = itemMotion()) }
         item(key = "add") { AddTaskRow { ui.sheet = Sheet.QuickAdd(project.id, dueDate = selected) } }
         if (undated.isNotEmpty()) {
             item(key = "nodate") { GroupHeader("No date", count = undated.count { it.completedAt == null }) }
-            items(undated, key = { "u" + it.id }) { TaskRow(it, s, today) }
+            items(undated, key = { "u" + it.id }) { TaskRow(it, s, today, modifier = itemMotion()) }
         }
     }
 }

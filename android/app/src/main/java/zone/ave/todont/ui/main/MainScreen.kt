@@ -1,5 +1,15 @@
 package zone.ave.todont.ui.main
 
+import zone.ave.todont.ui.theme.LocalMotion
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.AnimatedContent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -299,7 +309,23 @@ fun MainScreen(app: App, openTaskRequest: String?, openProjectRequest: String?, 
         ) { padding ->
             Box(Modifier.fillMaxSize().padding(padding)) {
                 if (!loaded) return@Box
-                when (screen) {
+                val motion = LocalMotion.current
+                // Going deeper slides in from the right, going back the other way, and switching tabs fades.
+                AnimatedContent(
+                    targetState = Nav(screen, ui.stack.size),
+                    contentKey = { it.screen },
+                    transitionSpec = {
+                        val dir = targetState.depth.compareTo(initialState.depth)
+                        when {
+                            !motion -> EnterTransition.None togetherWith ExitTransition.None
+                            dir == 0 -> fadeIn(tween(160, delayMillis = 60)) togetherWith fadeOut(tween(100))
+                            else -> (slideInHorizontally(tween(240)) { it / 6 * dir } + fadeIn(tween(200))) togetherWith
+                                (slideOutHorizontally(tween(240)) { -it / 10 * dir } + fadeOut(tween(160)))
+                        }
+                    },
+                    label = "screen",
+                ) { nav ->
+                when (val screen = nav.screen) {
                     Screen.Today -> TodayScreen(s, today)
                     Screen.Upcoming -> UpcomingScreen(s, today)
                     Screen.Search -> SearchScreen(s, today)
@@ -312,6 +338,7 @@ fun MainScreen(app: App, openTaskRequest: String?, openProjectRequest: String?, 
                     is Screen.FilterView -> FilterScreen(screen.id, s, today)
                     is Screen.LabelView -> LabelScreen(screen.name, s, today)
                     is Screen.Activity -> ActivityScreen(screen.projectId, s)
+                }
                 }
             }
         }
@@ -416,3 +443,6 @@ private fun SelectionBar(s: Snapshot) {
         colors = TopAppBarDefaults.topAppBarColors(containerColor = extra.raised),
     )
 }
+
+/** The screen shown and how deep in the back stack it is, which says which way a transition runs. */
+private data class Nav(val screen: Screen, val depth: Int)

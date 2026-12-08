@@ -1,5 +1,6 @@
 package zone.ave.todont.ui.views
 
+import zone.ave.todont.ui.common.itemMotion
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -71,7 +72,7 @@ private val byDay: Comparator<Task> =
     compareBy<Task> { it.dueDate }.thenBy { it.dueTime ?: "99:99" }.thenBy { it.priority }.thenBy { it.sortOrder }
 
 private fun LazyListScope.tasks(list: List<Task>, s: Snapshot, today: String, prefix: String = "") {
-    items(list, key = { prefix + it.id }) { TaskRow(it, s, today, showProject = true) }
+    items(list, key = { prefix + it.id }) { TaskRow(it, s, today, modifier = itemMotion(), showProject = true) }
 }
 
 /** Tasks to show in a cross-project view: open ones, plus any just completed so their strike-through can be seen. */

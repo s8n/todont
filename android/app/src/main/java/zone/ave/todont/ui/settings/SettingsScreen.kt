@@ -231,8 +231,8 @@ fun SettingsScreen(s: Snapshot) {
                 ) { Icon(Icons.Outlined.Edit, null, Modifier.size(12.dp), tint = MaterialTheme.colorScheme.onSurface) }
             }
         }
-        SettingRow("Name", s.me?.name ?: "") { dialog = "name" }
-        SettingRow("Passkeys", me?.let { m -> if (m.passkeys.size == 1) "1 passkey" else "${m.passkeys.size} passkeys" } ?: "") { ui.go(Screen.Passkeys) }
+        SettingRow("Name", s.me?.name ?: "", chevron = true) { dialog = "name" }
+        SettingRow("Passkeys", me?.let { m -> if (m.passkeys.size == 1) "1 passkey" else "${m.passkeys.size} passkeys" } ?: "", chevron = true) { ui.go(Screen.Passkeys) }
         me?.let { SettingRow("Recovery codes left", "${it.recoveryCodesLeft}") }
         SettingRow("Sign out", "", titleColor = extra.danger) { dialog = "signout" }
 
@@ -291,9 +291,8 @@ fun SettingsScreen(s: Snapshot) {
 
         GroupHeader("Notifications")
         Text(
-            "What other people do in projects you share. These are sent as push messages, so they only reach this phone when reminders are delivered by UnifiedPush" +
-                (if (app.reminders.mode == ReminderMode.UnifiedPush) "." else "; with alarms on this phone, as now, only reminders show up here.") +
-                " The choices apply to all your devices.",
+            "Activity by others in shared projects. These settings are account-wide." +
+                (if (app.reminders.mode == ReminderMode.UnifiedPush) "" else " This phone only receives them through UnifiedPush (see Reminders above)."),
             style = MaterialTheme.typography.bodySmall, color = extra.muted, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
         )
         val off = s.notifyOff
@@ -301,7 +300,7 @@ fun SettingsScreen(s: Snapshot) {
             SwitchRow(label, hint, event !in off) { on -> ui.edit { app.actions.setNotify(event, on) } }
         }
         Text(
-            "A project's own menu has two more, for that project: a task is added, a task is completed.",
+            "Each project's menu also has notifications for added and completed tasks.",
             style = MaterialTheme.typography.bodySmall, color = extra.muted, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
         )
 

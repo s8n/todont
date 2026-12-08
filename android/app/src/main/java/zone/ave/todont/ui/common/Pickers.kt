@@ -1,5 +1,7 @@
 package zone.ave.todont.ui.common
 
+import zone.ave.todont.ui.theme.LocalMotion
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -398,7 +400,7 @@ fun EmptyState(title: String, hint: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun SettingRow(title: String, value: String, enabled: Boolean = true, titleColor: Color? = null, onClick: (() -> Unit)? = null) {
+fun SettingRow(title: String, value: String, enabled: Boolean = true, titleColor: Color? = null, chevron: Boolean = false, onClick: (() -> Unit)? = null) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 50.dp)
             .then(if (onClick != null && enabled) Modifier.clickable(onClick = onClick) else Modifier)
@@ -409,8 +411,17 @@ fun SettingRow(title: String, value: String, enabled: Boolean = true, titleColor
         Spacer(Modifier.width(16.dp))
         Spacer(Modifier.weight(1f))
         Text(value, style = MaterialTheme.typography.bodyMedium, color = extra.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (chevron) {
+            Spacer(Modifier.width(6.dp))
+            Icon(Icons.Outlined.ChevronRight, null, Modifier.size(20.dp), tint = extra.muted)
+        }
     }
 }
+
+/** List items slide and fade into place as they come, go and move, unless animations are switched off. */
+@Composable
+fun androidx.compose.foundation.lazy.LazyItemScope.itemMotion(): Modifier =
+    if (LocalMotion.current) Modifier.animateItem() else Modifier
 
 @Composable
 fun PriorityDialog(current: Int?, onDismiss: () -> Unit, onPick: (Int) -> Unit) {
