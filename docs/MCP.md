@@ -12,7 +12,7 @@ instance, where you sign in if needed and see what is being asked for:
 - which app is connecting and where you will be sent back to,
 - whether it will be able to change things or only read.
 
-Tick "Only let it read" for a connection that cannot change anything. A
+Tick "Restrict to read-only access" for a connection that cannot change anything. A
 connection can be removed at any time under Settings, Connections.
 
 For a client that takes a fixed token instead of OAuth, create an API token

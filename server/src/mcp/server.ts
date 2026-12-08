@@ -401,7 +401,7 @@ async function handle(msg: Rpc, auth: Auth, env: Env, ctx: svc.Waiter): Promise<
       return reply({
         protocolVersion: VERSIONS.includes(asked) ? asked : VERSIONS[0],
         capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: 'todont', title: 'todont', version: '0.1.0' },
+        serverInfo: { name: 'todont', title: env.INSTANCE_NAME || 'todont', version: '0.1.0' },
         instructions: INSTRUCTIONS,
       });
     }

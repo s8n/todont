@@ -232,20 +232,21 @@ export function Authorize() {
     <Card>
       <h1>Connect {info.name}?</h1>
       <p>
-        <strong>{info.name}</strong> wants to use your todont account, <strong>{me?.user.name}</strong>. After you decide, you are sent to{' '}
+        <strong>{info.name}</strong> wants to use your todont account, <strong>{me?.user.name}</strong>. After you decide, you'll be sent back to{' '}
         <code>{info.redirectHost}</code>.
       </p>
       <ul className="grants">
         <li>Read your projects, tasks, labels, filters and comments</li>
         {info.scope === 'rw' && !readOnly && <li>Add, change, complete, move and delete tasks and projects</li>}
+        <li>Use features added to todont later, within the same access</li>
       </ul>
       {info.scope === 'rw' && (
-        <label className="check-row"><input type="checkbox" checked={readOnly} onChange={(e) => setReadOnly(e.target.checked)} /> Only let it read, not change anything</label>
+        <label className="check-row"><input type="checkbox" checked={readOnly} onChange={(e) => setReadOnly(e.target.checked)} /> Restrict to read-only access</label>
       )}
       <p className="muted small">It cannot manage your account, passkeys or other connections. You can disconnect it at any time in Settings, under Connections.</p>
       {a.error && <p className="field-error" role="alert">{a.error}</p>}
       <div className="row">
-        <button className="btn grow" disabled={a.busy} onClick={() => void decide(false)}>Don't connect</button>
+        <button className="btn grow" disabled={a.busy} onClick={() => void decide(false)}>Abort</button>
         <button className="btn btn-primary grow" disabled={a.busy} onClick={() => void decide(true)}>Connect</button>
       </div>
     </Card>

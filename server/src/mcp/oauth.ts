@@ -105,7 +105,7 @@ oauthPublic.options('*', () => new Response(null, { status: 204, headers: CORS }
 const resourceMetadata = (c: any) => {
   const o = origin(c.req.raw);
   return c.json(
-    { resource: `${o}/mcp`, authorization_servers: [o], scopes_supported: ['read', 'write'], bearer_methods_supported: ['header'], resource_name: 'todont' },
+    { resource: `${o}/mcp`, authorization_servers: [o], scopes_supported: ['read', 'write'], bearer_methods_supported: ['header'], resource_name: c.env.INSTANCE_NAME || 'todont' },
     200,
     CORS,
   );
