@@ -338,6 +338,8 @@ export function TaskItem({ task, opts, depth = 0 }: { task: Task; opts: ListOpti
         className={`task${opts.card ? ' task-card' : ''}${task.completedAt ? ' is-done' : ''}${completing ? ' is-completing' : ''}${isSelected ? ' is-selected' : ''}`}
         tabIndex={0}
         data-task={task.id}
+        // A board card is dragged by any part of it; a list row by its handle.
+        {...(dnd && opts.card ? { ...attributes, ...listeners, role: undefined } : {})}
         onClick={(e) => {
           if ((e.target as Element).closest('a, button, input')) return;
           if (e.metaKey || e.ctrlKey || sel.size) toggleSelected(task.id);
@@ -361,7 +363,7 @@ export function TaskItem({ task, opts, depth = 0 }: { task: Task; opts: ListOpti
           e.preventDefault();
         }}
       >
-        {dnd && (
+        {dnd && !opts.card && (
           <button className="grip" aria-label="Drag to reorder" {...attributes} {...listeners}>
             <GripVertical size={14} />
           </button>

@@ -360,6 +360,7 @@ button.check:hover svg { opacity: 0.8; }
 .task-list.is-cards { display: grid; gap: 8px; min-height: 8px; }
 .task-card { background: var(--surface); border: 1px solid var(--line-soft); border-radius: var(--radius); padding: 10px 6px 10px 12px; }
 .task-card:hover { border-color: var(--line); }
+.task-card { touch-action: manipulation; }
 .task-card .grip { left: auto; right: 4px; top: auto; bottom: 4px; }
 .task-card .task-actions { position: absolute; top: 5px; right: 4px; background: var(--surface); border-radius: 8px; }
 
