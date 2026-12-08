@@ -98,7 +98,10 @@ Without signing values the release build still runs and produces
 
 Android only lets an app use a domain's passkeys if the domain names the app's
 signing certificate in `/.well-known/assetlinks.json`. The todont server
-builds that file from its `ANDROID_CERT_SHA256` setting.
+builds that file from its `ANDROID_CERT_SHA256` setting. When that is not
+set, the server lists the certificate the project owner's builds are signed
+with, so those builds work without any setup; a build signed with your own
+key needs the steps below.
 
 1. Get the SHA-256 fingerprint of the certificate you sign with:
 

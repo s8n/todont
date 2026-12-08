@@ -14,7 +14,7 @@ export interface Env {
   RP_ID?: string;
   /** Comma-separated extra origins that may use the instance's passkeys. */
   ORIGINS?: string;
-  /** Comma-separated SHA-256 fingerprints of the Android app's signing certificates. */
+  /** Comma-separated SHA-256 fingerprints of the Android app's signing certificates. Defaults to ANDROID_CERT_DEFAULT. */
   ANDROID_CERT_SHA256?: string;
   ANDROID_PACKAGE?: string;
   /** Days between automatic backups to R2; 0 turns them off. Default 1. */
@@ -24,6 +24,12 @@ export interface Env {
 }
 
 export const ANDROID_PACKAGE_DEFAULT = 'zone.ave.todont';
+/**
+ * The certificate the project owner's builds of the Android app are signed
+ * with. Used when ANDROID_CERT_SHA256 is not set; set that variable to trust
+ * your own builds instead.
+ */
+export const ANDROID_CERT_DEFAULT = '0E:2F:BB:68:CE:89:44:63:98:72:AF:E2:D1:9B:B0:EC:6E:F4:41:99:7E:8E:9B:7E:30:7C:57:19:AB:79:CD:23';
 
 export class HttpError extends Error {
   constructor(

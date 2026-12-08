@@ -171,7 +171,7 @@ Variables go in `vars` in `server/wrangler.deploy.jsonc`; secrets are set with
 | `INSTANCE_NAME` | Shown on the sign-in screen and in passkey prompts |
 | `RP_ID` | The passkey domain. Set by `setup --domain`; do not change it afterwards |
 | `ORIGINS` | Comma-separated extra addresses. When set, the list in Settings is read-only |
-| `ANDROID_CERT_SHA256` | SHA-256 fingerprint(s) of the certificate your Android build is signed with, so the app can use the instance's passkeys |
+| `ANDROID_CERT_SHA256` | SHA-256 fingerprint(s) of the certificate your Android build is signed with, so the app can use the instance's passkeys. If unset, the server trusts the certificate the project owner's builds are signed with; set it if you build the app yourself |
 | `ANDROID_PACKAGE` | The Android application id, if you changed it |
 | `BACKUP_EVERY_DAYS` | Days between automatic backups (default 1, 0 to turn off) |
 | `BACKUP_KEEP` | How many automatic backups to keep (default 14) |

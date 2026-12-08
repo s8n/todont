@@ -4,7 +4,7 @@
 // instance are listed as related origins (/.well-known/webauthn), which lets
 // browsers use the RP ID's passkeys there too.
 
-import { ANDROID_PACKAGE_DEFAULT, type Env } from '../env';
+import { ANDROID_CERT_DEFAULT, ANDROID_PACKAGE_DEFAULT, type Env } from '../env';
 import { b64url, getMeta, setMeta } from '../db';
 
 export interface Instance {
@@ -52,7 +52,7 @@ export async function getInstance(env: Env): Promise<Instance> {
   };
   if (rpId && rpId !== 'localhost') add(normOrigin(rpId));
   for (const o of [...list(env.ORIGINS), ...(stored.origins ?? [])]) add(normOrigin(o));
-  const androidCerts = list(env.ANDROID_CERT_SHA256).map((c) => c.toUpperCase());
+  const androidCerts = list(env.ANDROID_CERT_SHA256 || ANDROID_CERT_DEFAULT).map((c) => c.toUpperCase());
   return {
     name: env.INSTANCE_NAME || 'todont',
     rpId,

@@ -30,7 +30,7 @@ Accounts use passkeys only. A session is a bearer token.
 `rpId` is the passkey identity domain. Other origins use the same passkeys
 through `/.well-known/webauthn` (related origins). The Android app is linked
 through `/.well-known/assetlinks.json`, which the server builds from the
-`ANDROID_CERT_SHA256` variable.
+`ANDROID_CERT_SHA256` variable (or a built-in default when it is unset).
 
 ### Login
 

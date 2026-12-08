@@ -180,6 +180,14 @@ describe('accounts', () => {
     expect((await new Browser().call('POST', '/api/auth/login/options', {}, { Origin: 'https://elsewhere.example' })).status).toBe(403);
   });
 
+  it('lists the Android app for passkeys, with a default certificate', async () => {
+    const res: Response = await (exports as any).default.fetch(new Request('https://todont.test/.well-known/assetlinks.json'));
+    const links = (await res.json()) as any[];
+    expect(links[0].relation).toContain('delegate_permission/common.get_login_creds');
+    expect(links[0].target).toMatchObject({ namespace: 'android_app', package_name: 'zone.ave.todont' });
+    expect(links[0].target.sha256_cert_fingerprints).toEqual(['0E:2F:BB:68:CE:89:44:63:98:72:AF:E2:D1:9B:B0:EC:6E:F4:41:99:7E:8E:9B:7E:30:7C:57:19:AB:79:CD:23']);
+  });
+
   it('issues API tokens that cannot manage the account', async () => {
     const t = await ave.call('POST', '/api/auth/tokens', { name: 'script', scope: 'ro' });
     expect(t.body.token).toMatch(/^tdp_/);
