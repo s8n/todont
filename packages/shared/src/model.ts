@@ -18,6 +18,7 @@ export const TABLES = {
       color: 'text',
       description: 'text',
       view: 'text',
+      showCompleted: 'bool',
       isInbox: 'bool',
       ownerId: 'text',
       archivedAt: 'int',
@@ -32,7 +33,8 @@ export const TABLES = {
       role: 'text',
       sortOrder: 'real',
       favorite: 'bool',
-      showCompleted: 'bool',
+      notifyAdded: 'bool',
+      notifyCompleted: 'bool',
       joinedAt: 'int',
     },
     serverOnly: ['projectId', 'userId', 'role', 'joinedAt'],
@@ -109,8 +111,8 @@ export const TABLES = {
     serverOnly: ['userId', 'fireAt', 'firedAt'],
   },
   users: {
-    cols: { name: 'text', isAdmin: 'bool', createdAt: 'int' },
-    serverOnly: ['isAdmin', 'createdAt'],
+    cols: { name: 'text', isAdmin: 'bool', createdAt: 'int', avatarAt: 'int' },
+    serverOnly: ['isAdmin', 'createdAt', 'avatarAt'],
   },
   settings: {
     cols: { userId: 'text', data: 'json' },
@@ -136,6 +138,8 @@ export interface Project extends Row {
   color: string;
   description: string;
   view: ProjectView;
+  /** Completed tasks are listed too. Like the layout, this is the same for every member. */
+  showCompleted: boolean;
   isInbox: boolean;
   ownerId: string;
   archivedAt: number | null;
@@ -148,7 +152,10 @@ export interface Member extends Row {
   role: 'owner' | 'member';
   sortOrder: number;
   favorite: boolean;
-  showCompleted: boolean;
+  /** Notify this member when a task is added to the project. */
+  notifyAdded: boolean;
+  /** Notify this member when any task in the project is completed. */
+  notifyCompleted: boolean;
   joinedAt: number;
 }
 
@@ -251,6 +258,8 @@ export interface User extends Row {
   name: string;
   isAdmin: boolean;
   createdAt: number;
+  /** When the account picture last changed; null if there is none. Fetch it from /api/users/<id>/avatar. */
+  avatarAt: number | null;
 }
 
 export interface SettingsData {
@@ -261,7 +270,11 @@ export interface SettingsData {
   unfurl?: boolean;
   /** Minutes before a timed task to remind automatically; null turns it off. Default 0. */
   autoReminder?: number | null;
-  theme?: 'system' | 'dark' | 'light';
+  theme?: 'system' | 'dark' | 'light' | 'amoled';
+  /** Accent color name from ACCENTS. Default 'lamp'. */
+  accent?: string;
+  /** Which events to be notified about; a missing key means on. See NOTIFY_EVENTS. */
+  notify?: Partial<Record<NotifyEvent, boolean>>;
   /** Where the app opens: 'today', 'inbox', 'upcoming' or a project id. */
   home?: string;
 }
@@ -338,6 +351,33 @@ export interface SyncResponse {
   lastMid: number;
   /** Ops that were refused, with the reason. They are not retried. */
   rejected: { mid: number; error: string }[];
+}
+
+/** Account-level notification choices, in the order settings screens list them. */
+export const NOTIFY_EVENTS = [
+  ['comments', 'Comments for you', "On tasks you created, are assigned or have commented on, and on a project's own comments"],
+  ['assigned', 'Tasks assigned to you', ''],
+  ['completed', 'Tasks completed', 'Only tasks you created or are assigned'],
+  ['uncompleted', 'Tasks reopened', 'Only tasks you created or are assigned'],
+  ['projectArchived', 'Project archived', ''],
+  ['memberAdded', 'Added to a project', 'You, or someone else joining a project you are in'],
+  ['memberLeft', 'Someone left a project', ''],
+  ['memberRemoved', 'Someone was removed from a project', ''],
+] as const;
+export type NotifyEvent = (typeof NOTIFY_EVENTS)[number][0];
+
+/** Accent colors an account can choose: name and fill. */
+export const ACCENTS: Record<string, string> = {
+  lamp: '#f4c14f', orange: '#f0914a', red: '#f0655c', pink: '#ee7fb4', violet: '#c77dee', grape: '#9b7bf5',
+  blue: '#6f9bf7', sky: '#5bb8e0', teal: '#4cc0b5', green: '#6cc070', olive: '#b3bb55', grey: '#b3b0be',
+};
+
+/** Black or white, whichever reads better on a fill. */
+export function onColor(hex: string): string {
+  const n = parseInt(hex.slice(1), 16);
+  const lin = (c: number) => { const v = c / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+  const l = 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
+  return l > 0.36 ? '#211e2b' : '#ffffff';
 }
 
 export const PROJECT_COLORS = [

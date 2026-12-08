@@ -5,7 +5,7 @@ import { newId, todayIn, addDays, type SettingsData } from '@todont/shared';
 import { bad } from '../env';
 import { interactiveOnly, requireAuth, type AppEnv } from '../auth/session';
 import { getVapid, pushToUser } from '../webpush';
-import { randomToken } from '../db';
+import { BUMP_SEQ, SEQ, randomToken } from '../db';
 
 export const misc = new Hono<AppEnv>();
 
@@ -66,6 +66,54 @@ misc.get('/stats', requireAuth(), async (c) => {
     out.push({ date: d, completed: byDay.get(d) ?? 0 });
   }
   return c.json({ today, days: out, byProject: [...byProject].map(([projectId, completed]) => ({ projectId, completed })) });
+});
+
+// ---- account pictures ----------------------------------------------------------
+
+const MAX_AVATAR = 256 * 1024;
+
+/** Set the account picture: raw image body, at most 256 kB. Clients shrink it first. */
+misc.put('/me/avatar', requireAuth(), async (c) => {
+  interactiveOnly(c);
+  const a = c.get('auth');
+  const mime = (c.req.header('content-type') ?? '').split(';')[0]!.trim();
+  if (!/^image\/(jpeg|png|webp)$/.test(mime)) bad('The picture must be a JPEG, PNG or WebP image', 415);
+  const data = await c.req.arrayBuffer();
+  if (!data.byteLength) bad('The picture is empty');
+  if (data.byteLength > MAX_AVATAR) bad('The picture can be at most 256 kB', 413);
+  const now = Date.now();
+  await c.env.DB.batch([
+    c.env.DB.prepare(BUMP_SEQ),
+    c.env.DB
+      .prepare('INSERT INTO avatars (userId, mime, data, updatedAt) VALUES (?1, ?2, ?3, ?4) ON CONFLICT (userId) DO UPDATE SET mime = excluded.mime, data = excluded.data, updatedAt = excluded.updatedAt')
+      .bind(a.userId, mime, data, now),
+    c.env.DB.prepare(`UPDATE users SET avatarAt = ?1, updatedAt = ?1, seq = ${SEQ} WHERE id = ?2`).bind(now, a.userId),
+  ]);
+  // Everyone sees everyone's picture.
+  c.executionCtx.waitUntil(c.env.HUB.get(c.env.HUB.idFromName('hub')).pokeAll().catch(() => {}));
+  return c.json({ ok: true, avatarAt: now });
+});
+
+misc.delete('/me/avatar', requireAuth(), async (c) => {
+  interactiveOnly(c);
+  const a = c.get('auth');
+  const now = Date.now();
+  await c.env.DB.batch([
+    c.env.DB.prepare(BUMP_SEQ),
+    c.env.DB.prepare('DELETE FROM avatars WHERE userId = ?1').bind(a.userId),
+    c.env.DB.prepare(`UPDATE users SET avatarAt = NULL, updatedAt = ?1, seq = ${SEQ} WHERE id = ?2`).bind(now, a.userId),
+  ]);
+  c.executionCtx.waitUntil(c.env.HUB.get(c.env.HUB.idFromName('hub')).pokeAll().catch(() => {}));
+  return c.json({ ok: true });
+});
+
+/** Anyone signed in can see anyone's picture. `?v=` is only there to defeat caches when it changes. */
+misc.get('/users/:id/avatar', requireAuth(), async (c) => {
+  const row = await c.env.DB.prepare('SELECT mime, data FROM avatars WHERE userId = ?1').bind(c.req.param('id')).first<{ mime: string; data: ArrayBuffer | number[] }>();
+  if (!row) bad('No picture', 404);
+  return new Response(new Uint8Array(row.data as ArrayBuffer), {
+    headers: { 'Content-Type': row.mime, 'Cache-Control': 'private, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' },
+  });
 });
 
 // ---- push --------------------------------------------------------------------

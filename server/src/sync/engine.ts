@@ -325,6 +325,7 @@ function putTask(tx: Tx, id: string, raw: Record<string, unknown>): void {
     tx.result.textChanged.push(['tasks', id]);
     tx.result.remindTasks.add(id);
     tx.log('task.added', projectId, id, t.title);
+    if (t.assigneeId && t.assigneeId !== tx.userId) tx.log('task.assigned', projectId, id, t.title, { assigneeId: t.assigneeId });
     return;
   }
 
@@ -377,7 +378,8 @@ function putTask(tx: Tx, id: string, raw: Record<string, unknown>): void {
       ...(t.title !== old.title ? { oldTitle: old.title } : {}),
       ...(t.dueDate !== old.dueDate || t.dueTime !== old.dueTime ? { dueDate: t.dueDate, dueTime: t.dueTime } : {}),
     });
-  } else if (t.assigneeId !== old.assigneeId && t.assigneeId) {
+  }
+  if (t.assigneeId !== old.assigneeId && t.assigneeId) {
     tx.log('task.assigned', t.projectId, id, t.title, { assigneeId: t.assigneeId });
   }
 }
@@ -458,6 +460,7 @@ function putProject(tx: Tx, id: string, raw: Record<string, unknown>): void {
       color: 'charcoal',
       description: '',
       view: 'list',
+      showCompleted: false,
       archivedAt: null,
       createdAt: tx.now,
       ...f,
@@ -477,7 +480,8 @@ function putProject(tx: Tx, id: string, raw: Record<string, unknown>): void {
       role: 'owner',
       sortOrder: Math.floor(order) + 1,
       favorite: false,
-      showCompleted: false,
+      notifyAdded: false,
+      notifyCompleted: false,
       joinedAt: tx.now,
     });
     tx.result.users.add(tx.userId);

@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { newId, zonedToUtc } from '@todont/shared';
+import { newId, todoistExportToChanges, zonedToUtc } from '@todont/shared';
 import { E, api, json, makeUser, put, rows, syncOps } from './helpers';
 import { encryptPush, getVapid } from '../src/webpush';
 import { b64url, fromB64url } from '../src/db';
 import { runReminders } from '../src/reminders';
-import { convertDue, todoistToChanges } from '../src/api/transfer';
+import * as workers from 'cloudflare:workers';
 import { calendarFeed, rrule } from '../src/ics';
 import { cleanUp, writeBackup } from '../src/housekeeping';
 import { tokenFromAddress } from '../src/email';
@@ -102,76 +102,118 @@ describe('push', () => {
   });
 });
 
-describe('Todoist import', () => {
-  it('converts due dates', () => {
-    expect(convertDue(null)).toEqual({ dueDate: null, dueTime: null, recurrence: null });
-    expect(convertDue({ date: '2026-12-24' })).toEqual({ dueDate: '2026-12-24', dueTime: null, recurrence: null });
-    expect(convertDue({ date: '2026-12-24T17:30:00.000000' })).toMatchObject({ dueDate: '2026-12-24', dueTime: '17:30' });
-    expect(convertDue({ date: '2026-12-24T16:30:00.000000Z', timezone: 'Europe/Berlin' })).toMatchObject({ dueDate: '2026-12-24', dueTime: '17:30' });
-    expect(convertDue({ date: '2026-12-07', string: 'every mon', is_recurring: true }).recurrence).toMatchObject({ freq: 'week', weekdays: [0] });
-    expect(convertDue({ date: '2026-12-07', string: 'jeden Montag', is_recurring: true }).recurrence).toBeNull();
-  });
-
-  it('imports an account through the API', async () => {
+describe('Todoist export import', () => {
+  it('imports a converted export through the ordinary import', async () => {
     const u = await makeUser('ave');
-    const sync = {
-      projects: [
-        { id: 'P0', name: 'Inbox', inbox_project: true, color: 'grey', child_order: 0 },
-        { id: 'P1', name: 'recipes', color: 'berry_red', view_style: 'list', child_order: 2, is_favorite: true },
-        { id: 'P2', name: 'why 2025', color: 'mint_green', view_style: 'board', child_order: 1 },
-        { id: 'P3', name: 'gone', is_deleted: true },
+    const header = 'TYPE,CONTENT,DESCRIPTION,ICON,IS_COLLAPSED,PRIORITY,INDENT,AUTHOR,RESPONSIBLE,DATE,DATE_LANG,TIMEZONE,DURATION,DURATION_UNIT,DEADLINE,DEADLINE_LANG,REMINDER_TYPE,REMINDER_OFFSET,REMINDER_DATE,REMINDER_DATE_LANG';
+    const { data } = todoistExportToChanges(
+      [
+        { name: 'recipes [6Vxf].csv', text: `${header}\nmeta,view_style=list,,,,,,,,,,,,,,,,,,\ntask,lasagna,[Easy Lasagna](https://x.example),,,4,1,ave (1),,,,,,,,,,,,\ntask,450g of mozz,,,,4,2,ave (1),,,,,,,,,,,,\n` },
+        { name: 'Inbox [6HQ2].csv', text: `${header}\ntask,call mum @family,,,,1,1,ave (1),,,,,,,,,,,,\n` },
       ],
-      sections: [{ id: 'S1', project_id: 'P2', name: 'things to pack', section_order: 1 }, { id: 'S2', project_id: 'P2', name: 'old', is_archived: true }],
-      items: [
-        { id: 'T1', project_id: 'P1', content: 'lasagna', description: '[Easy Lasagna](https://x.example)', priority: 4, child_order: 1, labels: ['food'], added_at: '2025-01-02T03:04:05Z' },
-        { id: 'T2', project_id: 'P1', parent_id: 'T1', content: '450g of mozz', priority: 1, child_order: 1 },
-        { id: 'T3', project_id: 'P2', section_id: 'S1', content: 'clothes pegs', priority: 1, child_order: 1 },
-        { id: 'T4', project_id: 'P0', content: 'water plants', priority: 2, child_order: 1, due: { date: '2026-12-10', string: 'every 3 days', is_recurring: true } },
-        { id: 'T5', project_id: 'P0', content: 'odd one', priority: 1, child_order: 2, due: { date: '2026-12-10', string: 'every 2nd workday', is_recurring: true }, duration: { amount: 45, unit: 'minute' }, deadline: { date: '2026-12-31' } },
-        { id: 'T6', project_id: 'P0', content: 'deleted', is_deleted: true },
-      ],
-      labels: [{ id: 'L1', name: 'food', color: 'orange', item_order: 1 }],
-      filters: [{ id: 'F1', name: 'urgent', query: 'p1 & today', color: 'red', item_order: 1 }],
-      notes: [{ id: 'N1', item_id: 'T1', content: 'tasty', posted_at: '2025-02-03T04:05:06Z' }, { id: 'N2', item_id: 'T3', content: '', file_attachment: { file_name: 'list.pdf', file_url: 'https://files.example/list.pdf' } }],
-      project_notes: [{ id: 'N3', project_id: 'P2', content: 'tickets booked' }],
-    };
-    const completed = { items: [{ id: 'T9', project_id: 'P1', content: 'cowboy pie', priority: 1, checked: true, completed_at: '2026-11-01T10:00:00Z' }], next_cursor: null };
-    const calls: string[] = [];
-    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
-      calls.push(`${init?.method ?? 'GET'} ${url.split('?')[0]}`);
-      if (new Headers(init?.headers).get('authorization') !== 'Bearer good') return new Response('no', { status: 401 });
-      if (url.endsWith('/sync')) return Response.json(sync);
-      // Only the newest window has anything in it.
-      return Response.json(calls.filter((c) => c.includes('completed')).length === 1 ? completed : { items: [] });
-    });
-    expect((await api(u, 'POST', '/api/import/todoist', { token: 'bad' })).status).toBe(422);
-    const res = await json(u, 'POST', '/api/import/todoist', { token: 'good', completedMonths: 6 });
-    expect(res).toEqual({
-      imported: { projects: 2, sections: 1, tasks: 6, labels: 1, filters: 1, comments: 3 },
-      completedHistoryComplete: true,
-      unreadRecurrences: 1,
-    });
-    expect(calls.filter((c) => c.includes('completed'))).toHaveLength(2);
+      '2026-12-08',
+    );
+    const res = await json(u, 'POST', '/api/import', { format: 'todont-export', version: 1, data });
+    expect(res.imported).toMatchObject({ projects: 1, tasks: 3 });
+    const recipes = await json(u, 'GET', '/api/v1/projects/recipes');
+    expect(recipes.tasks[0]).toMatchObject({ title: 'lasagna', description: '[Easy Lasagna](https://x.example)' });
+    expect(recipes.tasks[0].subtasks[0].title).toBe('450g of mozz');
+    // The export's Inbox lands in the account's own inbox.
+    expect((await json(u, 'GET', '/api/v1/projects/inbox')).tasks[0]).toMatchObject({ title: 'call mum', labels: ['family'], priority: 1 });
+    expect((await api(u, 'POST', '/api/import/todoist', { token: 'x' })).status).toBe(404);
+  });
+});
 
-    const names = (await json(u, 'GET', '/api/v1/projects')).projects.map((p: any) => [p.name, p.view, !!p.favorite]);
-    expect(names).toEqual([['Inbox', 'list', false], ['why 2025', 'board', false], ['recipes', 'list', true]]);
-    const recipes = await json(u, 'GET', '/api/v1/projects/recipes?completed=1');
-    const lasagna = recipes.tasks.find((t: any) => t.title === 'lasagna');
-    // Todoist's priority 4 is our p1.
-    expect(lasagna).toMatchObject({ priority: 1, labels: ['food'], description: '[Easy Lasagna](https://x.example)', comments: 1 });
-    expect(lasagna.subtasks[0]).toMatchObject({ title: '450g of mozz', priority: 4 });
-    expect(recipes.tasks.find((t: any) => t.title === 'cowboy pie').completed).toBe(true);
-    const camp = await json(u, 'GET', '/api/v1/projects/why%202025');
-    expect(camp.sections).toHaveLength(1);
-    expect(camp.sections[0].tasks[0].title).toBe('clothes pegs');
-    const inbox = await json(u, 'GET', '/api/v1/projects/inbox');
-    expect(inbox.tasks.map((t: any) => [t.title, t.recurring ?? null, t.durationMin ?? null, t.deadline ?? null])).toEqual([
-      ['water plants', 'every 3 days', null, null],
-      ['odd one (every 2nd workday)', null, 45, '2026-12-31'],
-    ]);
-    const stored = await rows<{ content: string }>("SELECT content FROM comments WHERE content LIKE '%list.pdf%'");
-    expect(stored[0]!.content).toBe('[list.pdf](https://files.example/list.pdf)');
-    void todoistToChanges;
+describe('event notifications', () => {
+  it('tells the right people, by their own choices', async () => {
+    const ave = await makeUser('ave');
+    const kiwi = await makeUser('kiwi');
+    const dx = await makeUser('dx');
+    const sent: { to: string; msg: any }[] = [];
+    const receivers = new Map<string, Awaited<ReturnType<typeof makeReceiver>>>();
+    for (const u of [ave, kiwi, dx]) {
+      const r = await makeReceiver();
+      r.target.endpoint = `https://push.example/${u.id}`;
+      receivers.set(r.target.endpoint, r);
+      await json(u, 'POST', '/api/push', { kind: 'webpush', ...r.target });
+    }
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+      const r = receivers.get(url)!;
+      sent.push({ to: url.split('/').pop()!, msg: JSON.parse(await r.decrypt(new Uint8Array(init.body as ArrayBuffer))) });
+      return new Response(null, { status: 201 });
+    });
+    const titlesFor = (u: { id: string }) => sent.filter((x) => x.to === u.id).map((x) => x.msg.title);
+    const { notifyEvents } = await import('../src/notify');
+    const { applyOps } = await import('../src/sync/engine');
+    const act = async (u: typeof ave, ...ops: any[]) => {
+      const r = await applyOps(E, u.id, ops.map((op, i) => ({ mid: i + 1, op })));
+      expect(r.rejected).toEqual([]);
+      return notifyEvents(E, u.id, r.activity);
+    };
+
+    const [p, t] = [newId(), newId()];
+    await act(ave, put('projects', p, { name: 'hamburg list' }));
+    for (const u of [kiwi, dx]) await json(ave, 'POST', `/api/projects/${p}/members`, { userId: u.id });
+    // Being added is itself announced, in the background.
+    await new Promise((r) => setTimeout(r, 50));
+    expect(titlesFor(dx)).toContain(`${ave.name} added you to hamburg list`);
+    sent.length = 0;
+
+    // Assigning tells the assignee, not the bystander, and never the actor.
+    await act(ave, put('tasks', t, { projectId: p, title: 'green tea', assigneeId: kiwi.id }));
+    expect(titlesFor(kiwi)).toEqual([`${ave.name} assigned you "green tea"`]);
+    expect(titlesFor(dx)).toEqual([]);
+    expect(titlesFor(ave)).toEqual([]);
+    expect(sent[0]!.msg).toMatchObject({ type: 'event', event: 'task.assigned', taskId: t, projectId: p, body: 'hamburg list' });
+
+    // Completing tells the creator; a comment tells creator and assignee.
+    sent.length = 0;
+    await act(kiwi, { op: 'complete', table: 'tasks', id: t, at: 5, today: '2026-12-08' });
+    expect(titlesFor(ave)).toEqual([`${kiwi.name} completed "green tea"`]);
+    expect(titlesFor(dx)).toEqual([]);
+    sent.length = 0;
+    await act(dx, put('comments', newId(), { taskId: t, content: 'which brand?' }));
+    expect(titlesFor(ave)).toEqual([`${dx.name} commented on "green tea"`]);
+    expect(titlesFor(kiwi)).toEqual([`${dx.name} commented on "green tea"`]);
+
+    // Switching a kind off in settings stops it; the per-project switch adds task-added notices.
+    sent.length = 0;
+    await act(ave, put('settings', ave.id, { data: { notify: { comments: false } } }));
+    await act(dx, put('members', `${p}:${dx.id}`, { notifyAdded: true }));
+    await act(kiwi, put('comments', newId(), { taskId: t, content: 'the usual' }), put('tasks', newId(), { projectId: p, title: 'popcorn' }));
+    expect(titlesFor(ave)).toEqual([]);
+    expect(titlesFor(dx)).toEqual([`${kiwi.name} commented on "green tea"`, `${kiwi.name} added "popcorn"`]);
+
+    // Membership changes reach the person concerned and the others.
+    sent.length = 0;
+    await json(ave, 'DELETE', `/api/projects/${p}/members/${dx.id}`);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(titlesFor(dx)).toEqual([`${ave.name} removed you from hamburg list`]);
+    expect(titlesFor(kiwi)).toEqual([`${ave.name} removed ${dx.name} from hamburg list`]);
+  });
+});
+
+describe('account pictures', () => {
+  it('stores a small picture and shows it to other accounts', async () => {
+    const ave = await makeUser('ave');
+    const kiwi = await makeUser('kiwi');
+    const png = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='), (c) => c.charCodeAt(0));
+    const send = (body: BodyInit, type: string) =>
+      (workers.exports as any).default.fetch(new Request('https://todont.test/api/me/avatar', { method: 'PUT', headers: { Authorization: `Bearer ${ave.token}`, 'Content-Type': type }, body }));
+    expect((await send('<svg/>', 'image/svg+xml')).status).toBe(415);
+    expect((await send(new Uint8Array(300_000), 'image/png')).status).toBe(413);
+    const ok = await send(png, 'image/png');
+    expect(ok.status).toBe(200);
+    const { avatarAt } = (await ok.json()) as { avatarAt: number };
+    const seen = await syncOps(kiwi);
+    expect(seen.changes.users!.find((u) => u.id === ave.id)!.avatarAt).toBe(avatarAt);
+    const got = await api(kiwi, 'GET', `/api/users/${ave.id}/avatar?v=${avatarAt}`);
+    expect(got.headers.get('content-type')).toBe('image/png');
+    expect(new Uint8Array(await got.arrayBuffer())).toEqual(png);
+    expect((await api(null, 'GET', `/api/users/${ave.id}/avatar`)).status).toBe(401);
+    await json(ave, 'DELETE', '/api/me/avatar');
+    expect((await api(kiwi, 'GET', `/api/users/${ave.id}/avatar`)).status).toBe(404);
+    expect((await syncOps(kiwi)).changes.users!.find((u) => u.id === ave.id)!.avatarAt).toBeNull();
   });
 });
 

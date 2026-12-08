@@ -6,7 +6,7 @@ import { bad, type Env } from '../env';
 import { BUMP_SEQ, SEQ } from '../db';
 import { requireAuth, type AppEnv } from '../auth/session';
 import { touchProject } from '../sync/engine';
-import { pokeProjects, pokeUsers } from '../notify';
+import { notifyEvents, pokeProjects, pokeUsers } from '../notify';
 
 export const share = new Hono<AppEnv>();
 share.use('/projects/*', requireAuth());
@@ -55,6 +55,7 @@ share.post('/projects/:id/members', async (c) => {
       .bind(now, a.userId, projectId, mine.name, JSON.stringify({ userId: user.id })),
   ]);
   c.executionCtx.waitUntil(pokeProjects(c.env, [projectId]));
+  c.executionCtx.waitUntil(notifyEvents(c.env, a.userId, [{ kind: 'member.added', projectId, taskId: null, title: mine.name, extra: { userId: user.id } }]).catch(() => 0));
   return c.json({ ok: true, userId: user.id, name: user.name });
 });
 
@@ -84,6 +85,11 @@ share.delete('/projects/:id/members/:userId', async (c) => {
       .bind(now, a.userId, projectId, mine.name, JSON.stringify({ userId: target })),
   ]);
   c.executionCtx.waitUntil(pokeProjects(c.env, [projectId], [target]));
+  if (target !== a.userId) {
+    c.executionCtx.waitUntil(notifyEvents(c.env, a.userId, [{ kind: 'member.removed', projectId, taskId: null, title: mine.name, extra: { userId: target } }]).catch(() => 0));
+  } else {
+    c.executionCtx.waitUntil(notifyEvents(c.env, a.userId, [{ kind: 'member.left', projectId, taskId: null, title: mine.name }]).catch(() => 0));
+  }
   return c.json({ ok: true });
 });
 

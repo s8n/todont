@@ -109,7 +109,9 @@ export async function sendPush(env: Env, target: PushTarget, message: unknown, s
 }
 
 export interface PushMessage {
-  type: 'reminder' | 'test';
+  /** 'event' is something another member did; `event` then names the activity kind. */
+  type: 'reminder' | 'test' | 'event';
+  event?: string;
   title: string;
   body: string;
   taskId?: string;
