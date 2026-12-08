@@ -128,6 +128,7 @@ kbd { color: var(--muted); border: 1px solid var(--line); border-radius: 4px; pa
 .btn:hover:not(:disabled) { background: var(--raised); }
 .btn-primary { background: var(--accent); color: var(--on-accent); border-color: transparent; font-weight: 650; }
 .btn-primary:hover:not(:disabled) { background: #ffd169; }
+.btn-primary:disabled { background: var(--raised); color: var(--muted); opacity: 1; }
 .btn-danger { background: var(--danger); color: #fff; border-color: transparent; font-weight: 650; }
 .btn-danger:hover:not(:disabled) { background: var(--danger); filter: brightness(1.08); }
 .btn-danger-quiet { color: var(--danger); }
@@ -184,7 +185,7 @@ input[type='checkbox'] { accent-color: var(--accent); width: 16px; height: 16px;
 }
 .main { display: flex; flex-direction: column; min-width: 0; height: 100%; position: relative; }
 .topbar { display: none; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line-soft); }
-.content { flex: 1; overflow: auto; padding: 36px 40px 120px; scroll-padding-bottom: 120px; }
+.content { flex: 1; overflow: auto; padding: 36px 48px 120px; scroll-padding-bottom: 120px; }
 .page { max-width: 780px; margin: 0 auto; }
 .content.is-wide .page, .page-calendar { max-width: none; }
 .scrim, .detail-scrim { display: none; }
@@ -258,18 +259,21 @@ input[type='checkbox'] { accent-color: var(--accent); width: 16px; height: 16px;
 .task-li { position: relative; }
 .task-li.is-dragging { opacity: 0.35; }
 .task {
-  display: flex; align-items: flex-start; gap: 8px; padding: 9px 4px 9px 0; border-bottom: 1px solid var(--line-soft);
+  display: flex; align-items: flex-start; gap: 8px; padding: 9px 4px 9px 8px; margin-left: -8px;
   position: relative; border-radius: 6px; cursor: pointer;
 }
+/* The divider is drawn inside the row's padding so it lines up with the section rule above. */
+.task::after { content: ''; position: absolute; left: 8px; right: 0; bottom: 0; height: 1px; background: var(--line-soft); }
+.task-card::after, .task.is-selected::after { display: none; }
 .task:focus-visible { outline-offset: -2px; }
 .task.is-selected { background: var(--accent-wash); }
 .task .grip {
-  position: absolute; left: -46px; top: 9px; width: 20px; height: 24px; display: grid; place-items: center;
+  position: absolute; left: -38px; top: 9px; width: 20px; height: 24px; display: grid; place-items: center;
   color: var(--muted); opacity: 0; cursor: grab; touch-action: none; border-radius: 5px;
 }
-.task-list.is-nested .task .grip { left: -22px; }
+.task-list.is-nested .task .grip { left: -14px; }
 .task:hover .grip, .task .grip:focus-visible { opacity: 1; }
-.task .twist { margin-left: -24px; position: absolute; left: 0; top: 9px; }
+.task .twist { margin-left: -24px; position: absolute; left: 8px; top: 9px; }
 .task-list.is-nested .task .twist { display: none; }
 .check {
   flex: none; width: 19px; height: 19px; margin-top: 2px; border-radius: 6px; border: 2px solid var(--p4);
@@ -300,7 +304,7 @@ button.check:hover svg { opacity: 0.8; }
 .meta.label::before { content: '@'; opacity: 0.7; }
 .meta.label { gap: 0; }
 .meta.project { margin-left: auto; }
-.meta.avatar { width: 18px; height: 18px; font-size: 10px; border-radius: 5px; }
+.meta.avatar { display: inline-grid; place-items: center; width: 18px; height: 18px; font-size: 10px; border-radius: 5px; gap: 0; }
 .task-actions { display: flex; opacity: 0; flex: none; margin: -3px 0; }
 .task:hover .task-actions, .task:focus-within .task-actions { opacity: 1; }
 .task-ghost {
@@ -358,7 +362,7 @@ button.check:hover svg { opacity: 0.8; }
 .column-add .add-section::before, .column-add .add-section::after { display: none; }
 .column-add .add-section-form { flex-direction: column; align-items: stretch; }
 .task-list.is-cards { display: grid; gap: 8px; min-height: 8px; }
-.task-card { background: var(--surface); border: 1px solid var(--line-soft); border-radius: var(--radius); padding: 10px 6px 10px 12px; }
+.task-card { background: var(--surface); border: 1px solid var(--line-soft); border-radius: var(--radius); padding: 10px 6px 10px 12px; margin-left: 0; }
 .task-card:hover { border-color: var(--line); }
 .task-card { touch-action: manipulation; }
 .task-card .grip { left: auto; right: 4px; top: auto; bottom: 4px; }
@@ -412,11 +416,14 @@ button.check:hover svg { opacity: 0.8; }
 .detail-value { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 7px; min-width: 0; }
 .detail-value:hover { background: var(--raised); }
 .detail-value > svg { color: var(--muted); flex: none; }
+.detail-value.is-unset { color: var(--muted); }
 .detail-value > svg.p1 { color: var(--p1); } .detail-value > svg.p2 { color: var(--p2); } .detail-value > svg.p3 { color: var(--p3); }
 .detail-reminders { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 8px; }
 .detail-section { display: grid; gap: 4px; }
 .detail-section > h2 { font-size: 15px; display: flex; gap: 8px; align-items: baseline; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
 .detail-section .task .twist, .detail-section .task .grip { display: none; }
+.detail-section .task { margin-left: 0; padding-left: 0; }
+.detail-section .task::after { left: 0; }
 .history { display: grid; gap: 6px; padding: 8px 0 0 22px; font-size: 13.5px; }
 .history li { display: flex; justify-content: space-between; gap: 12px; }
 .history time { color: var(--muted); white-space: nowrap; }
@@ -530,6 +537,7 @@ button.check:hover svg { opacity: 0.8; }
 .settings-body { display: grid; gap: 14px; max-width: 62ch; }
 .settings-body h2 { font-size: 16px; margin-top: 14px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
 .settings-body h2:first-child { margin-top: 0; }
+.settings-body > .btn, .settings-body > form > .btn { justify-self: start; }
 .shortcuts { border-collapse: collapse; }
 .shortcuts th { text-align: left; padding: 6px 20px 6px 0; font-weight: 400; white-space: nowrap; }
 .shortcuts td { padding: 6px 0; }
@@ -569,7 +577,6 @@ button.check:hover svg { opacity: 0.8; }
   .has-detail .fab { display: none; }
   .page-title h1 { font-size: 23px; }
   .section-head .twist { margin-left: -4px; }
-  .task { padding-left: 2px; }
   /* On a phone the collapse arrow sits at the right, and subtasks start under the parent's title. */
   .task .twist { position: static; margin: 0; order: 4; width: 30px; height: 30px; }
   .task .twist.is-empty { display: none; }

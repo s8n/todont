@@ -148,7 +148,7 @@ export function ActivityView() {
                   <span className="log-text">
                     <strong>{r.userId === d.me ? 'You' : (d.user(r.userId)?.name ?? 'Someone')}</strong> {verb}{' '}
                     {live ? <button className="link-button" onClick={() => openTask(r.taskId)}>{object}</button> : <span>{object}</span>}
-                    {!projectId && r.projectId && d.project(r.projectId) && <span className="muted"> in {d.project(r.projectId)!.name}</span>}
+                    {!projectId && r.projectId && !r.kind.startsWith('member.') && d.project(r.projectId) && <span className="muted"> in {d.project(r.projectId)!.name}</span>}
                   </span>
                   {r.kind === 'task.deleted' && r.taskDeletedAt && <button className="btn btn-quiet" onClick={() => restore(r)}>Restore</button>}
                 </li>

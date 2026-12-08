@@ -272,7 +272,7 @@ export function FiltersLabelsView() {
                 <Tag size={16} className="c-charcoal" />
                 <span>{n}</span>
                 <span className="count">{counts.get(n) ?? ''}</span>
-                <span className="muted">used by a shared project</span>
+                <span className="muted">only on tasks so far</span>
               </a>
             </li>
           ))}

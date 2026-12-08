@@ -116,11 +116,11 @@ function reminderLabel(r: { kind: string; at: string | null; minutesBefore: numb
   return `${m} minutes before`;
 }
 
-function Field({ icon, label, children, onClick, onClear }: { icon: React.ReactNode; label: string; children: React.ReactNode; onClick: (e: React.MouseEvent<HTMLButtonElement>) => void; onClear?: () => void }) {
+function Field({ icon, label, children, onClick, onClear, unset }: { icon: React.ReactNode; label: string; children: React.ReactNode; onClick: (e: React.MouseEvent<HTMLButtonElement>) => void; onClear?: () => void; unset?: boolean }) {
   return (
     <div className="detail-field">
       <span className="detail-label">{label}</span>
-      <button className="detail-value" onClick={onClick}>
+      <button className={`detail-value${unset ? ' is-unset' : ''}`} onClick={onClick}>
         {icon}
         <span className="grow">{children}</span>
       </button>
@@ -235,22 +235,23 @@ export function TaskDetail({ id }: { id: string }) {
         </div>
 
         <div className="detail-fields">
-          <Field icon={<CalendarDays size={15} />} label="Date" onClick={(e) => openDatePicker(e.currentTarget, dueOf(task), set)} onClear={task.dueDate ? () => set({ dueDate: null, dueTime: null, recurrence: null }) : undefined}>
+          <Field icon={<CalendarDays size={15} />} label="Date" unset={!task.dueDate} onClick={(e) => openDatePicker(e.currentTarget, dueOf(task), set)} onClear={task.dueDate ? () => set({ dueDate: null, dueTime: null, recurrence: null }) : undefined}>
             <span className={task.dueDate && task.dueDate < d.today && !task.completedAt ? 'is-overdue' : ''}>{due ?? 'No date'}</span>
             {task.recurrence && <span className="muted"> <Repeat size={12} /> {task.recurrence.text}</span>}
           </Field>
-          <Field icon={<Target size={15} />} label="Deadline" onClick={(e) => openDatePicker(e.currentTarget, { dueDate: task.deadline, dueTime: null, recurrence: null }, (v) => set({ deadline: v.dueDate }), true)} onClear={task.deadline ? () => set({ deadline: null }) : undefined}>
+          <Field icon={<Target size={15} />} label="Deadline" unset={!task.deadline} onClick={(e) => openDatePicker(e.currentTarget, { dueDate: task.deadline, dueTime: null, recurrence: null }, (v) => set({ deadline: v.dueDate }), true)} onClear={task.deadline ? () => set({ deadline: null }) : undefined}>
             {task.deadline ? formatDue(task.deadline, d.today) : 'None'}
           </Field>
-          <Field icon={<Flag size={15} className={`p${task.priority}`} fill={task.priority < 4 ? 'currentColor' : 'none'} />} label="Priority" onClick={(e) => openPriorityMenu(e.currentTarget, task.priority, (p) => set({ priority: p }))}>
+          <Field icon={<Flag size={15} className={`p${task.priority}`} fill={task.priority < 4 ? 'currentColor' : 'none'} />} label="Priority" unset={task.priority === 4} onClick={(e) => openPriorityMenu(e.currentTarget, task.priority, (p) => set({ priority: p }))}>
             {PRIORITY_NAMES[task.priority]}
           </Field>
-          <Field icon={<Tag size={15} />} label="Labels" onClick={(e) => openLabelPicker(e.currentTarget, task.labels, (labels) => set({ labels }))}>
+          <Field icon={<Tag size={15} />} label="Labels" unset={!task.labels.length} onClick={(e) => openLabelPicker(e.currentTarget, task.labels, (labels) => set({ labels }))}>
             {task.labels.length ? task.labels.join(', ') : 'None'}
           </Field>
           <Field
             icon={<Clock size={15} />}
             label="Duration"
+            unset={!task.durationMin}
             onClick={(e) =>
               openMenu(e.currentTarget, [15, 30, 45, 60, 90, 120, 240].map((m) => ({ label: m < 60 ? `${m} minutes` : `${m / 60} hour${m === 60 ? '' : 's'}`, checked: task.durationMin === m, onSelect: () => set({ durationMin: m }) })))
             }
@@ -259,7 +260,7 @@ export function TaskDetail({ id }: { id: string }) {
             {task.durationMin ? (task.durationMin < 60 ? `${task.durationMin} minutes` : `${+(task.durationMin / 60).toFixed(2)} hours`) : 'None'}
           </Field>
           {shared && (
-            <Field icon={<User size={15} />} label="Assignee" onClick={(e) => openMenu(e.currentTarget, assigneeItems(task.projectId, task.assigneeId, (assigneeId) => set({ assigneeId })))}>
+            <Field icon={<User size={15} />} label="Assignee" unset={!task.assigneeId} onClick={(e) => openMenu(e.currentTarget, assigneeItems(task.projectId, task.assigneeId, (assigneeId) => set({ assigneeId })))}>
               {d.user(task.assigneeId)?.name ?? 'Nobody'}
             </Field>
           )}
