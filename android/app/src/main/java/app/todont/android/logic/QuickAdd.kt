@@ -45,7 +45,7 @@ data class QuickAddResult(
     var durationMin: Int? = null,
     var assigneeId: String? = null,
     val reminders: MutableList<QuickAddReminder> = mutableListOf(),
-    /** Where each recognised piece sits in the input, for highlighting. */
+    /** Where each recognized piece sits in the input, for highlighting. */
     val spans: MutableList<Span> = mutableListOf(),
 )
 
@@ -196,7 +196,7 @@ fun parseQuickAdd(text: String, ctx: QuickAddContext): QuickAddResult {
         }
     }
 
-    // The title is whatever was not recognised.
+    // The title is whatever was not recognized.
     val title = StringBuilder()
     var at = 0
     res.spans.sortBy { it.start }

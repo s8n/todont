@@ -11,7 +11,7 @@ not whether they are wanted.
 
 - Tasks: create, edit, complete, uncomplete, delete, reorder by drag, move
   between sections and projects.
-- Projects: flat list with colours, open-task counts, a description, favourites
+- Projects: flat list with colors, open-task counts, a description, favorites
   pinned at the top, and archiving.
 - Inbox: a per-user project that new tasks land in by default.
 - Sections: collapsible, with counts and a per-section menu. Tasks can also sit
@@ -75,10 +75,10 @@ Natural-language entry in one line:
 - One-time recovery codes generated at sign-up.
 - Admin-minted reset links for other users.
 - Last resort: a CLI command that uses Cloudflare deploy access to mint an
-  enrolment link.
+  enrollment link.
 - Several domains per instance (for example a workers.dev address and a
   personal domain) share passkeys through WebAuthn Related Origin Requests.
-  Browsers without that support can enrol a passkey per domain.
+  Browsers without that support can enroll a passkey per domain.
 
 ### Self-hosting
 

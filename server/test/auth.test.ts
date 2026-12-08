@@ -168,7 +168,7 @@ describe('accounts', () => {
     expect(o.body.options.rpId).toBe('todont.test');
     expect((await second.login(aveKey, true)).status).toBe(200);
 
-    // One without it enrols a passkey for that domain instead.
+    // One without it enrolls a passkey for that domain instead.
     const o2 = await second.call('POST', '/api/auth/register/options', { related: false });
     expect(o2.body.options.rp.id).toBe('todont.example.workers.dev');
     const local = new Passkey();

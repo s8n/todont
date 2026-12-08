@@ -77,7 +77,7 @@ import app.todont.android.ui.theme.projectColor
 val LEVEL_INDENT = 30.dp
 
 /**
- * The rounded-square checkbox, coloured by priority. The box is drawn 10dp in
+ * The rounded-square checkbox, colored by priority. The box is drawn 10dp in
  * and 20dp wide inside a 40dp touch target, so the text beside it starts
  * exactly one [LEVEL_INDENT] after the box does.
  */

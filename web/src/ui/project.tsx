@@ -259,7 +259,7 @@ function EditProject({ project, close }: { project: Project; close: () => void }
       <h2>Edit project</h2>
       <label className="field"><span>Name</span><input value={name} onChange={(e) => setName(e.target.value)} autoFocus disabled={project.isInbox} /></label>
       <label className="field"><span>Description</span><textarea rows={3} value={description} onChange={(e) => setDescription(e.target.value)} /></label>
-      <div className="field"><span>Colour</span><ColorSwatches value={color} onChange={setColor} /></div>
+      <div className="field"><span>Color</span><ColorSwatches value={color} onChange={setColor} /></div>
       <div className="dialog-actions">
         <button type="button" className="btn" onClick={close}>Cancel</button>
         <button className="btn btn-primary">Save</button>
@@ -347,7 +347,7 @@ function projectMenu(project: Project, me: string, favorite: boolean, shared: bo
   if (project.isInbox) return [{ label: 'Activity', icon: <History size={16} />, onSelect: () => navigate(`/activity?project=${project.id}`) }];
   return [
     { label: 'Edit', icon: <Pencil size={16} />, onSelect: () => openDialog((c) => <EditProject project={project} close={c} />, { label: 'Edit project' }) },
-    { label: favorite ? 'Remove from favourites' : 'Add to favourites', icon: favorite ? <StarOff size={16} /> : <Star size={16} />, onSelect: () => setMembership(project.id, { favorite: !favorite }) },
+    { label: favorite ? 'Remove from favorites' : 'Add to favorites', icon: favorite ? <StarOff size={16} /> : <Star size={16} />, onSelect: () => setMembership(project.id, { favorite: !favorite }) },
     { label: 'Duplicate project', icon: <Copy size={16} />, onSelect: () => { const id = duplicateProject(project.id); if (id) navigate(`/project/${id}`); } },
     { label: 'Activity', icon: <History size={16} />, onSelect: () => navigate(`/activity?project=${project.id}`) },
     {

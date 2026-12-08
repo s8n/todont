@@ -1,4 +1,4 @@
-// Small pieces of JavaScript behaviour the ports depend on. The TypeScript
+// Small pieces of JavaScript behavior the ports depend on. The TypeScript
 // regexes are kept verbatim and translated here, so a port can be compared
 // with its source line by line.
 

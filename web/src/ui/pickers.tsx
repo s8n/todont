@@ -1,5 +1,5 @@
 // Small choosers used from several places: a date, a destination project,
-// labels, priority, colour.
+// labels, priority, color.
 
 import { useMemo, useRef, useState } from 'react';
 import { CalendarDays, CalendarX, ChevronLeft, ChevronRight, Flag, Hash, Inbox, Repeat, Sofa, Sun, Sunrise, X } from 'lucide-react';
@@ -186,7 +186,7 @@ function DestinationList({ title, onPick, close }: { title: string; onPick: (p: 
   const choose = (i: number) => {
     const r = rows[i];
     if (!r) return;
-    // Answer before closing: closing without an answer counts as cancelling.
+    // Answer before closing: closing without an answer counts as canceling.
     onPick(r.place);
     close();
   };
@@ -233,7 +233,7 @@ function DestinationList({ title, onPick, close }: { title: string; onPick: (p: 
   );
 }
 
-/** Ask where tasks should go. Resolves null when cancelled. */
+/** Ask where tasks should go. Resolves null when canceled. */
 export function pickDestination(title: string): Promise<Place | null> {
   return new Promise((resolve) => {
     let done = false;
@@ -253,7 +253,7 @@ export function pickDestination(title: string): Promise<Place | null> {
   });
 }
 
-// ---- labels, priority, colour ---------------------------------------------------
+// ---- labels, priority, color ---------------------------------------------------
 
 export function LabelPicker({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
   const d = useData();
@@ -322,7 +322,7 @@ export function openPriorityMenu(anchor: Element, current: number | null, onPick
 
 export function ColorSwatches({ value, onChange }: { value: string; onChange: (c: string) => void }) {
   return (
-    <div className="swatches" role="radiogroup" aria-label="Colour">
+    <div className="swatches" role="radiogroup" aria-label="Color">
       {PROJECT_COLORS.map((c) => (
         <button
           key={c}

@@ -385,7 +385,7 @@ auth.post('/auth/login/verify', async (c) => {
   return c.json({ ok: true, userId: cred.userId, token: s.token });
 });
 
-/** Trade a recovery code for a link that enrols a new passkey. */
+/** Trade a recovery code for a link that enrolls a new passkey. */
 auth.post('/auth/recover', async (c) => {
   const body = await c.req.json<{ name?: string; code?: string }>();
   const env = c.env;

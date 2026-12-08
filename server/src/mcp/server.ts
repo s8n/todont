@@ -283,12 +283,12 @@ const TOOLS: Tool[] = [
     name: 'update_project',
     title: 'Update a project',
     write: true,
-    description: 'Rename a project, change its colour, layout or description, archive or unarchive it, or mark it as a favourite.',
+    description: 'Rename a project, change its color, layout or description, archive or unarchive it, or mark it as a favorite.',
     input: {
       project: str('Project name or id.'),
-      name: str('New name.'), color: str('New colour.'),
+      name: str('New name.'), color: str('New color.'),
       view: { type: 'string', enum: ['list', 'board', 'calendar'] },
-      description: str('New description.'), archived: bool('Archive or unarchive.'), favorite: bool('Pin to favourites.'),
+      description: str('New description.'), archived: bool('Archive or unarchive.'), favorite: bool('Pin to favorites.'),
     },
     required: ['project'],
     async run(a, { env, ctx, w }) {
@@ -335,10 +335,10 @@ const TOOLS: Tool[] = [
     title: 'Create, change or delete a label',
     write: true,
     destructive: true,
-    description: 'action "save" creates the label if it does not exist, and can rename it (new_name) or recolour it; renaming updates every task that has it. "delete" removes it from every task. To put labels on a task, use update_task.',
+    description: 'action "save" creates the label if it does not exist, and can rename it (new_name) or recolor it; renaming updates every task that has it. "delete" removes it from every task. To put labels on a task, use update_task.',
     input: {
       action: { type: 'string', enum: ['save', 'delete'] },
-      name: str('Label name.'), new_name: str('Rename to this.'), color: str('Colour name.'),
+      name: str('Label name.'), new_name: str('Rename to this.'), color: str('Color name.'),
     },
     required: ['action', 'name'],
     async run(a, { env, ctx, w }) {

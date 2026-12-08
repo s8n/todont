@@ -3,7 +3,7 @@
 ## Quick Add
 
 When adding a task, the title is read for these markers. Whatever is
-recognised is tinted in the field and shown as a chip below it; remove the
+recognized is tinted in the field and shown as a chip below it; remove the
 chip to keep the text as part of the title.
 
 | Write | Meaning |

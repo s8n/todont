@@ -88,7 +88,7 @@ describe('duplicate', () => {
     const ops = duplicateOps(tasks[5]!, index, { ...target, projectId: 'recipes' }, opts);
     expect(ops[0]!.fields.assigneeId).toBe('kiwi');
   });
-  it('orders between neighbours', () => {
+  it('orders between neighbors', () => {
     expect(orderBetween(1, 2)).toBe(1.5);
     expect(orderBetween(undefined, 2)).toBe(1);
     expect(orderBetween(3, undefined)).toBe(4);

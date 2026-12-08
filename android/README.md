@@ -194,7 +194,7 @@ It is licensed under the SIL Open Font License; the text is in `licenses/`.
 
 ## What has not been tested
 
-- **Passkeys.** Sign-in, enrolment from an invite or reset link, first-time
+- **Passkeys.** Sign-in, enrollment from an invite or reset link, first-time
   setup, recovery and "add a passkey" are written against the documented API
   but have never run: they need a deployed server on a real domain and an app
   signed with a certificate that server lists.

@@ -52,7 +52,7 @@ export interface QuickAddResult {
   durationMin: number | null;
   assigneeId: string | null;
   reminders: QuickAddReminder[];
-  /** Where each recognised piece sits in the input, for highlighting. */
+  /** Where each recognized piece sits in the input, for highlighting. */
   spans: Span[];
 }
 
@@ -210,7 +210,7 @@ export function parseQuickAdd(text: string, ctx: QuickAddContext): QuickAddResul
     }
   }
 
-  // The title is whatever was not recognised.
+  // The title is whatever was not recognized.
   let title = '';
   let at = 0;
   for (const sp of [...res.spans].sort((a, b) => a.start - b.start)) {

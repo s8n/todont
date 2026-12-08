@@ -189,7 +189,7 @@ fun ProjectScreen(projectId: String, s: Snapshot, today: String) {
 
 /**
  * Work out what a drop means. A top-level task takes the section it was
- * dropped into and a position between its new neighbours; a subtask stays
+ * dropped into and a position between its new neighbors; a subtask stays
  * with its parent and only changes position among its siblings.
  */
 private fun dropped(ui: Ui, lines: List<Line>, at: Int) {
@@ -447,7 +447,7 @@ fun ProjectActions(project: Project, s: Snapshot) {
             HorizontalDivider()
             if (!project.isInbox) {
                 item("Edit project") { ui.sheet = Sheet.EditProject(project.id) }
-                item(if (member?.favorite == true) "Remove from favourites" else "Add to favourites") {
+                item(if (member?.favorite == true) "Remove from favorites" else "Add to favorites") {
                     ui.edit { ui.app.actions.updateMembership(project.id) { put("favorite", member?.favorite != true) } }
                 }
             }

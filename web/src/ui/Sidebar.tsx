@@ -32,7 +32,7 @@ function NewProject({ close }: { close: () => void }) {
     >
       <h2>New project</h2>
       <label className="field"><span>Name</span><input value={name} onChange={(e) => setName(e.target.value)} autoFocus placeholder="shopping list" /></label>
-      <div className="field"><span>Colour</span><ColorSwatches value={color} onChange={setColor} /></div>
+      <div className="field"><span>Color</span><ColorSwatches value={color} onChange={setColor} /></div>
       <div className="field">
         <span>Layout</span>
         <div className="segmented" role="group">
@@ -163,7 +163,7 @@ export function Sidebar({ page }: { page?: boolean }) {
         <div className="nav-group">
           <div className="nav-head-row">
             <button className="nav-head-btn" aria-expanded={favoritesOpen} onClick={() => setFavoritesOpen(!favoritesOpen)}>
-              <h2 className="nav-head">Favourites</h2>
+              <h2 className="nav-head">Favorites</h2>
             </button>
           </div>
           {favoritesOpen && favorites.map((p) => <ProjectItem key={p.id} project={p} active={isProject(p.id)} sortable={false} />)}

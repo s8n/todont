@@ -160,7 +160,7 @@ function FilterForm({ filter, close }: { filter?: Filter; close: () => void }) {
           </small>
         )}
       </label>
-      <div className="field"><span>Colour</span><ColorSwatches value={color} onChange={setColor} /></div>
+      <div className="field"><span>Color</span><ColorSwatches value={color} onChange={setColor} /></div>
       <div className="dialog-actions">
         <button type="button" className="btn" onClick={close}>Cancel</button>
         <button className="btn btn-primary" disabled={!name.trim() || !query.trim() || !!error}>{filter ? 'Save' : 'Add filter'}</button>
@@ -188,7 +188,7 @@ function LabelForm({ label, close }: { label?: Label; close: () => void }) {
         <input value={name} onChange={(e) => setName(e.target.value)} autoFocus placeholder="waiting" />
         {label && name.trim() !== label.name && <small className="muted">Renaming changes the label on every task that has it.</small>}
       </label>
-      <div className="field"><span>Colour</span><ColorSwatches value={color} onChange={setColor} /></div>
+      <div className="field"><span>Color</span><ColorSwatches value={color} onChange={setColor} /></div>
       <div className="dialog-actions">
         <button type="button" className="btn" onClick={close}>Cancel</button>
         <button className="btn btn-primary" disabled={!name.trim()}>{label ? 'Save' : 'Add label'}</button>
@@ -203,7 +203,7 @@ export const openLabelForm = (label?: Label) => openDialog((c) => <LabelForm lab
 function filterMenu(f: Filter): MenuItem[] {
   return [
     { label: 'Edit', icon: <Pencil size={16} />, onSelect: () => openFilterForm(f) },
-    { label: f.favorite ? 'Remove from favourites' : 'Add to favourites', icon: f.favorite ? <StarOff size={16} /> : <Star size={16} />, onSelect: () => saveFilter(f.id, { favorite: !f.favorite }) },
+    { label: f.favorite ? 'Remove from favorites' : 'Add to favorites', icon: f.favorite ? <StarOff size={16} /> : <Star size={16} />, onSelect: () => saveFilter(f.id, { favorite: !f.favorite }) },
     { label: 'Delete', icon: <Trash2 size={16} />, danger: true, onSelect: async () => { if (await confirm({ title: `Delete the filter "${f.name}"?`, body: 'Tasks are not affected.', action: 'Delete filter', danger: true })) { deleteFilter(f.id); navigate('/filters'); } } },
   ];
 }
@@ -211,7 +211,7 @@ function filterMenu(f: Filter): MenuItem[] {
 function labelMenu(l: Label): MenuItem[] {
   return [
     { label: 'Edit', icon: <Pencil size={16} />, onSelect: () => openLabelForm(l) },
-    { label: l.favorite ? 'Remove from favourites' : 'Add to favourites', icon: l.favorite ? <StarOff size={16} /> : <Star size={16} />, onSelect: () => saveLabel(l.id, { favorite: !l.favorite }) },
+    { label: l.favorite ? 'Remove from favorites' : 'Add to favorites', icon: l.favorite ? <StarOff size={16} /> : <Star size={16} />, onSelect: () => saveLabel(l.id, { favorite: !l.favorite }) },
     { label: 'Delete', icon: <Trash2 size={16} />, danger: true, onSelect: async () => { if (await confirm({ title: `Delete the label "${l.name}"?`, body: 'It is removed from every task that has it.', action: 'Delete label', danger: true })) { deleteLabel(l.id); navigate('/filters'); } } },
   ];
 }

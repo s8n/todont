@@ -23,7 +23,7 @@ sealed interface Screen {
     data object Today : Screen
     data object Upcoming : Screen
     data object Search : Screen
-    /** The fourth tab: account, search, filters, favourites and the project list. */
+    /** The fourth tab: account, search, filters, favorites and the project list. */
     data object Browse : Screen
     data object Filters : Screen
     data object Settings : Screen

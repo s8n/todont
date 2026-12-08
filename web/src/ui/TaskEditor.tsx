@@ -1,6 +1,6 @@
 // The inline editor for adding or editing a task. When adding, the title is
 // read as Quick Add text: "milk tomorrow #shopping list p2" fills in the date,
-// project and priority, and what was recognised is tinted in the field.
+// project and priority, and what was recognized is tinted in the field.
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CalendarDays, Flag, Hash, Inbox, Tag, User, X } from 'lucide-react';

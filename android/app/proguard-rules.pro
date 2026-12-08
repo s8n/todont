@@ -1,4 +1,4 @@
-# Rows and ops are (de)serialised by kotlinx.serialization, whose generated
+# Rows and ops are (de)serialized by kotlinx.serialization, whose generated
 # serializers are found by name.
 -keepattributes *Annotation*, InnerClasses
 -keep,includedescriptorclasses class app.todont.android.**$$serializer { *; }

@@ -16,7 +16,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-/** The local optimistic apply against the behaviour documented in PROTOCOL.md and server/src/sync/engine.ts. */
+/** The local optimistic apply against the behavior documented in PROTOCOL.md and server/src/sync/engine.ts. */
 class ApplyTest {
     private val me = "u1"
     private lateinit var t: Tables

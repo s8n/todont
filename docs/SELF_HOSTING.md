@@ -38,12 +38,12 @@ Options:
 A passkey belongs to one domain. The instance's passkey domain is fixed at
 first setup: the `--domain` you passed, otherwise the address the first
 account was created on. Changing it later invalidates every passkey, and
-everyone has to enrol again through reset links. If you plan to use your own
+everyone has to enroll again through reset links. If you plan to use your own
 domain, set it up before creating the first account.
 
 Other addresses of the same instance can use the same passkeys. Add them under
 Settings, Instance, Addresses (or set the `ORIGINS` variable). The server then
-lists them at `/.well-known/webauthn`, which Chrome, Edge and Safari honour. In
+lists them at `/.well-known/webauthn`, which Chrome, Edge and Safari honor. In
 a browser without that support, sign in on the secondary address once with a
 recovery code or reset link and add a passkey there; it is bound to that
 address.
@@ -78,7 +78,7 @@ In order of convenience:
    pnpm todont reset-link ave
    ```
 
-   This writes a one-time enrolment token straight into the database and
+   This writes a one-time enrollment token straight into the database and
    prints the link. It works even if every admin is locked out, which is why
    access to the Cloudflare account should be guarded like the data itself.
 

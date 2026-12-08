@@ -100,7 +100,7 @@ Conventions:
   (`YYYY-MM-DD`) with an optional local time (`HH:MM`); they have no zone.
 - `priority` 1 is the highest (p1); 4 is the default.
 - `tasks.labels` is a list of label names. The `labels` table only holds each
-  user's colours and ordering for those names. Label names have no spaces: the
+  user's colors and ordering for those names. Label names have no spaces: the
   server replaces whitespace in a label row's name with `_`.
 - `users` holds every account on the instance (id and name only), so that a
   project can be shared with any of them.

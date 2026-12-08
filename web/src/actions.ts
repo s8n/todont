@@ -54,7 +54,7 @@ export function addTask(input: NewTask, reminders: QuickAddResult['reminders'] =
   if (fields.sortOrder === undefined) fields.sortOrder = endOf(place);
   const ops: Op[] = [put('tasks', id, fields)];
   for (const r of reminders) ops.push(put('reminders', newId(), { taskId: id, ...r }));
-  // Labels typed for the first time get a row so they can be coloured later.
+  // Labels typed for the first time get a row so they can be colored later.
   const known = new Set(data().labels().map((l) => l.name));
   for (const name of input.labels ?? []) {
     if (!known.has(name)) ops.push(put('labels', newId(), { name, sortOrder: orderAfter(data().labels()) }));

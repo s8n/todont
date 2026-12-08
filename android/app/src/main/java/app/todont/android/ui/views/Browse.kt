@@ -131,7 +131,7 @@ fun BrowseScreen(s: Snapshot) {
         }
 
         if (favProjects.isNotEmpty() || favFilters.isNotEmpty() || favLabels.isNotEmpty()) {
-            GroupTitle("Favourites", favoritesOpen, { favoritesOpen = !favoritesOpen })
+            GroupTitle("Favorites", favoritesOpen, { favoritesOpen = !favoritesOpen })
             if (favoritesOpen) Group {
                 val total = favProjects.size + favFilters.size + favLabels.size
                 var i = 0

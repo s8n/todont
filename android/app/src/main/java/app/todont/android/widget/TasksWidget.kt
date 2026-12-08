@@ -76,7 +76,7 @@ import kotlinx.coroutines.launch
 private val SOURCE = stringPreferencesKey("source")
 private val TASK_ID = ActionParameters.Key<String>("taskId")
 
-// The app's own colours; a widget does not get the Compose theme.
+// The app's own colors; a widget does not get the Compose theme.
 private val Bg = ColorProvider(day = Color(0xFFFFFFFF), night = Color(0xFF25222F))
 private val Fg = ColorProvider(day = Color(0xFF211E2B), night = Color(0xFFECE9F2))
 private val Muted = ColorProvider(day = Color(0xFF6C6680), night = Color(0xFF9D97AE))

@@ -120,7 +120,7 @@ fun orderAfter(siblings: Iterable<Double>): Double {
     return floor(max) + 1
 }
 
-/** A sortOrder between two neighbours (either may be missing). */
+/** A sortOrder between two neighbors (either may be missing). */
 fun orderBetween(before: Double?, after: Double?): Double {
     if (before == null && after == null) return 1.0
     if (before == null) return after!! - 1

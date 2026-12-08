@@ -320,7 +320,7 @@ fun EditFilterDialog(filter: Filter?, onDismiss: () -> Unit) {
                 ColorPicker(color) { color = it }
                 if (filter != null) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { favorite = !favorite }) {
                     Checkbox(favorite, { favorite = it })
-                    Text("Show in favourites")
+                    Text("Show in favorites")
                 }
             }
         },
@@ -363,7 +363,7 @@ fun EditLabelDialog(label: Label?, onDismiss: () -> Unit) {
                 ColorPicker(color) { color = it }
                 if (label != null) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { favorite = !favorite }) {
                     Checkbox(favorite, { favorite = it })
-                    Text("Show in favourites")
+                    Text("Show in favorites")
                 }
             }
         },

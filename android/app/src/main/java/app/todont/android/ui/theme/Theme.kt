@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.todont.android.R
 
-/** Colours the Material scheme has no slot for. */
+/** Colors the Material scheme has no slot for. */
 @Immutable
 data class TodontColors(
     val dark: Boolean,

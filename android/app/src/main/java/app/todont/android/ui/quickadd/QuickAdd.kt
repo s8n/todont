@@ -71,7 +71,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-/** Tints the pieces Quick Add recognised, so it is plain what will become a date, a project or a label. */
+/** Tints the pieces Quick Add recognized, so it is plain what will become a date, a project or a label. */
 private class Highlighter(private val spans: List<Span>, private val colors: TodontColors) : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText {
         val out = buildAnnotatedString {

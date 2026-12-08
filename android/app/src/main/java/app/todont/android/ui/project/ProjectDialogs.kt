@@ -84,7 +84,7 @@ fun EditProjectDialog(project: Project?, onDismiss: () -> Unit) {
             Column {
                 OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(16.dp))
-                Text("Colour", style = MaterialTheme.typography.labelLarge, color = extra.muted)
+                Text("Color", style = MaterialTheme.typography.labelLarge, color = extra.muted)
                 Spacer(Modifier.height(6.dp))
                 ColorPicker(color) { color = it }
             }

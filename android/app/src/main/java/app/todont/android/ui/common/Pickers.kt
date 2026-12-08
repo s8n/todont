@@ -77,7 +77,7 @@ import app.todont.android.logic.weekday
 import app.todont.android.ui.theme.extra
 import app.todont.android.ui.theme.projectColor
 
-/** A filled button in the accent colour. */
+/** A filled button in the accent color. */
 @Composable
 fun AccentButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     Button(

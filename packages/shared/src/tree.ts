@@ -115,7 +115,7 @@ export function orderAfter(siblings: Iterable<{ sortOrder: number }>): number {
   return Math.floor(max) + 1;
 }
 
-/** A sortOrder between two neighbours (either may be missing). */
+/** A sortOrder between two neighbors (either may be missing). */
 export function orderBetween(before: number | undefined, after: number | undefined): number {
   if (before === undefined && after === undefined) return 1;
   if (before === undefined) return after! - 1;

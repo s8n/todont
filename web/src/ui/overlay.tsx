@@ -236,7 +236,7 @@ export function confirm(opts: { title: string; body?: string; action: string; da
   });
 }
 
-/** Ask for one line of text. Resolves null when cancelled. */
+/** Ask for one line of text. Resolves null when canceled. */
 export function prompt(opts: { title: string; label?: string; initial?: string; action: string; placeholder?: string }): Promise<string | null> {
   return new Promise((resolve) => {
     let answered = false;

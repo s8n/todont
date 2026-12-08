@@ -160,7 +160,7 @@ class Actions(private val repo: Repository, private val clock: () -> Long = Syst
     suspend fun deleteProject(id: String) = repo.submit(listOf(Op("del", "projects", id)))
     suspend fun leaveProject(id: String) = repo.submit(listOf(Op("del", "members", memberId(id, s.userId))))
 
-    /** This user's own view of a project: favourite, show completed, position in the sidebar. */
+    /** This user's own view of a project: favorite, show completed, position in the sidebar. */
     suspend fun updateMembership(projectId: String, build: JsonObjectBuilder.() -> Unit) =
         repo.submit(listOf(put("members", memberId(projectId, s.userId), build)))
 

@@ -19,7 +19,7 @@ fun signingValue(key: String): String? =
 android {
     namespace = "app.todont.android"
     // Current Compose and androidx releases refuse to build against 36; this
-    // only widens the API surface. Runtime behaviour follows targetSdk (36).
+    // only widens the API surface. Runtime behavior follows targetSdk (36).
     compileSdk {
         version = release(37) { minorApiLevel = 1 }
     }
