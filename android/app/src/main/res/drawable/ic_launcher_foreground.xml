@@ -1,9 +1,9 @@
+<!-- The web app's icon: an empty checkbox with a line struck through it.
+     Drawn inside the middle 66dp, which every launcher mask leaves visible. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#F4C14F"
-        android:pathData="M38,34h22a8,8 0,0 1,8 8v22a8,8 0,0 1,-8 8H38a8,8 0,0 1,-8 -8V42a8,8 0,0 1,8 -8z" />
-    <path android:strokeColor="#2A2206" android:strokeWidth="5" android:strokeLineCap="round" android:strokeLineJoin="round"
-        android:fillColor="#00000000" android:pathData="M39.5,53.5l7,7l13,-14.5" />
-    <path android:strokeColor="#F4C14F" android:strokeWidth="5" android:strokeLineCap="round"
-        android:pathData="M72,53h8" />
+    <path android:strokeColor="#F4C14F" android:strokeWidth="4.9" android:fillColor="#00000000"
+        android:pathData="M43.7,35h20.6a8.7,8.7 0,0 1,8.7 8.7v20.6a8.7,8.7 0,0 1,-8.7 8.7H43.7a8.7,8.7 0,0 1,-8.7 -8.7V43.7a8.7,8.7 0,0 1,8.7 -8.7z" />
+    <path android:strokeColor="#F4C14F" android:strokeWidth="4.9" android:strokeLineCap="round" android:fillColor="#00000000"
+        android:pathData="M29,60C42.3,53.2 64,60 79,49.4" />
 </vector>
