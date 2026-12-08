@@ -349,8 +349,12 @@ fun MenuDivider() {
 }
 
 /** "Add task" as the last row of a list: the plus sits under the checkboxes and the words under the task titles. */
+/** True inside an archived project, which is shown read-only: no rows for adding. */
+val LocalReadOnly = androidx.compose.runtime.staticCompositionLocalOf { false }
+
 @Composable
 fun AddTaskRow(label: String = "Add task", onClick: () -> Unit) {
+    if (LocalReadOnly.current) return
     Row(
         // The plus sits where a task's checkbox does.
         Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable(role = Role.Button, onClick = onClick).padding(start = 27.dp, end = 16.dp),

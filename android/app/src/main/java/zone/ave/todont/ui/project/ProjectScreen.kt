@@ -1,5 +1,8 @@
 package zone.ave.todont.ui.project
 
+import kotlinx.serialization.json.JsonNull
+import androidx.compose.runtime.CompositionLocalProvider
+import zone.ave.todont.ui.common.LocalReadOnly
 import zone.ave.todont.ui.common.itemMotion
 import zone.ave.todont.ui.theme.LocalMotion
 import androidx.compose.animation.core.snap
@@ -210,7 +213,31 @@ private fun buildLines(s: Snapshot, projectId: String, showCompleted: Boolean, l
 @Composable
 fun ProjectScreen(projectId: String, s: Snapshot, today: String) {
     val project = s.project(projectId) ?: return
+    if (project.archivedAt == null) return ProjectBody(projectId, s, today)
+    // Archived: readable, but nothing can be added or rearranged until it comes back.
     val ui = LocalUi.current
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 4.dp).clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainer).padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Outlined.Archive, null, Modifier.size(20.dp), tint = extra.muted)
+            Spacer(Modifier.width(12.dp))
+            Text("This project is archived. Unarchive it to add tasks to it.", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = extra.muted)
+            TextButton({ ui.edit { ui.app.actions.updateProject(project.id) { put("archivedAt", JsonNull) } } }) { Text("Unarchive") }
+        }
+        Box(Modifier.weight(1f)) {
+            CompositionLocalProvider(LocalReadOnly provides true) { ProjectBody(projectId, s, today) }
+        }
+    }
+}
+
+@Composable
+private fun ProjectBody(projectId: String, s: Snapshot, today: String) {
+    val project = s.project(projectId) ?: return
+    val ui = LocalUi.current
+    val readOnly = LocalReadOnly.current
     val showCompleted = project.showCompleted
     if (project.view == "board") {
         BoardView(project, s, today, showCompleted)
@@ -260,7 +287,8 @@ fun ProjectScreen(projectId: String, s: Snapshot, today: String) {
     LaunchedEffect(kind) { if (kind.isNotEmpty()) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
     val latestGuide by rememberUpdatedState(guide)
     val latest by rememberUpdatedState(s)
-    DisposableEffect(projectId) {
+    DisposableEffect(projectId, readOnly) {
+        if (readOnly) return@DisposableEffect onDispose {}
         ui.fabDropHandler = {
             val s = latest
             when (val t = latestGuide?.target) {
@@ -385,8 +413,8 @@ fun ProjectScreen(projectId: String, s: Snapshot, today: String) {
                             last = lines.getOrNull(index + 1) !is Line.Item,
                             depth = line.depth,
                             collapsed = line.collapsed,
-                            dragModifier = Modifier.pointerInput(line.key, ui.selecting) {
-                                if (ui.selecting) return@pointerInput
+                            dragModifier = Modifier.pointerInput(line.key, ui.selecting, readOnly) {
+                                if (ui.selecting || readOnly) return@pointerInput
                                 detectDragGesturesAfterLongPress(
                                     onDragStart = {
                                         hooks.start(line.key)
@@ -607,7 +635,7 @@ private fun SectionHeader(section: Section, count: Int) {
         }
     }
     // The rule under a section's name, as on the web.
-    HorizontalDivider(Modifier.padding(horizontal = ROW_MARGIN), color = MaterialTheme.colorScheme.outline)
+    HorizontalDivider(Modifier.padding(start = ROW_MARGIN, end = ROW_MARGIN, bottom = 8.dp), color = MaterialTheme.colorScheme.outline)
     }
 }
 

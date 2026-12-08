@@ -267,7 +267,9 @@ fun MainScreen(app: App, openTaskRequest: String?, openProjectRequest: String?, 
             floatingActionButton = {
                 // A board has "Add task" at the foot of every column, where the button would sit on top of it.
                 val board = screen is Screen.Project && s.project(screen.id)?.view == "board"
-                if (!ui.selecting && !board && screen != Screen.Settings && screen != Screen.Passkeys && screen !is Screen.Activity && screen != Screen.Projects) {
+                // An archived project is read-only, so there is nothing to add to it.
+                val archived = screen is Screen.Project && s.project(screen.id)?.archivedAt != null
+                if (!ui.selecting && !board && !archived && screen != Screen.Settings && screen != Screen.Passkeys && screen !is Screen.Activity && screen != Screen.Projects) {
                     // Where a list takes it, the button can also be dragged into the list to say where the new task goes.
                     val dropHandler = ui.fabDropHandler
                     var rest by remember { mutableStateOf(Rect.Zero) }

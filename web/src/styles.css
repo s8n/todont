@@ -287,7 +287,7 @@ input[type='checkbox'] { accent-color: var(--accent); width: 16px; height: 16px;
 .page-icon { color: var(--muted); flex: none; margin-right: 2px; }
 .page-desc { color: var(--muted); }
 .section { margin-bottom: 26px; }
-.section-head { display: flex; align-items: center; gap: 8px; padding: 4px 0 6px; border-bottom: 1px solid var(--line); min-height: 38px; }
+.section-head { display: flex; align-items: center; gap: 8px; padding: 4px 0 6px; border-bottom: 1px solid var(--line); min-height: 38px; margin-bottom: 8px; }
 .section-head h2 { font-size: 15px; font-weight: 700; }
 .section-head .twist { margin-left: -26px; }
 .section-head + p, .section > p.muted { margin-top: 12px; }

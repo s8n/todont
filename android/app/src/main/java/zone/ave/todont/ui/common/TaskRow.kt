@@ -329,7 +329,8 @@ fun GroupHeader(title: String, modifier: Modifier = Modifier, count: Int? = null
             Spacer(Modifier.weight(1f))
             action?.invoke()
         }
-        HorizontalDivider(Modifier.padding(horizontal = inset), color = MaterialTheme.colorScheme.outline)
+        // A little room below the rule, so the first row of the block below does not touch it.
+        HorizontalDivider(Modifier.padding(start = inset, end = inset, bottom = 8.dp), color = MaterialTheme.colorScheme.outline)
     }
 }
 
