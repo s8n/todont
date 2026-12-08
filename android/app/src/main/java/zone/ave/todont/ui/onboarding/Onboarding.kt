@@ -44,6 +44,7 @@ import zone.ave.todont.sync.ApiError
 import zone.ave.todont.sync.InstanceInfo
 import zone.ave.todont.sync.normalizeServerUrl
 import zone.ave.todont.sync.str
+import zone.ave.todont.ui.common.Wordmark
 import zone.ave.todont.ui.common.AccentButton
 import zone.ave.todont.ui.theme.extra
 import kotlinx.coroutines.launch
@@ -133,7 +134,7 @@ fun OnboardingScreen(app: App) {
         ) {
             Column(Modifier.widthIn(max = 440.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Spacer(Modifier.height(32.dp))
-                Text("todont", style = MaterialTheme.typography.displaySmall, color = extra.accentText)
+                Wordmark()
                 when (step) {
                     "server" -> {
                         Text("Where is your todont server?", style = MaterialTheme.typography.titleMedium)

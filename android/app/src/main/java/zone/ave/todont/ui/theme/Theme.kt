@@ -109,7 +109,7 @@ private fun face(weight: Int, italic: Boolean = false) = Font(
 )
 
 /** Atkinson Hyperlegible Next, bundled as a variable font (SIL OFL). */
-val Atkinson = FontFamily(face(400), face(500), face(600), face(700), face(400, true), face(600, true), face(700, true))
+val Atkinson = FontFamily(face(400), face(500), face(600), face(700), face(800), face(400, true), face(600, true), face(700, true))
 
 private fun style(size: Double, line: Int, weight: Int = 400) =
     TextStyle(fontFamily = Atkinson, fontSize = size.sp, lineHeight = line.sp, fontWeight = FontWeight(weight))
