@@ -88,7 +88,7 @@ function General() {
       <label className="field">
         <span>Theme</span>
         <select value={s.theme ?? 'system'} onChange={(e) => { set({ theme: e.target.value }); applyTheme(e.target.value, s.accent, s.animations); }}>
-          <option value="system">Match the device</option>
+          <option value="system">Match device</option>
           <option value="dark">Dark</option>
           <option value="amoled">Black (for OLED screens)</option>
           <option value="light">Light</option>
@@ -119,7 +119,7 @@ function General() {
           <option value="today">Today</option>
           <option value="inbox">Inbox</option>
           <option value="upcoming">Upcoming</option>
-          {d.projects().filter((p) => !p.archivedAt).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          {d.projects().filter((p) => !p.archivedAt).map((p) => <option key={p.id} value={p.id}>Project: {p.name}</option>)}
         </select>
       </label>
       <label className="field">
@@ -132,10 +132,7 @@ function General() {
       </label>
       <label className="check-row">
         <input type="checkbox" checked={s.animations !== false} onChange={(e) => { set({ animations: e.target.checked }); applyTheme(s.theme, s.accent, e.target.checked); }} />
-        <span>
-          Animate dialogs and menus
-          <small className="muted">Also the line drawn through a completed task. Applies on all your devices.</small>
-        </span>
+        <span>Show animations</span>
       </label>
       <label className="check-row">
         <input type="checkbox" checked={s.unfurl !== false} onChange={(e) => set({ unfurl: e.target.checked })} />
@@ -191,14 +188,14 @@ function Account() {
 
       <h2>Name</h2>
       <div className="row">
-        <span className="grow">{me.user.name}{me.user.isAdmin ? ' (admin)' : ''}</span>
+        <span className="grow">{me.user.name}</span>
         <button className="btn" onClick={async () => { const name = await prompt({ title: 'Change your name', initial: me.user.name, action: 'Save' }); if (name) await run(() => api('PATCH', '/api/me', { name }), 'Name changed'); }}>
           Change
         </button>
       </div>
 
       <h2>Passkeys</h2>
-      <p className="muted">A passkey signs you in with your fingerprint, face, device PIN or a security key. Keep more than one, on different devices, so losing a device doesn't lock you out.</p>
+      <p className="muted">Keeping multiple passkeys is highly recommended.</p>
       <ul className="rows">
         {me.passkeys.map((p) => (
           <li key={p.id}>
