@@ -189,7 +189,8 @@ export function CalendarLayout({ tasks, place }: { tasks: Task[]; place?: { proj
     byDay.set(t.dueDate, list);
   }
   for (const list of byDay.values()) list.sort((a, b) => (a.dueTime ?? '99') < (b.dueTime ?? '99') ? -1 : 1);
-  const undated = tasks.filter((t) => !t.dueDate && !t.completedAt && !t.parentId);
+  // Only a project's own calendar offers its undated tasks; across all projects that would be everything.
+  const undated = place ? tasks.filter((t) => !t.dueDate && !t.completedAt && !t.parentId) : [];
   const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   return (
     <div className="calendar">

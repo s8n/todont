@@ -186,8 +186,9 @@ function DestinationList({ title, onPick, close }: { title: string; onPick: (p: 
   const choose = (i: number) => {
     const r = rows[i];
     if (!r) return;
-    close();
+    // Answer before closing: closing without an answer counts as cancelling.
     onPick(r.place);
+    close();
   };
   return (
     <div className="dest">
