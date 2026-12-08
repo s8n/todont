@@ -569,11 +569,15 @@ button.check:hover svg { opacity: 0.8; }
   .page-title h1 { font-size: 23px; }
   .section-head .twist { margin-left: -4px; }
   .task { padding-left: 2px; }
-  .task .twist { position: static; margin: 0 -4px 0 -4px; }
+  /* On a phone the collapse arrow sits at the right, and subtasks start under the parent's title. */
+  .task .twist { position: static; margin: 0; order: 4; width: 30px; height: 30px; }
+  .task .twist.is-empty { display: none; }
+  .task .task-actions { order: 5; }
   .task .grip { display: none; }
   .task-actions { opacity: 1; }
   .task-actions .icon-btn:not(:last-child) { display: none; }
-  .task-list.is-nested { margin-left: 22px; }
+  .task-list.is-nested { margin-left: 27px; }
+  .task-list.is-nested + .add-task { margin-left: 27px; }
   .settings { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .settings-tabs { display: flex; overflow-x: auto; position: static; padding-bottom: 4px; }
   .settings-tabs a { white-space: nowrap; }

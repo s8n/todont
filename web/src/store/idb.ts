@@ -75,7 +75,11 @@ export function idbPersistence(userId: string): Persistence {
       });
     },
     async clear() {
+      // Close our connection first: a database with an open connection is not
+      // deleted, and the pending deletion would block the next sign-in from opening it.
+      const open = dbp;
       dbp = null;
+      (await open?.catch(() => null))?.close();
       await new Promise<void>((resolve) => {
         const r = indexedDB.deleteDatabase(name);
         r.onsuccess = r.onerror = r.onblocked = () => resolve();

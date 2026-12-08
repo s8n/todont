@@ -5,11 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "pnpm --filter @todont/web build && pnpm --filter @todont/server dev",
+    "dev:web": "pnpm --filter @todont/web dev",
     "build": "pnpm --filter @todont/web build",
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck",
-    "deploy": "pnpm --filter @todont/web build && pnpm --filter @todont/server run deploy",
-    "admin": "node scripts/admin.mjs"
+    "todont": "node scripts/todont.mjs"
   },
   "packageManager": "pnpm@12.16.1"
 }

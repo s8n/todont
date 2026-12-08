@@ -25,3 +25,8 @@ android/.kotlin/
 
 # local claude settings
 .claude/settings.local.json
+
+# deployment config and secrets written by "pnpm todont setup"
+server/wrangler.deploy.jsonc
+server/.secrets.deploy.json
+server/.restore.sql
