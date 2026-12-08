@@ -1,5 +1,8 @@
 package zone.ave.todont.ui.main
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import zone.ave.todont.ui.theme.LocalMotion
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.togetherWith
@@ -269,6 +272,17 @@ fun MainScreen(app: App, openTaskRequest: String?, openProjectRequest: String?, 
                     var rest by remember { mutableStateOf(Rect.Zero) }
                     val density = androidx.compose.ui.platform.LocalDensity.current
                     var dragged by remember { mutableStateOf(Offset.Zero) }
+                    Box {
+                    // While the button is out in the list, its resting place shows a cross: dropping it back there cancels.
+                    if (ui.fabDrag != null) {
+                        val over = ui.fabOverCancel
+                        Box(
+                            Modifier.matchParentSize().clip(RoundedCornerShape(16.dp))
+                                .background(if (over) extra.danger.copy(alpha = 0.18f) else extra.raised)
+                                .border(1.5.dp, if (over) extra.danger else extra.muted.copy(alpha = 0.5f), RoundedCornerShape(16.dp)),
+                            contentAlignment = Alignment.Center,
+                        ) { Icon(Icons.Outlined.Close, "Drop here to cancel", tint = if (over) extra.danger else extra.muted) }
+                    }
                     FloatingActionButton(
                         onClick = { ui.sheet = Sheet.QuickAdd((screen as? Screen.Project)?.id) },
                         containerColor = extra.accent, contentColor = extra.onAccent,
@@ -303,6 +317,7 @@ fun MainScreen(app: App, openTaskRequest: String?, openProjectRequest: String?, 
                     ) {
                         // Over its own corner the button shows a cross: letting go there cancels.
                         Icon(if (ui.fabOverCancel) Icons.Outlined.Close else Icons.Outlined.Add, if (ui.fabOverCancel) "Cancel" else "Add task")
+                    }
                     }
                 }
             },
