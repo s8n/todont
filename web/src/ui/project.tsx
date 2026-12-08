@@ -7,7 +7,7 @@ import {
   MoreHorizontal, Pencil, Star, StarOff, Trash2, Users,
 } from 'lucide-react';
 import { addDays, addMonths, parts, startOfWeek, weekday, ymd, type Project, type Section, type Task } from '@todont/shared';
-import { getMe, getStore, useData } from '../session';
+import { data, getMe, getStore, useData } from '../session';
 import {
   addComment, addSection, deleteComment, deleteProject, deleteSection, duplicateProject, leaveProject, setMembership, updateProject, updateSection,
   updateTask,
@@ -423,6 +423,15 @@ function projectMenu(project: Project, me: string, favorite: boolean, shared: bo
         }]
       : []),
   ];
+}
+
+/** Everything that can be done to a project, for a right-click on it in the sidebar. */
+export function projectContextMenu(project: Project): MenuItem[] {
+  const d = data();
+  const share: MenuItem[] = project.isInbox
+    ? []
+    : [{ label: 'Share…', icon: <Users size={16} />, onSelect: () => openDialog((c) => <ShareDialog project={project} close={c} />, { label: 'Share project' }) }];
+  return [...share, ...projectMenu(project, d.me, !!d.membership(project.id)?.favorite, d.isShared(project.id))];
 }
 
 export function ProjectView({ id }: { id: string }) {

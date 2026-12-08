@@ -86,7 +86,7 @@ function General() {
     <>
       <label className="field">
         <span>Theme</span>
-        <select value={s.theme ?? 'system'} onChange={(e) => { set({ theme: e.target.value }); applyTheme(e.target.value, s.accent); }}>
+        <select value={s.theme ?? 'system'} onChange={(e) => { set({ theme: e.target.value }); applyTheme(e.target.value, s.accent, s.animations); }}>
           <option value="system">Match the device</option>
           <option value="dark">Dark</option>
           <option value="amoled">Black (for OLED screens)</option>
@@ -106,7 +106,7 @@ function General() {
               title={name}
               className={`swatch${(s.accent ?? 'lamp') === name ? ' is-selected' : ''}`}
               style={{ background: fill }}
-              onClick={() => { set({ accent: name }); applyTheme(s.theme, name); }}
+              onClick={() => { set({ accent: name }); applyTheme(s.theme, name, s.animations); }}
             />
           ))}
         </div>
@@ -128,6 +128,13 @@ function General() {
           <option value={6}>Sunday</option>
           <option value={5}>Saturday</option>
         </select>
+      </label>
+      <label className="check-row">
+        <input type="checkbox" checked={s.animations !== false} onChange={(e) => { set({ animations: e.target.checked }); applyTheme(s.theme, s.accent, e.target.checked); }} />
+        <span>
+          Animate dialogs and menus
+          <small className="muted">Also the line drawn through a completed task. Applies on all your devices.</small>
+        </span>
       </label>
       <label className="check-row">
         <input type="checkbox" checked={s.unfurl !== false} onChange={(e) => set({ unfurl: e.target.checked })} />

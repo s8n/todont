@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  Activity, CalendarDays, CalendarRange, ChevronDown, CloudOff, Filter as FilterIcon, Hash, Inbox, LayoutGrid, LoaderCircle, LogOut, Plus,
+  Activity, CalendarDays, CalendarRange, ChevronDown, ChevronRight, CloudOff, Filter as FilterIcon, Hash, Inbox, LayoutGrid, LoaderCircle, LogOut, Plus,
   Search, Settings, Tag, TriangleAlert, Users,
 } from 'lucide-react';
 import { closestCenter, DndContext, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
@@ -14,6 +14,7 @@ import { openDialog, openMenu } from './overlay';
 import { ColorSwatches } from './pickers';
 import { openQuickAdd } from './QuickAdd';
 import { openPalette } from './Palette';
+import { projectContextMenu } from './project';
 import { Avatar } from './Avatar';
 
 function NewProject({ close }: { close: () => void }) {
@@ -74,6 +75,10 @@ function ProjectItem({ project, active, sortable }: { project: Project; active: 
       {...attributes}
       {...listeners}
       role="link"
+      onContextMenu={(e) => {
+        e.preventDefault();
+        openMenu({ x: e.clientX, y: e.clientY }, projectContextMenu(project));
+      }}
     >
       <span className="nav-icon"><Hash size={17} className={`c-${project.color}`} /></span>
       <span className="nav-label">{project.name}</span>
@@ -162,6 +167,7 @@ export function Sidebar({ page }: { page?: boolean }) {
           <div className="nav-head-row">
             <button className="nav-head-btn" aria-expanded={favoritesOpen} onClick={() => setFavoritesOpen(!favoritesOpen)}>
               <h2 className="nav-head">Favorites</h2>
+              {favoritesOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
             </button>
           </div>
           {favoritesOpen && favorites.map((p) => <ProjectItem key={p.id} project={p} active={isProject(p.id)} sortable={false} />)}
@@ -178,6 +184,7 @@ export function Sidebar({ page }: { page?: boolean }) {
         <div className="nav-head-row">
           <button className="nav-head-btn" aria-expanded={projectsOpen} onClick={() => setProjectsOpen(!projectsOpen)}>
             <h2 className="nav-head">My projects</h2>
+            {projectsOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
           </button>
           <button className="icon-btn" aria-label="New project" title="New project" onClick={() => openDialog((c) => <NewProject close={c} />, { label: 'New project' })}>
             <Plus size={16} />

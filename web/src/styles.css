@@ -237,7 +237,9 @@ input[type='checkbox'] { accent-color: var(--accent); width: 16px; height: 16px;
 .nav-shared { color: var(--muted); flex: none; }
 .nav-head { font-size: 13.5px; font-weight: 650; color: var(--muted); padding: 6px 8px; }
 .nav-head-row { display: flex; align-items: center; }
-.nav-head-btn { flex: 1; border-radius: 8px; }
+.nav-head-btn { flex: 1; border-radius: 8px; display: flex; align-items: center; gap: 2px; color: var(--muted); }
+.nav-head-btn .nav-head { padding-right: 4px; }
+.nav-head-btn:hover { color: var(--text); }
 .nav-empty { color: var(--muted); font-size: 13px; padding: 4px 8px; }
 .sidebar-foot { margin-top: auto; }
 .sync-note { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); padding: 6px 8px; }
@@ -507,6 +509,14 @@ button.check:hover svg { opacity: 0.8; }
 }
 .dialog { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); padding: 20px; width: min(460px, 100%); outline: none; }
 .dialog-wide { width: min(620px, 100%); padding: 0; overflow: hidden; }
+/* Dialogs and menus arrive with a short fade and rise; Settings can switch this off. */
+.dialog-backdrop { animation: fade-in 0.14s ease-out; }
+.dialog { animation: rise-in 0.18s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.popover { animation: fade-in 0.1s ease-out; }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes rise-in { from { opacity: 0; transform: translateY(10px) scale(0.985); } }
+:root[data-motion='off'] *, :root[data-motion='off'] *::before, :root[data-motion='off'] *::after { animation: none !important; transition: none !important; }
+:root[data-motion='off'] .wordmark path { stroke-dashoffset: 0; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 .confirm { display: grid; gap: 12px; }
 .confirm h2 { font-size: 18px; }

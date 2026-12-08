@@ -271,6 +271,8 @@ export interface SettingsData {
   /** Minutes before a timed task to remind automatically; null turns it off. Default 0. */
   autoReminder?: number | null;
   theme?: 'system' | 'dark' | 'light' | 'amoled';
+  /** Animate dialogs, menus and the completion strike-through. Default true. */
+  animations?: boolean;
   /** Accent color name from ACCENTS. Default 'lamp'. */
   accent?: string;
   /** Which events to be notified about; a missing key means on. See NOTIFY_EVENTS. */

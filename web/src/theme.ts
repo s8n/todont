@@ -4,10 +4,11 @@ const KEY = 'todont.look';
 
 /**
  * Apply the look: `theme` is 'dark', 'light', 'amoled', or 'system' to follow
- * the device; `accent` is a name from ACCENTS. Both are synced settings, and
+ * the device; `accent` is a name from ACCENTS; `animations` false turns motion
+ * off. All are synced settings, and
  * also remembered on this device so the right look shows before data loads.
  */
-export function applyTheme(theme: string | undefined, accent?: string): void {
+export function applyTheme(theme: string | undefined, accent?: string, animations?: boolean): void {
   const t = theme === 'dark' || theme === 'light' || theme === 'amoled' ? theme : null;
   const root = document.documentElement;
   if (t) root.dataset.theme = t;
@@ -15,8 +16,10 @@ export function applyTheme(theme: string | undefined, accent?: string): void {
   const fill = ACCENTS[accent ?? ''] ?? ACCENTS.lamp!;
   root.style.setProperty('--accent', fill);
   root.style.setProperty('--on-accent', onColor(fill));
+  if (animations === false) root.dataset.motion = 'off';
+  else delete root.dataset.motion;
   try {
-    localStorage.setItem(KEY, JSON.stringify({ theme: t, accent: accent ?? null }));
+    localStorage.setItem(KEY, JSON.stringify({ theme: t, accent: accent ?? null, animations: animations !== false }));
   } catch {
     // private browsing: the look still applies for this visit
   }
@@ -25,11 +28,11 @@ export function applyTheme(theme: string | undefined, accent?: string): void {
 }
 
 export function initTheme(): void {
-  let saved: { theme?: string | null; accent?: string | null } = {};
+  let saved: { theme?: string | null; accent?: string | null; animations?: boolean } = {};
   try {
     saved = JSON.parse(localStorage.getItem(KEY) ?? '{}');
   } catch {
     saved = {};
   }
-  applyTheme(saved.theme ?? undefined, saved.accent ?? undefined);
+  applyTheme(saved.theme ?? undefined, saved.accent ?? undefined, saved.animations);
 }

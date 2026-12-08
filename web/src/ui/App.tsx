@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { ArrowLeft, CalendarDays, CalendarRange, Inbox, Menu as MenuIcon, Plus } from 'lucide-react';
 import { useData, useSession } from '../session';
-import { getLocation, navigate, onLinkClick, openTask, useLocation } from '../router';
+import { getLocation, navigate, onLinkClick, openTask, useLocation, type Route } from '../router';
+import type { Data } from '../data';
 import { applyTheme } from '../theme';
 import { saveSettings } from '../actions';
 import { Sidebar } from './Sidebar';
@@ -23,6 +24,23 @@ const TABS = [
   { name: 'upcoming', label: 'Upcoming', icon: <CalendarRange size={22} /> },
   { name: 'browse', label: 'Browse', icon: <MenuIcon size={22} /> },
 ] as const;
+
+function titleOf(r: Route, d: Data): string {
+  switch (r.name) {
+    case 'inbox': return 'Inbox';
+    case 'today': return 'Today';
+    case 'upcoming': return 'Upcoming';
+    case 'browse': return 'Browse';
+    case 'filters': return 'Filters & Labels';
+    case 'activity': return 'Activity';
+    case 'search': return 'Search';
+    case 'settings': return 'Settings';
+    case 'project': return d.project(r.id)?.name ?? '';
+    case 'filter': return d.filter(r.id)?.name ?? '';
+    case 'label': return `@${r.label}`;
+    default: return '';
+  }
+}
 
 function typing(e: KeyboardEvent): boolean {
   const el = e.target as HTMLElement | null;
@@ -110,7 +128,13 @@ function Shell() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  useEffect(() => applyTheme(d.settings.theme, d.settings.accent), [d.settings.theme, d.settings.accent]);
+  useEffect(() => applyTheme(d.settings.theme, d.settings.accent, d.settings.animations), [d.settings.theme, d.settings.accent, d.settings.animations]);
+  // The tab title names what is open, then the instance: "shopping list | ave's todont".
+  const instanceName = useSession().instance?.name ?? 'todont';
+  const viewTitle = titleOf(loc.route, d);
+  useEffect(() => {
+    document.title = viewTitle ? `${viewTitle} | ${instanceName}` : instanceName;
+  }, [viewTitle, instanceName]);
   useEffect(() => {
     // The server needs the time zone for reminders; keep it in step with the device.
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
