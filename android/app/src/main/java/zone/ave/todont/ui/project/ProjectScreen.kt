@@ -565,31 +565,28 @@ private fun ProjectBody(projectId: String, s: Snapshot, today: String) {
             Spacer(Modifier.height(with(density) { reserve.toDp() }))
         }
     }
-    // The dragged task hangs under the guide, indented to the depth it would land at, so the line
-    // never crosses its title (which would read as done). Between sections it simply follows the finger.
+    // A held task or section is drawn as a narrower card with its top-left corner at the finger, so the
+    // rows around the finger stay visible and the guide line alone shows where it will land.
+    val cardWidth = with(density) { (extent.width * 0.72f).toDp() }
+    fun Density.cardAt(finger: Offset): IntOffset {
+        // The row draws its own 12dp side margin; the card's visible corner sits just left of the finger.
+        val left = (finger.x - (ROW_MARGIN + 12.dp).toPx()).coerceIn(0f, (extent.width - cardWidth.toPx()).coerceAtLeast(0f))
+        return IntOffset(left.roundToInt(), (finger.y + 4.dp.toPx()).roundToInt())
+    }
     if (m != null && m.travelled && from >= 0) {
         val item = lines[from] as Line.Item
-        val target = moveGuide?.target as? InsertTarget.Task
-        val spec = if (LocalMotion.current) spring<Float>(dampingRatio = 0.85f, stiffness = 900f) else snap()
-        val y by animateFloatAsState(moveGuide?.y ?: (m.finger.y - m.grab), spec, label = "card y")
-        val depth by animateFloatAsState((target?.depth ?: item.depth).toFloat(), spec, label = "card depth")
         TaskRow(
             item.task, s, today,
-            modifier = Modifier
-                .offset { IntOffset(0, (if (moveGuide != null) y + 3.dp.toPx() else m.finger.y - m.grab).roundToInt()) }
-                .padding(start = LEVEL_INDENT * depth.coerceAtLeast(0f)),
+            modifier = Modifier.offset { cardAt(m.finger) }.width(cardWidth),
             lifted = true,
             collapsed = item.collapsed,
         )
     }
-    // A dragged section hangs under the guide like a dragged task, folded to its title.
     if (ms != null && ms.travelled && sFrom >= 0) {
         val head = lines[sFrom] as Line.Head
-        val spec = if (LocalMotion.current) spring<Float>(dampingRatio = 0.85f, stiffness = 900f) else snap()
-        val y by animateFloatAsState(sectionGuide?.y ?: (ms.finger.y - ms.grab), spec, label = "section y")
         SectionTitle(
             head.section, head.count, collapsed = true, lifted = true,
-            modifier = Modifier.offset { IntOffset(0, (if (sectionGuide != null) y + 3.dp.toPx() else ms.finger.y - ms.grab).roundToInt()) },
+            modifier = Modifier.offset { cardAt(ms.finger) }.width(cardWidth),
         )
     }
     val shown = moveGuide ?: guide
