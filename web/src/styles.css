@@ -302,33 +302,32 @@ input[type='checkbox'] { accent-color: var(--accent); width: 16px; height: 16px;
 
 /* ---- tasks ------------------------------------------------------------------- */
 
-.task-list.is-nested { margin-left: 30px; }
+/* Rows sit on their own surface with a small gap between them; a subtask is indented inside its row,
+   so a task and its subtasks read as one column. --indent is set per breakpoint, --depth per row. */
+.task-list { --indent: 30px; }
 .task-li { position: relative; }
 .task-li.is-dragging { opacity: 0.35; }
 .task {
-  display: flex; align-items: flex-start; gap: 8px; padding: 9px 4px 9px 8px; margin-left: -8px;
-  position: relative; border-radius: 6px; cursor: pointer;
+  display: flex; align-items: flex-start; gap: 10px; padding: 12px 8px 12px calc(12px + var(--depth, 0) * var(--indent));
+  margin-bottom: 3px; position: relative; border-radius: 8px; cursor: pointer; background: var(--surface);
 }
-/* The divider is drawn inside the row's padding so it lines up with the section rule above. */
-.task::after { content: ''; position: absolute; left: 8px; right: 0; bottom: 0; height: 1px; background: var(--line-soft); }
-.task-card::after { display: none; }
+.task-card { padding-left: 12px; }
 .task.is-selected .task-actions { background: none; box-shadow: none; }
 .task-card.is-selected::before { inset: 0; border-radius: var(--radius); }
 .task:focus-visible { outline-offset: -2px; }
 .task { isolation: isolate; }
-.task.is-selected::before { content: ''; position: absolute; inset: 3px 0 4px; background: var(--accent-wash); border-radius: 7px; z-index: -1; }
+.task.is-selected::before { content: ''; position: absolute; inset: 0; background: var(--accent-wash); border-radius: inherit; z-index: -1; }
 /* The task open in the panel: a quiet raised band with an accent edge, distinct from a selection. */
-.task.is-open::before { content: ''; position: absolute; inset: 3px 0 4px; background: var(--raised); border-radius: 7px; z-index: -1; box-shadow: inset 3px 0 0 var(--accent); }
+.task.is-open::before { content: ''; position: absolute; inset: 0; background: var(--raised); border-radius: inherit; z-index: -1; box-shadow: inset 3px 0 0 var(--accent); }
 .task.is-open.is-selected::before { background: var(--accent-wash); }
 .task.is-open .task-actions { background: none; box-shadow: none; }
 .task-card.is-open::before { inset: 0; border-radius: var(--radius); }
 .task .grip {
-  position: absolute; left: -38px; top: 9px; width: 20px; height: 24px; display: grid; place-items: center;
+  position: absolute; left: -42px; top: 11px; width: 20px; height: 24px; display: grid; place-items: center;
   color: var(--muted); opacity: 0; cursor: grab; touch-action: none; border-radius: 5px;
 }
-.task-list.is-nested .task .grip { left: -14px; }
 .task:hover .grip, .task .grip:focus-visible { opacity: 1; }
-.task .twist { margin-left: -24px; position: absolute; left: 8px; top: 9px; }
+.task .twist { position: absolute; left: -21px; top: 12px; }
 .task-list.is-nested .task .twist { display: none; }
 .check {
   flex: none; width: 19px; height: 19px; margin-top: 2px; border-radius: 6px; border: 2px solid var(--p4);
@@ -372,7 +371,8 @@ button.check:hover svg { opacity: 0.8; }
 .add-task { display: flex; align-items: center; gap: 8px; color: var(--muted); padding: 8px 0; width: 100%; border-radius: 6px; }
 .add-task svg { color: var(--accent-text); }
 .add-task:hover { color: var(--accent-text); }
-.task-list.is-nested + .add-task { margin-left: 30px; }
+.task-list.is-nested + .add-task { padding-left: calc(12px + var(--depth, 0) * var(--indent)); }
+.add-task { padding-left: 12px; }
 
 .selection-bar {
   position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; gap: 6px; align-items: center;
@@ -734,8 +734,7 @@ button.check:hover svg { opacity: 0.8; }
   .task-actions { opacity: 1; position: static; background: none; box-shadow: none; flex: none; margin: -3px 0; }
   .task-card .task-actions { position: absolute; }
   .task-actions .icon-btn:not(:last-child) { display: none; }
-  .task-list.is-nested { margin-left: 27px; }
-  .task-list.is-nested + .add-task { margin-left: 27px; }
+  .task-list { --indent: 27px; }
   .settings { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .settings-tabs { display: flex; overflow-x: auto; position: static; padding-bottom: 4px; }
   .settings-tabs a { white-space: nowrap; }

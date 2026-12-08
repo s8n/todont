@@ -540,7 +540,7 @@ export function TaskList({ tasks, opts, depth = 0, containerId, place, adding, o
     </>
   );
   return (
-    <ul className={`task-list${depth ? ' is-nested' : ''}${opts.card ? ' is-cards' : ''}`}>
+    <ul className={`task-list${depth ? ' is-nested' : ''}${opts.card ? ' is-cards' : ''}`} style={{ '--depth': depth } as React.CSSProperties}>
       {opts.sortable ? <SortableContext items={open.map((t) => t.id)} strategy={verticalListSortingStrategy}>{body}</SortableContext> : body}
       {adding && place && (
         <li className="task-li">
