@@ -1,5 +1,9 @@
 package zone.ave.todont.ui.project
 
+import zone.ave.todont.ui.theme.LocalMotion
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -222,23 +226,32 @@ fun ProjectScreen(projectId: String, s: Snapshot, today: String) {
     var origin by remember { mutableStateOf(Offset.Zero) }
     var extent by remember { mutableStateOf(IntSize.Zero) }
     val tracker = remember { DepthTracker() }
+    val hold = remember { BoundaryHold() }
     val drag = ui.fabDrag
-    val guide: InsertGuide? = if (drag == null) null else with(density) {
-        // The guide sits above the finger, where it can be seen.
+    val guide: InsertGuide? = if (drag == null || ui.fabOverCancel) null.also { hold.current = -1 } else with(density) {
+        // The guide follows the finger itself; the button is drawn under it.
         val x = drag.x - origin.x
-        val y = drag.y - origin.y - 44.dp.toPx()
+        val y = drag.y - origin.y
         val items = listState.layoutInfo.visibleItemsInfo
         if (items.isEmpty() || x < 0 || x > extent.width || y < 0 || y > extent.height) null
         else {
+            // Hysteresis: the guide leaves its gap only once the finger is well past the middle of the
+            // neighboring row, so it doesn't flick between two gaps while the finger hovers near one.
+            val margin = 14.dp.toPx()
             var boundary = items.last().index + 1
             var at = items.last().offset + items.last().size
             for (item in items) {
-                if (y < item.offset + item.size / 2) { boundary = item.index; at = item.offset; break }
+                val mid = item.offset + item.size / 2f
+                val threshold = if (hold.current >= 0 && item.index < hold.current) mid - margin else if (hold.current >= 0) mid + margin else mid
+                if (y < threshold) { boundary = item.index; at = item.offset; break }
             }
-            val pastEnd = boundary >= lines.size && y > at + 28.dp.toPx()
-            val shift = tracker.shift(boundary, x, LEVEL_INDENT.toPx())
+            hold.current = boundary
+            val pastEnd = boundary >= lines.size && y > at + 36.dp.toPx()
+            // A level takes a little more than one indent of sideways travel, again so it doesn't jitter.
+            val step = LEVEL_INDENT.toPx() * 1.4f
+            val shift = tracker.shift(boundary, x, step)
             val target = insertTarget(lines.map { it.toInsertRow() }, boundary, shift, pastEnd)
-            if (target is InsertTarget.Task) (lines.getOrNull(boundary - 1) as? Line.Item)?.let { tracker.settle(target.depth - it.depth, x, LEVEL_INDENT.toPx()) }
+            if (target is InsertTarget.Task) (lines.getOrNull(boundary - 1) as? Line.Item)?.let { tracker.settle(target.depth - it.depth, x, step) }
             InsertGuide(target, if (pastEnd) at + 14.dp.toPx() else at.toFloat())
         }
     }
@@ -317,6 +330,9 @@ fun ProjectScreen(projectId: String, s: Snapshot, today: String) {
 
 private class InsertGuide(val target: InsertTarget, val y: Float)
 
+/** The gap the guide is in, remembered between frames for hysteresis; -1 while not dragging. */
+private class BoundaryHold { var current = -1 }
+
 /**
  * Turns sideways movement into levels. The count starts over at each new
  * place in the list, and never runs past what that place allows, so a small
@@ -351,24 +367,29 @@ private fun Line.toInsertRow(): InsertRow = when (this) {
 @Composable
 private fun InsertGuideLine(guide: InsertGuide) {
     val accent = extra.accent
-    when (val t = guide.target) {
+    // The line glides to its new place instead of jumping, which also makes each change easy to follow.
+    val motion = LocalMotion.current
+    val spec = if (motion) spring<Float>(dampingRatio = 0.85f, stiffness = 900f) else snap()
+    val y by animateFloatAsState(guide.y, spec, label = "guide y")
+    val depth by animateFloatAsState(((guide.target as? InsertTarget.Task)?.depth ?: 0).toFloat(), spec, label = "guide depth")
+    when (guide.target) {
         is InsertTarget.Task -> Box(
             Modifier.fillMaxSize().drawBehind {
                 // Starts where a checkbox of that depth starts: for a subtask, under the title of the row above.
-                val x = (16.dp + LEVEL_INDENT * t.depth).toPx()
-                drawCircle(accent, 4.dp.toPx(), Offset(x + 4.dp.toPx(), guide.y))
-                drawLine(accent, Offset(x + 4.dp.toPx(), guide.y), Offset(size.width - 16.dp.toPx(), guide.y), strokeWidth = 2.5.dp.toPx(), cap = StrokeCap.Round)
+                val x = 16.dp.toPx() + LEVEL_INDENT.toPx() * depth
+                drawCircle(accent, 4.dp.toPx(), Offset(x + 4.dp.toPx(), y))
+                drawLine(accent, Offset(x + 4.dp.toPx(), y), Offset(size.width - 16.dp.toPx(), y), strokeWidth = 2.5.dp.toPx(), cap = StrokeCap.Round)
             },
         )
         is InsertTarget.Section -> Box(
             Modifier.fillMaxSize().drawBehind {
-                drawLine(accent, Offset(16.dp.toPx(), guide.y), Offset(size.width - 16.dp.toPx(), guide.y), strokeWidth = 5.dp.toPx(), cap = StrokeCap.Round)
+                drawLine(accent, Offset(16.dp.toPx(), y), Offset(size.width - 16.dp.toPx(), y), strokeWidth = 5.dp.toPx(), cap = StrokeCap.Round)
             },
         ) {
             Text(
                 "Add section", style = MaterialTheme.typography.labelLarge, color = extra.onAccent,
                 modifier = Modifier.align(Alignment.TopCenter)
-                    .offset { IntOffset(0, (guide.y - 14.dp.toPx()).roundToInt()) }
+                    .offset { IntOffset(0, (y - 14.dp.toPx()).roundToInt()) }
                     .height(28.dp).clip(RoundedCornerShape(14.dp)).background(accent).padding(horizontal = 12.dp).wrapContentHeight(),
             )
         }

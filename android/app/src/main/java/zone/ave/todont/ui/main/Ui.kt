@@ -95,6 +95,9 @@ class Ui(val app: App, val scope: CoroutineScope, val snackbar: SnackbarHostStat
 
     /** While the add button is being dragged into a list: where the finger is, in root coordinates. */
     var fabDrag by mutableStateOf<Offset?>(null)
+    /** Around the add button's resting place: letting go in here adds nothing. Root coordinates. */
+    var fabCancelZone by mutableStateOf(androidx.compose.ui.geometry.Rect.Zero)
+    val fabOverCancel: Boolean get() = fabDrag?.let { fabCancelZone.contains(it) } == true
     /**
      * Set by a screen that lets the add button be dropped into its list; called
      * when the button is let go there. Null where the button can only be tapped.

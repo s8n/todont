@@ -257,13 +257,19 @@ fun MainScreen(app: App, openTaskRequest: String?, openProjectRequest: String?, 
                     // Where a list takes it, the button can also be dragged into the list to say where the new task goes.
                     val dropHandler = ui.fabDropHandler
                     var rest by remember { mutableStateOf(Rect.Zero) }
+                    val density = androidx.compose.ui.platform.LocalDensity.current
                     var dragged by remember { mutableStateOf(Offset.Zero) }
                     FloatingActionButton(
                         onClick = { ui.sheet = Sheet.QuickAdd((screen as? Screen.Project)?.id) },
                         containerColor = extra.accent, contentColor = extra.onAccent,
                         modifier = Modifier
                             // Measured before the offset, so this stays the place the button rests at.
-                            .onGloballyPositioned { rest = Rect(it.positionInRoot(), it.size.toSize()) }
+                            .onGloballyPositioned {
+                                rest = Rect(it.positionInRoot(), it.size.toSize())
+                                // Generous, and open toward the screen's corner: a thumb carried back roughly there means "never mind".
+                                val pad = with(density) { 40.dp.toPx() }
+                                ui.fabCancelZone = Rect(rest.left - pad, rest.top - pad, Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY)
+                            }
                             .offset { IntOffset(dragged.x.roundToInt(), dragged.y.roundToInt()) }
                             .pointerInput(dropHandler != null) {
                                 if (dropHandler == null) return@pointerInput
@@ -273,8 +279,7 @@ fun MainScreen(app: App, openTaskRequest: String?, openProjectRequest: String?, 
                                     onDragStart = { start = rest.topLeft + it },
                                     onDragEnd = {
                                         // Let go back on its resting place: nothing happens.
-                                        val at = ui.fabDrag
-                                        if (at != null && !rest.contains(at)) ui.fabDropHandler?.invoke()
+                                        if (ui.fabDrag != null && !ui.fabOverCancel) ui.fabDropHandler?.invoke()
                                         ui.fabDrag = null
                                         dragged = Offset.Zero
                                     },
@@ -285,7 +290,10 @@ fun MainScreen(app: App, openTaskRequest: String?, openProjectRequest: String?, 
                                     ui.fabDrag = start + dragged
                                 }
                             },
-                    ) { Icon(Icons.Outlined.Add, "Add task") }
+                    ) {
+                        // Over its own corner the button shows a cross: letting go there cancels.
+                        Icon(if (ui.fabOverCancel) Icons.Outlined.Close else Icons.Outlined.Add, if (ui.fabOverCancel) "Cancel" else "Add task")
+                    }
                 }
             },
         ) { padding ->
