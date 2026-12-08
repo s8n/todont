@@ -204,7 +204,7 @@ export function Sidebar({ page }: { page?: boolean }) {
             </SortableContext>
           </DndContext>
         )}
-        {projectsOpen && !projects.length && <p className="nav-empty">Projects keep related tasks together. Add your first one with the plus.</p>}
+        {projectsOpen && !projects.length && <p className="nav-empty">No projects yet. Add one with the plus.</p>}
       </div>
 
       <div className="sidebar-foot">

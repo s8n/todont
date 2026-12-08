@@ -18,8 +18,8 @@ tools 36. Point `ANDROID_HOME` at the SDK, or put `sdk.dir=…` in
 ./gradlew testDebugUnitTest    # JVM unit tests
 ```
 
-`compileSdk` is 37.1 because the current Compose and androidx releases refuse
-to compile against 36. `targetSdk` is 36, which is what decides how the app
+`compileSdk` is 37.1 because the Compose and androidx versions in
+`gradle/libs.versions.toml` do not compile against 36. `targetSdk` is 36, which is what decides how the app
 behaves at run time.
 
 Dependency versions are in `gradle/libs.versions.toml`.
@@ -64,8 +64,9 @@ The app then behaves as if it were offline. Release builds do not contain it.
 
 ## Signing a release
 
-Create a keystore once and keep it safe; the key is the app's identity, and
-passkeys are tied to it.
+Create a keystore once and keep it. The server only lets builds signed with a
+certificate it lists use its passkeys, so a build signed with a different key
+cannot sign in until its fingerprint is added (see below).
 
 ```
 keytool -genkeypair -v -keystore ~/todont-release.jks -alias todont \
@@ -114,12 +115,12 @@ builds that file from its `ANDROID_CERT_SHA256` setting.
    A debug build is signed with `~/.android/debug.keystore` (alias
    `androiddebugkey`, password `android`), which has its own fingerprint.
 
-2. Set it on the server. Colons are fine, and several fingerprints can be
-   given separated by commas (for example release and debug):
+2. Set it on the server: add it to `vars` in `server/wrangler.deploy.jsonc`
+   and run `pnpm todont deploy`. Colons are fine, and several fingerprints can
+   be given separated by commas (for example release and debug):
 
    ```
-   cd ../server
-   npx wrangler secret put ANDROID_CERT_SHA256
+   "vars": { "ANDROID_CERT_SHA256": "AA:BB:…" }
    ```
 
 3. Check that `https://<your rp id>/.well-known/assetlinks.json` lists the
@@ -149,11 +150,11 @@ time.
 - **Local alarms.** With no distributor, the app works out the next reminder
   from the reminders and timed tasks stored on the phone (following the
   "Automatic reminder" setting) and sets an exact alarm for it. This needs no
-  network at all.
+  network.
 
-The rule: push counts as active once the server has accepted the endpoint.
+Push counts as active once the server has accepted the endpoint.
 Until then, and whenever the distributor goes away or registration fails, the
-app uses local alarms. Settings → Reminders shows which one is active, lets
+app uses local alarms. Settings, Reminders shows which one is active, lets
 you pick a distributor when several are installed, and lets you choose local
 alarms even though a distributor exists.
 
@@ -161,8 +162,8 @@ A reminder notification has two buttons. Complete completes the task. Snooze
 1 hour adds an ordinary reminder an hour from now, which syncs like any other
 change, so it works in either mode.
 
-FCM (Google's push service) is deliberately not implemented. It may be added
-later as a third option.
+FCM (Google's push service) is not implemented; UnifiedPush was chosen first.
+It may be added later as a third option.
 
 ## Code layout
 
@@ -181,11 +182,11 @@ Before changing anything in `data/`:
 
 - Room stores two things: the rows as the server last sent them, and the
   outbox. What the screens show is those rows with the queued ops applied on
-  top, rebuilt after every sync. An op the server refuses therefore just stops having an
-  effect; nothing has to be rolled back.
+  top, rebuilt after every sync. An op the server refuses stops having an effect
+  after the next sync; nothing has to be rolled back.
 - `Apply.kt` mirrors `server/src/sync/engine.ts` handler by handler. A change
-  to the server's op semantics has to be made in both, and `E2eSyncTest` is
-  the test that notices when it was not.
+  to the server's op semantics has to be made in both. If it is made in only
+  one, `E2eSyncTest` fails.
 
 ## Typeface
 

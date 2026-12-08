@@ -174,7 +174,7 @@ fun DateSheet(initial: DueChoice, today: String, onDismiss: () -> Unit, onResult
                 supportingText = {
                     val msg = when {
                         text.isBlank() -> describeDue(choice, today)
-                        parsed == null -> "Not a date I understand"
+                        parsed == null -> "That doesn't read as a date"
                         else -> describeDue(DueChoice(parsed.date, parsed.time, parsed.recurrence), today)
                     }
                     Text(msg)

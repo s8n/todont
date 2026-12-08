@@ -346,7 +346,7 @@ function parseDue(w: World, due: string | null | undefined): DueFields | undefin
   const iso = /^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}))?/.exec(due.trim());
   if (iso && iso[0].length === due.trim().length) return { dueDate: iso[1]!, dueTime: iso[2] ?? null, recurrence: null };
   const m = parseDate(due, w.today);
-  if (!m || !m.date) bad(`"${due}" is not a date I understand`, 422);
+  if (!m || !m.date) bad(`"${due}" does not read as a date`, 422);
   return { dueDate: m.date, dueTime: m.time, recurrence: m.recurrence };
 }
 
@@ -354,7 +354,7 @@ function parseDay(w: World, text: string | null | undefined): string | null | un
   if (text === undefined) return undefined;
   if (text === null || !text.trim()) return null;
   const m = parseDate(text, w.today);
-  if (!m?.date) bad(`"${text}" is not a date I understand`, 422);
+  if (!m?.date) bad(`"${text}" does not read as a date`, 422);
   return m.date;
 }
 

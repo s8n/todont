@@ -30,13 +30,16 @@ Accounts use passkeys only. A session is a bearer token.
 `rpId` is the passkey identity domain. Other origins use the same passkeys
 through `/.well-known/webauthn` (related origins). The Android app is linked
 through `/.well-known/assetlinks.json`, which the server builds from the
-`ANDROID_CERT_SHA256` setting.
+`ANDROID_CERT_SHA256` variable.
 
 ### Login
 
-1. `POST /api/auth/login/options` with `{ "related": true }`. `related` says
-   whether the client can use the canonical `rpId` from where it is. Native
-   apps always send `true`. Returns `{ "challengeId", "options" }`, where
+1. `POST /api/auth/login/options` with `{ "related": true }`. A browser
+   sends `true` if it supports WebAuthn related origins
+   (`PublicKeyCredential.getClientCapabilities()` reports `relatedOrigins`) and
+   `false` otherwise; with `false` on a page outside the `rpId` domain, the
+   server uses that page's own domain as the RP ID. Native apps always send
+   `true`. Returns `{ "challengeId", "options" }`, where
    `options` is a WebAuthn `PublicKeyCredentialRequestOptionsJSON`.
 2. Run the WebAuthn ceremony with `options`.
 3. `POST /api/auth/login/verify` with
@@ -173,9 +176,9 @@ Response:
 
 Losing a project: the client receives its own `members` row with `deletedAt`
 set (the project was deleted, or the user was removed). It must then delete
-that project's project, section, task, comment and member rows locally, and
-its own reminders on those tasks; the server does not send tombstones for the
-rows the user can no longer see.
+the project row locally, together with that project's section, task, comment
+and member rows and the user's own reminders on those tasks. The server does
+not send tombstones for rows the user can no longer see.
 
 Gaining a project: all of its rows arrive in the next pull.
 
@@ -200,8 +203,8 @@ To reopen, `put` with `{ "completedAt": null }`.
 `restore` (tasks only) undoes a delete, bringing back the subtasks that were
 deleted in the same step.
 
-What the server does beyond storing the fields, which a client must mirror
-when applying an op locally:
+Some ops do more than store the fields. A client must mirror these effects
+when it applies an op locally:
 
 | Op | Effect |
 | --- | --- |

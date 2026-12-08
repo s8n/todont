@@ -97,7 +97,7 @@ function Setup({ instance }: { instance: InstanceInfo }) {
         <label className="field">
           <span>Setup token</span>
           <input name="token" required autoComplete="off" spellCheck={false} />
-          <small className="muted">The SETUP_TOKEN secret you chose when deploying. It proves this is your server.</small>
+          <small className="muted">The setup token that <code>pnpm todont setup</code> printed.</small>
         </label>
         {!passkeysAvailable() && <NoPasskeys />}
         {a.error && <p className="field-error" role="alert">{a.error}</p>}
@@ -259,7 +259,7 @@ export function SignedOut() {
     return (
       <Card>
         <h1>Can't reach the server</h1>
-        <p>Check your connection. Once you have signed in on this device, todont also opens without one.</p>
+        <p>Check your connection. Signing in needs one; after that todont also opens offline.</p>
         <button className="btn btn-primary btn-block" onClick={() => void boot()}>Try again</button>
       </Card>
     );

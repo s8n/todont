@@ -63,7 +63,7 @@ export function TodayView() {
       <section className="section">
         {overdue.length > 0 && <header className="section-head"><h2>Today</h2>{today.length > 0 && <span className="count">{today.length}</span>}</header>}
         <TaskList tasks={today} opts={CROSS} containerId="today" />
-        {!tasks.length && <Empty title="Nothing due today">Tasks with today's date show up here. Add one, or enjoy the quiet.</Empty>}
+        {!tasks.length && <Empty title="Nothing due today">Tasks with today's date show up here.</Empty>}
         <AddTask place={place} defaults={{ dueDate: d.today }} />
       </section>
     </div>
@@ -277,7 +277,7 @@ export function FiltersLabelsView() {
             </li>
           ))}
         </ul>
-        {!labels.length && !loose.length && <p className="muted">Labels group tasks across projects. Type @name while adding a task to create one.</p>}
+        {!labels.length && !loose.length && <p className="muted">No labels yet. Type @name while adding a task to create one.</p>}
       </section>
     </div>
   );

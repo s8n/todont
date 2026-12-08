@@ -86,7 +86,7 @@ fun TodayScreen(s: Snapshot, today: String) {
     val overdue = remember(all, today) { all.filter { it.dueDate != null && it.dueDate < today }.sortedWith(byDay) }
     val due = remember(all, today) { all.filter { it.dueDate == today }.sortedWith(byDay) }
     if (overdue.isEmpty() && due.isEmpty()) {
-        EmptyState("Nothing due today.", "Enjoy it, or tap + to add something.")
+        EmptyState("Nothing due today.", "Tap + to add a task.")
         return
     }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {

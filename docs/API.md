@@ -113,7 +113,7 @@ Each request has an `X-Todont-Signature` header: the HMAC-SHA256 of the raw
 body with the webhook's secret, in hex. A webhook that fails 50 times in a row
 is removed.
 
-## Everything else
+## Other endpoints
 
 The web and Android apps use the sync endpoint and a few others described in
 [PROTOCOL.md](PROTOCOL.md). They accept API tokens too.

@@ -43,7 +43,7 @@ domain, set it up before creating the first account.
 
 Other addresses of the same instance can use the same passkeys. Add them under
 Settings, Instance, Addresses (or set the `ORIGINS` variable). The server then
-lists them at `/.well-known/webauthn`, which Chrome, Edge and Safari honor. In
+lists them at `/.well-known/webauthn`, which Chrome, Edge and Safari read. In
 a browser without that support, sign in on the secondary address once with a
 recovery code or reset link and add a passkey there; it is bound to that
 address.
@@ -79,8 +79,9 @@ In order of convenience:
    ```
 
    This writes a one-time enrollment token straight into the database and
-   prints the link. It works even if every admin is locked out, which is why
-   access to the Cloudflare account should be guarded like the data itself.
+   prints the link. It works even if every admin is locked out. Anyone
+   with access to the Cloudflare account can therefore get into any todont
+   account, so protect that access.
 
 ## Attachments and backups
 
@@ -140,16 +141,15 @@ Mail to `add+<token>@your-domain` becomes a task in that user's Inbox.
 Reminders are sent as standard Web Push messages. Browsers receive them after
 "Turn on reminders here" in Settings, Notifications. The Android app registers
 through UnifiedPush if a distributor such as ntfy is installed, and otherwise
-schedules reminders on the phone itself. Nothing goes through Google's or any
-other third party's push service unless the browser or distributor you chose
-uses one. The server's push keys are generated on first use and stored in the
+schedules reminders on the phone itself. Each message goes to the push service of the browser
+or distributor you chose, and to no other third party. The server's push keys are generated on first use and stored in the
 database.
 
-## Limits to know about
+## Limits
 
 - The free plan allows 100,000 requests a day and 50 database queries per
-  request. Sync is built to stay within that: a push of hundreds of changes is
-  a handful of queries.
+  request. In the test suite a sync push of 300 changes takes fewer than 40
+  queries, so sync stays under the per-request limit.
 - Deleted rows are kept for 90 days so that devices can learn of the deletion.
   A device that has been offline longer fetches everything again.
 - Link titles are fetched from Cloudflare's network. Sites that block it, or

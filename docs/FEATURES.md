@@ -2,8 +2,8 @@
 
 todont is a self-hosted replacement for Todoist: a Cloudflare Workers backend
 for storage and sync, a website, a native Android app, and an MCP server with
-OAuth. This file is the agreed scope. Tiers say what order things are built in,
-not whether they are wanted.
+OAuth. This file lists what it does and what it leaves out. Everything listed is
+implemented unless marked otherwise; the tiers are priorities.
 
 ## Tier 1: core
 
@@ -24,8 +24,8 @@ not whether they are wanted.
 
 ### Duplicate and move
 
-This is the feature that motivated the project, so it is a first-class action
-on every client and in the MCP server.
+The project was started for this. It is available on every client and in the
+MCP server.
 
 - "Duplicate to…": pick a project and optionally a section; the task is
   deep-copied there with all nested subtasks, descriptions, labels and
@@ -73,8 +73,8 @@ Natural-language entry in one line:
 - Local accounts, passkeys only, invite links, no open sign-up.
 - Several passkeys per account, listed and revocable in settings.
 - One-time recovery codes generated at sign-up.
-- Admin-minted reset links for other users.
-- Last resort: a CLI command that uses Cloudflare deploy access to mint an
+- Reset links made by an admin for other users.
+- Last resort: with access to the Cloudflare account, a CLI command makes an
   enrollment link.
 - Several domains per instance (for example a workers.dev address and a
   personal domain) share passkeys through WebAuthn Related Origin Requests.
@@ -86,14 +86,15 @@ Natural-language entry in one line:
 - No third-party services required.
 - Single-file export and import.
 - Import from Todoist through its API: projects, sections, tasks, subtasks,
-  labels, comments and completed history.
+  labels, filters, comments, and tasks completed within a chosen period.
 
-## Tier 2: soon after
+## Tier 2
 
 - Recurring dates: `every monday`, `every 3 days`, `every! 2 weeks`
   (counted from the completion date).
-- Reminders: at a set time or relative to the due time, delivered as push
-  notifications. UnifiedPush on Android, Web Push in browsers. FCM is not
+- Reminders: at a set time or relative to the due time, delivered as
+  notifications. Web Push in browsers; on Android, UnifiedPush when a
+  distributor is installed and alarms set on the phone otherwise. FCM is not
   implemented but may be added later.
 - Filters: saved queries such as `p1 & today` or `@waiting & #work`.
 - Comments and attachments on tasks and projects. Files live in R2.
@@ -106,9 +107,10 @@ Natural-language entry in one line:
 - Web: keyboard shortcuts, command palette, installable PWA, multi-select
   bulk edits.
 
-## Tier 3: later or optional
+## Tier 3
 
-- Calendar layout with drag-to-reschedule.
+- Calendar layout with drag-to-reschedule (web only; the Android app shows a
+  calendar project as a list).
 - Calendar feed (ICS).
 - Project templates and duplicate project.
 - Email-to-task through Cloudflare Email Routing.

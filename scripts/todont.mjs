@@ -147,7 +147,7 @@ function setup() {
     const made = wrangler(['r2', 'bucket', 'create', bucket], { capture: true, allowFail: true });
     if (made.status !== 0 && !/already exists|already own/i.test(made.stdout + made.stderr)) {
       console.error(made.stdout, made.stderr);
-      fail('Could not create the R2 bucket. R2 has to be enabled on the Cloudflare account first (it needs a payment method, though the free allowance is generous).');
+      fail('Could not create the R2 bucket. R2 has to be enabled on the Cloudflare account first (it asks for a payment method; the free allowance is 10 GB).');
     }
     config.r2_buckets = [{ binding: 'FILES', bucket_name: bucket }];
   }
@@ -156,7 +156,7 @@ function setup() {
     // The custom domain is the instance's identity; workers.dev stays as a second address.
     config.vars.RP_ID = options.domain;
   }
-  writeFileSync(DEPLOY_CONFIG, `// Written by "pnpm todont setup". This file is yours: it is not tracked by git.\n${JSON.stringify(config, null, 2)}\n`);
+  writeFileSync(DEPLOY_CONFIG, `// Written by "pnpm todont setup". Git ignores this file, so edit it freely.\n${JSON.stringify(config, null, 2)}\n`);
   console.log(`Wrote ${DEPLOY_CONFIG}`);
 
   const token = randomBytes(18).toString('base64url');

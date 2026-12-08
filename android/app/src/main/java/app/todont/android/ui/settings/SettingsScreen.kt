@@ -153,7 +153,7 @@ fun SettingsScreen(s: Snapshot) {
             ) { dialog = "push" }
             Text(
                 if (distributors.isEmpty()) "No UnifiedPush distributor is installed, so reminders are set as alarms from the tasks stored on this phone. They work offline."
-                else "With UnifiedPush the server sends each reminder. Without it, reminders are alarms set from the tasks stored on this phone. Only one of the two is ever active.",
+                else "With UnifiedPush the server sends each reminder. Without it, reminders are alarms set from the tasks stored on this phone. Only one of the two is active at a time.",
                 style = MaterialTheme.typography.bodySmall, color = extra.muted, modifier = Modifier.padding(horizontal = 20.dp),
             )
             SettingRow("Automatic reminder", autoLabel(s.autoReminder)) { dialog = "auto" }
