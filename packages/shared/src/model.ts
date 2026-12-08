@@ -373,16 +373,21 @@ export type NotifyEvent = (typeof NOTIFY_EVENTS)[number][0];
 
 /** Accent colors an account can choose: name and fill. */
 export const ACCENTS: Record<string, string> = {
-  lamp: '#f4c14f', orange: '#f0914a', red: '#f0655c', pink: '#ee7fb4', violet: '#c77dee', grape: '#9b7bf5',
+  lamp: '#f4c14f', orange: '#f0914a', red: '#f16b63', pink: '#ee7fb4', violet: '#c77dee', grape: '#a082f6',
   blue: '#6f9bf7', sky: '#5bb8e0', teal: '#4cc0b5', green: '#6cc070', olive: '#b3bb55', grey: '#b3b0be',
 };
 
-/** Black or white, whichever reads better on a fill. */
+/**
+ * The text color to use on a fill: the dark ink or white, whichever contrasts
+ * more (WCAG 2 contrast ratio). Every accent in ACCENTS takes the dark ink at
+ * 5:1 or better; white would be under 3.3:1 on all of them.
+ */
 export function onColor(hex: string): string {
   const n = parseInt(hex.slice(1), 16);
   const lin = (c: number) => { const v = c / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
   const l = 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
-  return l > 0.36 ? '#211e2b' : '#ffffff';
+  const INK = 0.0144; // luminance of #211e2b
+  return (l + 0.05) / (INK + 0.05) >= 1.05 / (l + 0.05) ? '#211e2b' : '#ffffff';
 }
 
 export const PROJECT_COLORS = [

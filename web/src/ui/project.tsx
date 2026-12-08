@@ -3,13 +3,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { DndContext, PointerSensor, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core';
 import {
-  Archive, BellRing, CalendarDays, Download, Hash, Inbox, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Columns3, Copy, Eye, EyeOff, History, List, LogOut, MessageSquare,
+  Archive, BellRing, CalendarDays, Download, Hash, Inbox, Upload, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Columns3, Copy, Eye, EyeOff, History, List, LogOut, MessageSquare,
   MoreHorizontal, Pencil, Star, StarOff, Trash2, Users,
 } from 'lucide-react';
 import { addDays, addMonths, parts, startOfWeek, weekday, ymd, type Project, type Section, type Task } from '@todont/shared';
 import { data, getMe, getStore, useData } from '../session';
 import {
-  addComment, addSection, deleteComment, deleteProject, deleteSection, duplicateProject, leaveProject, setMembership, updateProject, updateSection,
+  addComment, addSection, deleteComment, deleteProject, deleteSection, duplicateProject, leaveProject, mergeIntoProject, setMembership, updateProject, updateSection,
   updateTask,
 } from '../actions';
 import { navigate, openTask } from '../router';
@@ -19,6 +19,7 @@ import { confirm, openDialog, openMenu, prompt, type MenuItem } from './overlay'
 import { ColorSwatches } from './pickers';
 import { InlineText, Markdown } from './markdown';
 import { toast } from './toasts';
+import { downloadTodoistCsv, readImportFile } from '../transfer';
 import { CommentBox, CommentList } from './comments';
 import { Avatar } from './Avatar';
 
@@ -364,6 +365,39 @@ function ProjectNotifications({ project, close }: { project: Project; close: () 
   );
 }
 
+/** Pick a file (our JSON, or Todoist's CSV or zip) and merge its project into this one. */
+function importInto(project: Project): void {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = '.json,.csv,.zip,application/json,text/csv,application/zip';
+  input.onchange = async () => {
+    const file = input.files?.[0];
+    if (!file) return;
+    try {
+      const { data: incoming, unreadDates } = await readImportFile(file, data().today);
+      const projects = (incoming.projects ?? []).filter((p) => !p.deletedAt);
+      const source = projects.length === 1 ? projects[0] : projects.find((p) => p.name.trim().toLowerCase() === project.name.trim().toLowerCase());
+      if (!source) {
+        throw new Error(
+          projects.length
+            ? `That file holds ${projects.length} projects and none is called "${project.name}". Choose a file with one project.`
+            : 'That file has no project in it.',
+        );
+      }
+      const r = mergeIntoProject(project.id, incoming, source.id);
+      const parts = [`Added ${r.added} task${r.added === 1 ? '' : 's'}`];
+      if (r.sections) parts.push(`${r.sections} section${r.sections === 1 ? '' : 's'}`);
+      let msg = parts.join(' and ') + '.';
+      if (r.skipped) msg += ` ${r.skipped} already here ${r.skipped === 1 ? 'was' : 'were'} left as ${r.skipped === 1 ? 'it is' : 'they are'}.`;
+      if (unreadDates) msg += ` ${unreadDates} date${unreadDates === 1 ? '' : 's'} couldn't be read; each is kept in its task's description.`;
+      toast(msg, { ms: 10000 });
+    } catch (e) {
+      toast((e as Error).message, { kind: 'error' });
+    }
+  };
+  input.click();
+}
+
 function projectMenu(project: Project, me: string, favorite: boolean, shared: boolean): MenuItem[] {
   const isOwner = project.ownerId === me;
   if (project.isInbox) return [{ label: 'Activity', icon: <History size={16} />, onSelect: () => navigate(`/activity?project=${project.id}`) }];
@@ -376,17 +410,17 @@ function projectMenu(project: Project, me: string, favorite: boolean, shared: bo
       ? [{ label: 'Notifications…', icon: <BellRing size={16} />, onSelect: () => openDialog((c) => <ProjectNotifications project={project} close={c} />, { label: 'Project notifications' }) }]
       : []),
     {
-      label: 'Save as template',
+      label: 'Export as JSON',
       icon: <Download size={16} />,
       onSelect: () => {
-        // A template is an export of this one project; import it under Settings to make a new project from it.
         const a = document.createElement('a');
         a.href = `/api/export?project=${project.id}`;
         a.download = '';
         a.click();
-        toast('Template downloaded. Import it under Settings, Import & export, to make a project from it.', { ms: 8000 });
       },
     },
+    { label: 'Export as Todoist CSV', icon: <Download size={16} />, onSelect: () => downloadTodoistCsv(data(), project.id) },
+    { label: 'Import into this project…', icon: <Upload size={16} />, onSelect: () => importInto(project) },
     'separator',
     {
       label: project.archivedAt ? 'Unarchive' : 'Archive',

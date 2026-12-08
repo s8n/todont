@@ -115,7 +115,12 @@ private val LightScheme: ColorScheme = lightColorScheme(
 fun accentColor(name: String?): Color = Color(0xFF000000 or (ACCENTS[name] ?: ACCENTS.getValue("lamp")).toLong())
 
 /** Dark ink or white, whichever reads better on a fill (model.ts onColor). */
-fun onColor(fill: Color): Color = if (fill.luminance() > 0.36f) OnAccentDark else Color.White
+fun onColor(fill: Color): Color {
+    // Whichever of the dark ink and white contrasts more (WCAG 2), as the web does.
+    val l = fill.luminance()
+    val ink = OnAccentDark.luminance()
+    return if ((l + 0.05f) / (ink + 0.05f) >= 1.05f / (l + 0.05f)) OnAccentDark else Color.White
+}
 
 private fun contrast(a: Color, b: Color): Float {
     val la = a.luminance() + 0.05f

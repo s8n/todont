@@ -194,3 +194,153 @@ export async function readZipText(buffer: ArrayBuffer, filter: (name: string) =>
   }
   return out;
 }
+
+// ---- writing -------------------------------------------------------------------
+
+const HEADER =
+  'TYPE,CONTENT,DESCRIPTION,ICON,IS_COLLAPSED,PRIORITY,INDENT,AUTHOR,RESPONSIBLE,DATE,DATE_LANG,TIMEZONE,DURATION,DURATION_UNIT,DEADLINE,DEADLINE_LANG,REMINDER_TYPE,REMINDER_OFFSET,REMINDER_DATE,REMINDER_DATE_LANG';
+const WIDTH = HEADER.split(',').length;
+
+function csvField(v: string): string {
+  return /[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+}
+
+/**
+ * One CSV per project, in the layout of Todoist's own export, so Todoist's
+ * "Import from CSV" (and this app's importer) can read it. Open tasks only:
+ * the format has no place for completed ones. Comments become note rows.
+ */
+export function changesToTodoistCsv(data: Changes): NamedText[] {
+  const live = <T extends { deletedAt?: number | null }>(rows: T[] | undefined) => (rows ?? []).filter((r) => !r.deletedAt);
+  const byOrder = (a: { sortOrder: number }, b: { sortOrder: number }) => a.sortOrder - b.sortOrder;
+  const tasks = live(data.tasks).filter((t) => !t.completedAt);
+  const comments = live(data.comments);
+  const used = new Set<string>();
+
+  return live(data.projects).map((project) => {
+    const lines: string[] = [HEADER];
+    const row = (cells: Record<string, string>) => {
+      const out = new Array<string>(WIDTH).fill('');
+      HEADER.split(',').forEach((key, i) => (out[i] = csvField(cells[key] ?? '')));
+      lines.push(out.join(','));
+    };
+    const blank = () => lines.push(new Array(WIDTH).fill('').join(','));
+    row({ TYPE: 'meta', CONTENT: `view_style=${project.view}` });
+    blank();
+
+    const mine = tasks.filter((t) => t.projectId === project.id);
+    const notes = (taskId: string | null) => {
+      for (const c of comments.filter((x) => (taskId ? x.taskId === taskId : x.projectId === project.id && !x.taskId))) {
+        if (c.content.trim()) row({ TYPE: 'note', CONTENT: c.content });
+      }
+    };
+    const writeTask = (t: (typeof mine)[number], indent: number) => {
+      const labels = (t.labels ?? []).map((l) => ` @${l}`).join('');
+      row({
+        TYPE: 'task',
+        CONTENT: t.title + labels,
+        DESCRIPTION: t.description ?? '',
+        IS_COLLAPSED: t.collapsed ? 'true' : '',
+        PRIORITY: String(t.priority ?? 4),
+        INDENT: String(indent),
+        DATE: t.recurrence?.text ?? (t.dueDate ? t.dueDate + (t.dueTime ? ` ${t.dueTime}` : '') : ''),
+        DATE_LANG: t.dueDate || t.recurrence ? 'en' : '',
+        DURATION: t.durationMin ? String(t.durationMin) : '',
+        DURATION_UNIT: t.durationMin ? 'minute' : '',
+        DEADLINE: t.deadline ?? '',
+        DEADLINE_LANG: t.deadline ? 'en' : '',
+      });
+      notes(t.id);
+      // Todoist nests four levels below a task; deeper ones are written at the deepest.
+      for (const child of mine.filter((x) => x.parentId === t.id).sort(byOrder)) writeTask(child, Math.min(indent + 1, 5));
+    };
+    const writeTop = (sectionId: string | null) => {
+      for (const t of mine.filter((x) => !x.parentId && (x.sectionId ?? null) === sectionId).sort(byOrder)) writeTask(t, 1);
+    };
+    notes(null);
+    writeTop(null);
+    for (const s of live(data.sections).filter((x) => x.projectId === project.id).sort(byOrder)) {
+      blank();
+      row({ TYPE: 'section', CONTENT: s.name, IS_COLLAPSED: s.collapsed ? 'true' : '' });
+      writeTop(s.id);
+    }
+    blank();
+
+    let name = (project.name.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'project').slice(0, 80);
+    for (let n = 2; used.has(name.toLowerCase()); n++) name = `${name.replace(/ \(\d+\)$/, '')} (${n})`;
+    used.add(name.toLowerCase());
+    return { name: `${name}.csv`, text: lines.join('\n') + '\n' };
+  });
+}
+
+let crcTable: Uint32Array | null = null;
+function crc32(bytes: Uint8Array): number {
+  if (!crcTable) {
+    crcTable = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+      crcTable[n] = c >>> 0;
+    }
+  }
+  let crc = 0xffffffff;
+  for (const b of bytes) crc = crcTable[(crc ^ b) & 0xff]! ^ (crc >>> 8);
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+/** A zip archive of text files, stored without compression (they are small, and it needs no library). */
+export function makeZip(files: NamedText[]): Uint8Array {
+  const enc = new TextEncoder();
+  const parts: Uint8Array[] = [];
+  const central: Uint8Array[] = [];
+  let offset = 0;
+  for (const f of files) {
+    const name = enc.encode(f.name);
+    const body = enc.encode(f.text);
+    const crc = crc32(body);
+    const head = (signature: number, extra: number) => {
+      const b = new Uint8Array(extra + name.length);
+      const v = new DataView(b.buffer);
+      v.setUint32(0, signature, true);
+      return { b, v };
+    };
+    // Shared fields of the local and central headers; bit 11 of the flags says names are UTF-8.
+    const common = (v: DataView, at: number) => {
+      v.setUint16(at, 20, true);
+      v.setUint16(at + 2, 0x0800, true);
+      v.setUint16(at + 4, 0, true);
+      v.setUint16(at + 6, 0, true);
+      v.setUint16(at + 8, 0x21, true); // 1 January 1980, the format's zero date
+      v.setUint32(at + 10, crc, true);
+      v.setUint32(at + 14, body.length, true);
+      v.setUint32(at + 18, body.length, true);
+      v.setUint16(at + 22, name.length, true);
+    };
+    const local = head(0x04034b50, 30);
+    common(local.v, 4);
+    local.b.set(name, 30);
+    const dir = head(0x02014b50, 46);
+    dir.v.setUint16(4, 20, true);
+    common(dir.v, 6);
+    dir.v.setUint32(42, offset, true);
+    dir.b.set(name, 46);
+    parts.push(local.b, body);
+    central.push(dir.b);
+    offset += local.b.length + body.length;
+  }
+  const dirSize = central.reduce((n, b) => n + b.length, 0);
+  const end = new Uint8Array(22);
+  const ev = new DataView(end.buffer);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(8, files.length, true);
+  ev.setUint16(10, files.length, true);
+  ev.setUint32(12, dirSize, true);
+  ev.setUint32(16, offset, true);
+  const out = new Uint8Array(offset + dirSize + 22);
+  let at = 0;
+  for (const b of [...parts, ...central, end]) {
+    out.set(b, at);
+    at += b.length;
+  }
+  return out;
+}

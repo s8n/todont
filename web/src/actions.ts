@@ -10,6 +10,7 @@ import {
   orderAfter,
   orderBetween,
   plainText,
+  type Changes,
   type Op,
   type PutOp,
   type QuickAddResult,
@@ -229,6 +230,85 @@ export function duplicateProject(id: string): string | null {
   }
   mutate(ops);
   return newProject;
+}
+
+export interface MergeResult {
+  added: number;
+  skipped: number;
+  sections: number;
+}
+
+/**
+ * Merge one project's worth of imported data into an existing project.
+ * Sections are matched by name. A task is skipped when an open task with the
+ * same name already sits in the same place (same section, same parent); its
+ * subtasks are still merged in below the existing one. Everything else is added
+ * at the end of where it belongs. Nothing already in the project is changed.
+ */
+export function mergeIntoProject(projectId: string, source: Changes, sourceProjectId: string): MergeResult {
+  const d = data();
+  const live = <T extends { deletedAt?: number | null }>(rows: T[] | undefined) => (rows ?? []).filter((r) => !r.deletedAt);
+  const byOrder = (a: { sortOrder: number }, b: { sortOrder: number }) => a.sortOrder - b.sortOrder;
+  const key = (s: string) => s.trim().toLowerCase();
+  const ops: Op[] = [];
+  const result: MergeResult = { added: 0, skipped: 0, sections: 0 };
+
+  const sectionIds = new Map<string | null, string | null>([[null, null]]);
+  const existingSections = d.sections(projectId);
+  let sectionOrder = orderAfter(existingSections);
+  for (const s of live(source.sections).filter((x) => x.projectId === sourceProjectId).sort(byOrder)) {
+    const match = existingSections.find((x) => key(x.name) === key(s.name));
+    if (match) sectionIds.set(s.id, match.id);
+    else {
+      const id = newId();
+      ops.push(put('sections', id, { projectId, name: s.name, sortOrder: sectionOrder++, collapsed: !!s.collapsed }));
+      sectionIds.set(s.id, id);
+      result.sections++;
+    }
+  }
+
+  const incoming = live(source.tasks).filter((t) => t.projectId === sourceProjectId && !t.completedAt);
+  const notes = live(source.comments);
+  const knownLabels = new Set(d.labels().map((l) => l.name));
+  let labelOrder = orderAfter(d.labels());
+  // `existing` is the open tasks already at the place being filled; null when that place is new.
+  const place = (tasks: typeof incoming, sectionId: string | null, parentId: string | null, existing: Task[] | null) => {
+    let order = existing ? orderAfter(existing) : 1;
+    for (const t of tasks.sort(byOrder)) {
+      const kids = incoming.filter((x) => x.parentId === t.id);
+      const match = existing?.find((x) => key(x.title) === key(t.title));
+      if (match) {
+        result.skipped++;
+        place(kids, sectionId, match.id, d.children(match.id).filter((x) => !x.completedAt));
+        continue;
+      }
+      const id = newId();
+      ops.push(put('tasks', id, {
+        projectId, sectionId, parentId, title: t.title, description: t.description ?? '', priority: t.priority ?? 4,
+        labels: t.labels ?? [], dueDate: t.dueDate ?? null, dueTime: t.dueTime ?? null, recurrence: t.recurrence ?? null,
+        deadline: t.deadline ?? null, durationMin: t.durationMin ?? null, collapsed: !!t.collapsed, sortOrder: order++,
+      }));
+      for (const name of t.labels ?? []) {
+        if (knownLabels.has(name)) continue;
+        knownLabels.add(name);
+        ops.push(put('labels', newId(), { name, sortOrder: labelOrder++ }));
+      }
+      for (const c of notes.filter((x) => x.taskId === t.id)) ops.push(put('comments', newId(), { taskId: id, content: c.content, attachment: null }));
+      result.added++;
+      place(kids, sectionId, id, null);
+    }
+  };
+  for (const [from, to] of sectionIds) {
+    const isNew = to !== null && !existingSections.some((x) => x.id === to);
+    place(
+      incoming.filter((t) => !t.parentId && (t.sectionId ?? null) === from),
+      to,
+      null,
+      isNew ? null : d.topLevel(projectId, to).filter((x) => !x.completedAt),
+    );
+  }
+  if (ops.length) mutate(ops);
+  return result;
 }
 
 export function addSection(projectId: string, name: string, sortOrder?: number): string {

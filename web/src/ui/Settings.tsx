@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDownUp, Bell, Copy, Settings as SettingsIcon, Keyboard, KeyRound, Plug, Server, SlidersHorizontal, Trash2, UserRound, Users } from 'lucide-react';
-import { ACCENTS, NOTIFY_EVENTS, readZipText, todoistExportToChanges, type NamedText } from '@todont/shared';
+import { ACCENTS, NOTIFY_EVENTS } from '@todont/shared';
+import { downloadTodoistZip, readImportFile } from '../transfer';
 import { api, get, post } from '../api';
 import { boot, getStore, refreshMe, useData, useSession } from '../session';
 import { saveSettings, updateProject } from '../actions';
@@ -186,7 +187,7 @@ function Account() {
         <button className="btn" disabled={busy} onClick={() => pictureRef.current?.click()}>Choose a picture</button>
         {hasPicture && <button className="btn btn-quiet" disabled={busy} onClick={() => run(async () => { await api('DELETE', '/api/me/avatar'); getStore().requestSync(); }, 'Picture removed')}>Remove</button>}
       </div>
-      <p className="muted small">Other people on this instance see it next to your name.</p>
+      <p className="muted small">Other people on this instance will be able to see it next to your name.</p>
 
       <h2>Name</h2>
       <div className="row">
@@ -247,10 +248,10 @@ function Account() {
         {others.map((s) => (
           <li key={s.id}>
             <span className="grow">
-              {s.name || (s.kind === 'app' ? 'Android app' : 'Browser')}{s.id === me.session.id ? ' (this one)' : ''}
+              {s.name || (s.kind === 'app' ? 'Android app' : 'Browser')}{s.id === me.session.id ? ' (current session)' : ''}
               <small className="muted">Signed in {date(s.createdAt)}, last active {date(s.lastUsedAt)}</small>
             </span>
-            {s.id !== me.session.id && <button className="btn btn-quiet" onClick={() => run(() => api('DELETE', `/api/auth/sessions/${s.id}`), 'Signed out that device')}>Sign out</button>}
+            {s.id !== me.session.id && <button className="btn btn-quiet btn-danger-quiet" onClick={() => run(() => api('DELETE', `/api/auth/sessions/${s.id}`), 'Signed out that device')}>Sign out</button>}
           </li>
         ))}
       </ul>
@@ -289,7 +290,7 @@ function Notifications() {
       const { publicKey } = await get('/api/push/key');
       const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlKey(publicKey) as BufferSource });
       await post('/api/push', { kind: 'webpush', endpoint: sub.endpoint, p256dh: b64url(sub.getKey('p256dh')), auth: b64url(sub.getKey('auth')) });
-      toast('Reminders will show up on this device');
+      toast('Notifications are on in this browser');
     } catch (e) {
       toast((e as Error).message, { kind: 'error' });
     }
@@ -310,19 +311,19 @@ function Notifications() {
   const auto = d.settings.autoReminder === undefined ? 0 : d.settings.autoReminder;
   return (
     <>
-      <h2>On this device</h2>
+      <h2>This browser</h2>
       {!supported && <p className="muted">This browser can't receive push notifications. On a phone, add todont to the home screen first; the Android app has its own notifications.</p>}
       {supported && state === 'blocked' && <p className="field-error">Notifications are blocked for this site. Allow them in the browser's site settings, then come back.</p>}
-      {supported && state === 'off' && <button className="btn btn-primary" disabled={busy} onClick={enable}>Turn on reminders here</button>}
+      {supported && state === 'off' && <button className="btn btn-primary" disabled={busy} onClick={enable}>Turn on notifications in this browser</button>}
       {supported && state === 'on' && (
         <div className="row">
-          <span className="grow">Reminders are on for this browser.</span>
+          <span className="grow">Notifications are on in this browser.</span>
           <button className="btn" disabled={busy} onClick={() => attempt(async () => { const r = await post('/api/push/test'); if (!r.sent) throw new Error('No device accepted the test message.'); }, 'Test sent')}>Send a test</button>
           <button className="btn" disabled={busy} onClick={disable}>Turn off</button>
         </div>
       )}
-      <h2>What to notify you about</h2>
-      <p className="muted">These apply to your account, on every device where reminders are turned on. You are never notified about your own actions.</p>
+      <h2>Notification settings</h2>
+      <p className="muted">These settings are account-wide.</p>
       {NOTIFY_EVENTS.map(([key, label, hint]) => (
         <label key={key} className="check-row">
           <input
@@ -337,10 +338,8 @@ function Notifications() {
         </label>
       ))}
       <p className="muted small">To hear about every task added to or completed in one project, open that project's menu and choose Notifications.</p>
-
-      <h2>Automatic reminders</h2>
       <label className="field">
-        <span>For tasks that have a time</span>
+        <span>Automatic reminders for tasks with a time set</span>
         <select value={auto === null ? 'off' : String(auto)} onChange={(e) => saveSettings({ autoReminder: e.target.value === 'off' ? null : +e.target.value })}>
           <option value="off">Don't remind me</option>
           <option value="0">When they are due</option>
@@ -348,8 +347,9 @@ function Notifications() {
           <option value="30">30 minutes before</option>
           <option value="60">1 hour before</option>
         </select>
-        <small className="muted">Tasks with their own reminders use those instead.</small>
+        <small className="muted">This can be overridden on a per-task level.</small>
       </label>
+
     </>
   );
 }
@@ -373,6 +373,7 @@ function Connections() {
       <h2>AI assistants (MCP)</h2>
       <p className="muted">Add this address as a custom connector in Claude or another MCP client. It will send you here to approve the connection.</p>
       <div className="secret"><code>{mcpUrl}</code><button className="btn" onClick={() => copy(mcpUrl)}><Copy size={15} /> Copy</button></div>
+      <h3>Connected MCPs</h3>
       <ul className="rows">
         {grants.map((s) => (
           <li key={s.id}>
@@ -380,7 +381,7 @@ function Connections() {
               {s.clientName ?? s.name}
               <small className="muted">{s.scope === 'ro' ? 'Can read' : 'Can read and change'}. Connected {date(s.createdAt)}, last used {date(s.lastUsedAt)}</small>
             </span>
-            <button className="btn btn-quiet" onClick={() => revoke(s.id, 'Disconnected')}>Disconnect</button>
+            <button className="btn btn-quiet btn-danger-quiet" onClick={() => revoke(s.id, 'Disconnected')}>Disconnect</button>
           </li>
         ))}
       </ul>
@@ -488,17 +489,12 @@ function DataTab() {
   const fileRef = useRef<HTMLInputElement>(null);
   const todoistRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const importTodoist = async (file: File | undefined) => {
+  const importAll = async (file: File | undefined, which: string, ref: React.RefObject<HTMLInputElement | null>) => {
     if (!file) return;
-    setBusy('todoist');
+    setBusy(which);
     try {
-      const isZip = /\.zip$/i.test(file.name) || file.type.includes('zip');
-      const files: NamedText[] = isZip
-        ? await readZipText(await file.arrayBuffer(), (n) => /\.csv$/i.test(n))
-        : [{ name: file.name, text: await file.text() }];
-      const { data: converted, unreadDates } = todoistExportToChanges(files, d.today);
-      if (!converted.projects?.length) throw new Error("That file doesn't contain a Todoist project export.");
-      const r = await post('/api/import', { format: 'todont-export', version: 1, data: converted });
+      const { data: incoming, unreadDates } = await readImportFile(file, d.today);
+      const r = await post('/api/import', { format: 'todont-export', version: 1, data: incoming });
       let msg = `Imported ${summary(r.imported)}.`;
       if (unreadDates) msg += ` ${unreadDates} date${unreadDates === 1 ? '' : 's'} couldn't be read; each is kept in its task's description.`;
       toast(msg, { ms: 15000 });
@@ -507,43 +503,39 @@ function DataTab() {
       toast((e as Error).message, { kind: 'error' });
     }
     setBusy(null);
-    if (todoistRef.current) todoistRef.current.value = '';
+    if (ref.current) ref.current.value = '';
   };
   const archived = d.projects().filter((p) => p.archivedAt);
   const summary = (s: Record<string, number>) => Object.entries(s).filter(([, n]) => n).map(([k, n]) => `${n} ${k}`).join(', ') || 'nothing';
-  const importFile = async (file: File | undefined) => {
-    if (!file) return;
-    setBusy('import');
-    try {
-      const r = await post('/api/import', JSON.parse(await file.text()));
-      toast(`Imported ${summary(r.imported)}`);
-      getStore().requestSync();
-    } catch (e) {
-      toast(e instanceof SyntaxError ? 'That file is not a todont export.' : (e as Error).message, { kind: 'error' });
-    }
-    setBusy(null);
-    if (fileRef.current) fileRef.current.value = '';
-  };
   return (
     <>
-      <h2>Import from Todoist</h2>
+      <h2>Import</h2>
       <p className="muted">
-        In Todoist, export your projects (Settings, Backups, or "Export as CSV" in a project's menu) and choose the file here: the zip with
-        all projects, or one project's CSV. Projects, sections, tasks with subtasks, descriptions, labels, dates and comments come over;
-        completed tasks and attached files are not in Todoist's export. Nothing is sent to Todoist.
+        Each project in the file is added as a new project. To add to a project you already have, open that project's menu and choose
+        "Import into this project": tasks it already has are skipped.
       </p>
-      <input ref={todoistRef} type="file" accept=".zip,.csv,application/zip,text/csv" hidden onChange={(e) => void importTodoist(e.target.files?.[0])} />
-      <button className="btn btn-primary" disabled={!!busy} onClick={() => todoistRef.current?.click()}>{busy === 'todoist' ? 'Importing…' : 'Choose a Todoist export'}</button>
-      <p className="muted small">Importing twice gives you everything twice; projects are not merged by name.</p>
+      <h3>From todont</h3>
+      <p className="muted">A JSON export from this page or from a project's menu.</p>
+      <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => void importAll(e.target.files?.[0], 'import', fileRef)} />
+      <button className="btn" disabled={!!busy} onClick={() => fileRef.current?.click()}>{busy === 'import' ? 'Importing…' : 'Choose a JSON file'}</button>
+      <h3>From Todoist</h3>
+      <p className="muted">
+        A backup zip from Todoist (Settings, Backups) or one project's CSV ("Export as CSV" in the project's menu). Todoist's files leave
+        out completed tasks and attachments. The file is read in this browser.
+      </p>
+      <input ref={todoistRef} type="file" accept=".zip,.csv,application/zip,text/csv" hidden onChange={(e) => void importAll(e.target.files?.[0], 'todoist', todoistRef)} />
+      <button className="btn" disabled={!!busy} onClick={() => todoistRef.current?.click()}>{busy === 'todoist' ? 'Importing…' : 'Choose a Todoist file'}</button>
 
       <h2>Export</h2>
-      <p className="muted">One file with everything you can see: projects, tasks, comments, labels and filters. Attachments are not included.</p>
-      <a className="btn" href="/api/export" download>Download export</a>
-
-      <h2>Import an export or a template</h2>
-      <p className="muted">Adds the contents of an export file, or of a project saved as a template, to this account as new projects.</p>
-      <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => void importFile(e.target.files?.[0])} />
-      <button className="btn" disabled={!!busy} onClick={() => fileRef.current?.click()}>{busy === 'import' ? 'Importing…' : 'Choose a file'}</button>
+      <p className="muted">One JSON with all data for projects, tasks, comments, labels and filters, excluding attachments.</p>
+      <a className="btn" href="/api/export" download>Download JSON</a>
+      <h3>For Todoist</h3>
+      <p className="muted">
+        A zip with one CSV per project, in the layout of Todoist's own backups. Todoist imports one CSV at a time, into a project you choose.
+        Open tasks, sections, descriptions, labels, dates and comments are written; completed tasks are not.
+      </p>
+      <button className="btn" onClick={() => downloadTodoistZip(d)}>Download Todoist CSVs</button>
+      <p className="muted small">A single project can be exported from its menu, as JSON or as a Todoist CSV.</p>
 
       <h2>Archived projects</h2>
       {archived.length ? (
@@ -583,7 +575,7 @@ function People() {
               <small className="muted">{u.passkeys} passkey{u.passkeys === 1 ? '' : 's'}, last active {date(u.lastSeenAt)}</small>
             </span>
             <button
-              className="btn btn-quiet"
+              className="btn btn-quiet btn-danger-quiet"
               onClick={() =>
                 attempt(async () => {
                   const r = await post(`/api/admin/users/${u.id}/reset`);
@@ -591,7 +583,8 @@ function People() {
                 })
               }
             >
-              Reset link
+              <span className="wide-only">Generate reset link</span>
+              <span className="narrow-only">Reset link</span>
             </button>
             {u.id !== me.user.id && (
               <button
@@ -692,30 +685,46 @@ function Instance() {
 }
 
 function Shortcuts() {
-  const rows: [string, string][] = [
+  const general: [string, string][] = [
     ['Q', 'Add a task'],
     ['/ or Ctrl K', 'Search and commands'],
     ['G then I, T, U, F', 'Go to Inbox, Today, Upcoming, Filters & Labels'],
-    ['Enter', 'Open the focused task'],
-    ['E', 'Edit the focused task'],
-    ['1 to 4', 'Set its priority'],
-    ['M', 'Move it to another project'],
-    ['D', 'Duplicate it to another project'],
-    ['X', 'Select it (or Ctrl-click)'],
-    ['Delete', 'Delete it'],
     ['Esc', 'Close what is open'],
   ];
+  const task: [string, string][] = [
+    ['Enter', 'Open the focused task'],
+    ['E', 'Edit the focused task'],
+    ['1 to 4', "Set the focused task's priority"],
+    ['M', 'Move the focused task to another project'],
+    ['D', 'Duplicate the focused task to another project'],
+    ['X', 'Select the focused task (or Ctrl-click a task)'],
+    ['Delete', 'Delete the focused task'],
+  ];
+  const table = (rows: [string, string][]) => (
+    <table className="shortcuts"><tbody>{rows.map(([k, v]) => <tr key={k}><th><kbd>{k}</kbd></th><td>{v}</td></tr>)}</tbody></table>
+  );
   return (
     <>
-      <p className="muted">Shortcuts work when the cursor isn't in a text field. Task shortcuts act on the task that has keyboard focus (Tab moves between tasks).</p>
-      <table className="shortcuts"><tbody>{rows.map(([k, v]) => <tr key={k}><th><kbd>{k}</kbd></th><td>{v}</td></tr>)}</tbody></table>
+      <p className="muted">Shortcuts can only be used when the cursor isn't in a text field. Task shortcuts act on the task that has keyboard focus (Tab moves between tasks).</p>
+      <h2>Shortcuts</h2>
+      {table(general)}
+      <h2>Task shortcuts</h2>
+      {table(task)}
     </>
   );
 }
 
 export function SettingsView({ tab }: { tab: string }) {
   const { me } = useSession();
-  useEffect(() => void refreshMe().catch(() => {}), []);
+  useEffect(() => {
+    // Connections and sessions change outside this page (approving an assistant
+    // happens in another tab), so look again whenever the tab comes back.
+    const again = () => { if (document.visibilityState === 'visible') void refreshMe().catch(() => {}); };
+    again();
+    document.addEventListener('visibilitychange', again);
+    window.addEventListener('focus', again);
+    return () => { document.removeEventListener('visibilitychange', again); window.removeEventListener('focus', again); };
+  }, []);
   const tabs = TABS.filter(([id]) => me?.user.isAdmin || (id !== 'people' && id !== 'instance'));
   const current = tabs.find(([id]) => id === tab)?.[0] ?? 'general';
   return (

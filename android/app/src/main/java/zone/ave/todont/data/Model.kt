@@ -281,7 +281,7 @@ val NOTIFY_EVENTS: List<Triple<String, String, String>> = listOf(
 
 /** Accent colors an account can choose: name and fill as 0xRRGGBB (model.ts ACCENTS). */
 val ACCENTS: Map<String, Int> = linkedMapOf(
-    "lamp" to 0xf4c14f, "orange" to 0xf0914a, "red" to 0xf0655c, "pink" to 0xee7fb4, "violet" to 0xc77dee, "grape" to 0x9b7bf5,
+    "lamp" to 0xf4c14f, "orange" to 0xf0914a, "red" to 0xf16b63, "pink" to 0xee7fb4, "violet" to 0xc77dee, "grape" to 0xa082f6,
     "blue" to 0x6f9bf7, "sky" to 0x5bb8e0, "teal" to 0x4cc0b5, "green" to 0x6cc070, "olive" to 0xb3bb55, "grey" to 0xb3b0be,
 )
 

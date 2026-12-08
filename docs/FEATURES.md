@@ -89,6 +89,11 @@ Natural-language entry in one line:
 - Import of a Todoist export file (the zip of CSVs, or one project's CSV):
   projects, sections, tasks, subtasks, descriptions, labels, dates and
   comments. The conversion happens in the browser.
+- Export in Todoist's CSV layout: every project as a zip, or one project from
+  its menu.
+- Import into an existing project from its menu (a todont JSON export or a
+  Todoist CSV): sections are matched by name and tasks the project already has
+  are skipped, so importing the same file twice adds nothing. Web only.
 
 ## Tier 2
 

@@ -105,3 +105,44 @@ describe('Todoist export', () => {
     await expect(readZipText(new TextEncoder().encode('not a zip at all, just text').buffer as ArrayBuffer, () => true)).rejects.toThrow(/not a zip/);
   });
 });
+
+import { changesToTodoistCsv, makeZip } from '../src/todoistCsv';
+
+describe('writing a Todoist export', () => {
+  const now = 1;
+  const base = { deletedAt: null, createdAt: now, updatedAt: now };
+  const task = (id: string, title: string, extra: Record<string, unknown> = {}) => ({
+    ...base, id, projectId: 'p', sectionId: null, parentId: null, title, description: '', priority: 4, labels: [],
+    dueDate: null, dueTime: null, recurrence: null, deadline: null, durationMin: null, sortOrder: 1, collapsed: false,
+    completedAt: null, assigneeId: null, ...extra,
+  });
+  const data = {
+    projects: [{ ...base, id: 'p', name: 'recipes', color: 'charcoal', description: '', view: 'board', showCompleted: false, isInbox: false, archivedAt: null }],
+    sections: [{ ...base, id: 's', projectId: 'p', name: 'mains', sortOrder: 1, collapsed: false }],
+    tasks: [
+      task('a', 'lasagna, "the good one"', { description: 'line one\nline two', labels: ['dinner'], priority: 2, sortOrder: 1 }),
+      task('b', '450g of mozz', { parentId: 'a', sortOrder: 1 }),
+      task('c', 'done already', { completedAt: 5, sortOrder: 2 }),
+      task('d', 'cowboy pie', { sectionId: 's', dueDate: '2026-12-24', dueTime: '18:00', sortOrder: 1 }),
+    ],
+    comments: [{ ...base, id: 'n', projectId: 'p', taskId: 'a', userId: 'u', content: 'double the sauce', attachment: null }],
+  } as any;
+
+  it('round-trips through the importer', async () => {
+    const files = changesToTodoistCsv(data);
+    expect(files.map((f) => f.name)).toEqual(['recipes.csv']);
+    const zipped = makeZip(files);
+    const back = await readZipText(zipped.buffer as ArrayBuffer, () => true);
+    expect(back).toEqual(files);
+    const { data: again, unreadDates } = todoistExportToChanges(back, '2026-12-08', now);
+    expect(unreadDates).toBe(0);
+    expect(again.projects![0]).toMatchObject({ name: 'recipes', view: 'board' });
+    expect(again.sections!.map((s) => s.name)).toEqual(['mains']);
+    const t = Object.fromEntries(again.tasks!.map((x) => [x.title, x]));
+    expect(Object.keys(t)).toEqual(['lasagna, "the good one"', '450g of mozz', 'cowboy pie']);
+    expect(t['lasagna, "the good one"']).toMatchObject({ description: 'line one\nline two', labels: ['dinner'], priority: 2, parentId: null });
+    expect(t['450g of mozz']!.parentId).toBe(t['lasagna, "the good one"']!.id);
+    expect(t['cowboy pie']).toMatchObject({ dueDate: '2026-12-24', dueTime: '18:00', sectionId: again.sections![0]!.id });
+    expect(again.comments!.map((c) => c.content)).toEqual(['double the sauce']);
+  });
+});

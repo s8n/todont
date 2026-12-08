@@ -141,7 +141,7 @@ kbd { color: var(--muted); border: 1px solid var(--line); border-radius: 4px; pa
 .btn-primary:disabled { background: var(--raised); color: var(--muted); opacity: 1; }
 .btn-danger { background: var(--danger); color: #fff; border-color: transparent; font-weight: 650; }
 .btn-danger:hover:not(:disabled) { background: var(--danger); filter: brightness(1.08); }
-.btn-danger-quiet { color: var(--danger); }
+.btn-danger-quiet, .btn-quiet.btn-danger-quiet, .btn-quiet.btn-danger-quiet:hover:not(:disabled) { color: var(--danger); }
 .btn-quiet { border-color: transparent; background: none; color: var(--muted); padding: 6px 8px; }
 .btn-quiet:hover:not(:disabled) { color: var(--text); }
 .btn-block { width: 100%; padding: 10px 14px; }
@@ -576,6 +576,20 @@ button.check:hover svg { opacity: 0.8; }
 .settings-body { display: grid; gap: 14px; max-width: 62ch; }
 .settings-body h2 { font-size: 16px; margin-top: 14px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
 .settings-body h2:first-child { margin-top: 0; }
+.settings-body h3 { font-size: 14px; font-weight: 650; margin-top: 4px; }
+/* Both shortcut tables share one key column. */
+.shortcuts { width: 100%; }
+.shortcuts th { width: 12.5em; }
+.settings-body h2 + .shortcuts { margin-top: -6px; }
+/* A list right under its heading starts closer; an empty list takes no room. */
+.settings-body .rows:empty { display: none; }
+.settings-body h2 + .rows, .settings-body h3 + .rows { margin-top: -10px; }
+.settings-body .rows + .btn, .settings-body .rows + .row { margin-top: -2px; }
+.narrow-only { display: none; }
+@media (max-width: 760px) {
+  .wide-only { display: none; }
+  .narrow-only { display: inline; }
+}
 .settings-body > .btn, .settings-body > form > .btn { justify-self: start; }
 .shortcuts { border-collapse: collapse; }
 .shortcuts th { text-align: left; padding: 6px 20px 6px 0; font-weight: 400; white-space: nowrap; }
