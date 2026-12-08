@@ -78,11 +78,6 @@ function General() {
   const d = useData();
   const s = d.settings;
   const set = (patch: Record<string, unknown>) => saveSettings(patch);
-  useEffect(() => {
-    // The server needs the time zone to send reminders at the right moment.
-    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    if (tz && s.timezone !== tz) saveSettings({ timezone: tz });
-  }, [s.timezone]);
   return (
     <>
       <label className="field">
@@ -326,7 +321,8 @@ function Notifications() {
           <input
             type="checkbox"
             checked={d.settings.notify?.[key] !== false}
-            onChange={(e) => saveSettings({ notify: { ...(d.settings.notify ?? {}), [key]: e.target.checked } })}
+            // Only this switch: another device may be flipping a different one at the same moment.
+            onChange={(e) => saveSettings({ notify: { [key]: e.target.checked } })}
           />
           <span>
             {label}

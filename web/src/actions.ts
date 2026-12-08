@@ -79,7 +79,9 @@ export function completeTasks(ids: string[]): void {
   if (!tasks.length) return;
   const before = tasks.map((t) => ({ id: t.id, dueDate: t.dueDate, recurring: !!t.recurrence, subs: descendants(t.id, d.childrenIndex()).map((s) => [s.id, s.completedAt] as const) }));
   const at = Date.now();
-  mutate(tasks.map((t) => ({ op: 'complete', table: 'tasks', id: t.id, at, today: d.today })));
+  // `due` lets the server (and other devices) tell whether this occurrence is still open:
+  // if the task has moved on to a later date meanwhile, the op does nothing.
+  mutate(tasks.map((t) => ({ op: 'complete', table: 'tasks', id: t.id, at, today: d.today, due: t.dueDate ?? null })));
   toast(tasks.length === 1 ? `Completed "${short(tasks[0]!.title)}"` : `Completed ${tasks.length} tasks`, {
     action: {
       label: 'Undo',
@@ -131,7 +133,7 @@ export function moveTasks(ids: string[], dest: Place): void {
   for (const id of ids) {
     const t = d.task(id);
     if (!t || (t.parentId && set.has(t.parentId))) continue;
-    ops.push(put('tasks', id, { ...dest, sortOrder: order++ }));
+    ops.push(put('tasks', id, { ...placeChanges(t, dest), sortOrder: order++ }));
   }
   mutate(ops);
   const p = d.project(dest.projectId);
@@ -140,7 +142,24 @@ export function moveTasks(ids: string[], dest: Place): void {
 
 /** Drop a task at a position among siblings: used by drag and drop. */
 export function placeTask(id: string, dest: Place, before: Task | undefined, after: Task | undefined): void {
-  mutate([put('tasks', id, { ...dest, sortOrder: orderBetween(before?.sortOrder, after?.sortOrder) })]);
+  const t = data().task(id);
+  const fields = t ? placeChanges(t, dest) : { ...dest };
+  mutate([put('tasks', id, { ...fields, sortOrder: orderBetween(before?.sortOrder, after?.sortOrder) })]);
+}
+
+/**
+ * The parts of a place that differ from where the task is now. Sending only
+ * those keeps a concurrent move on another device (say, to another section)
+ * from being undone by a reorder here.
+ */
+export function placeChanges(t: Pick<Task, 'projectId' | 'sectionId' | 'parentId'>, dest: Place): Partial<Place> {
+  const out: Partial<Place> = {};
+  if (dest.projectId !== t.projectId) out.projectId = dest.projectId;
+  if (dest.sectionId !== t.sectionId) out.sectionId = dest.sectionId;
+  if (dest.parentId !== t.parentId) out.parentId = dest.parentId;
+  // A task that changes project loses its section and parent unless they are given, so spell them out.
+  if (out.projectId !== undefined) return { ...dest };
+  return out;
 }
 
 /**
@@ -379,6 +398,7 @@ export function deleteReminder(id: string): void {
   mutate([{ op: 'del', table: 'reminders', id }]);
 }
 
+/** Settings merge key by key on the server (and `notify` one level deeper), so send only what changed. */
 export function saveSettings(patch: Record<string, unknown>): void {
   mutate([put('settings', data().me, { data: patch })]);
 }

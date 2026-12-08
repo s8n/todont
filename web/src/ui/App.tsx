@@ -4,7 +4,7 @@ import { useData, useSession } from '../session';
 import { getLocation, navigate, onLinkClick, openTask, useLocation, type Route } from '../router';
 import type { Data } from '../data';
 import { applyTheme } from '../theme';
-import { saveSettings } from '../actions';
+import { reportTimezone } from '../timezone';
 import { Sidebar } from './Sidebar';
 import { ProjectView } from './project';
 import { FiltersLabelsView, FilterView, LabelView, SearchView, TodayView, UpcomingView } from './views';
@@ -139,11 +139,16 @@ function Shell() {
     document.title = viewTitle ? `${viewTitle} | ${instanceName}` : instanceName;
   }, [viewTitle, instanceName]);
   useEffect(() => {
-    // The server needs the time zone for reminders; keep it in step with the device.
-    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    if (tz && d.settings.timezone !== tz && d.inbox()) saveSettings({ timezone: tz });
+    // Report this device's time zone once the account's data is here, and again
+    // whenever the page comes back (the device may have traveled meanwhile).
+    // Never in reaction to the synced value: see reportTimezone.
+    if (!d.inbox()) return;
+    reportTimezone();
+    const onVisible = () => document.visibilityState === 'visible' && reportTimezone();
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [d.settings.timezone, !!d.inbox()]);
+  }, [!!d.inbox()]);
   useEffect(() => {
     clearSelection();
   }, [loc.path]);

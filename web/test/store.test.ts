@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { memberId, type Op, type SyncRequest, type SyncResponse, type Task } from '@todont/shared';
 import { Store, OfflineError } from '../src/store/store';
 import { applyOp, emptyTables, Writer } from '../src/store/apply';
-import { memoryPersistence } from '../src/store/idb';
+import { memoryDisk, memoryPersistence, type MemoryDisk, type Persistence } from '../src/store/idb';
 
 const put = (table: Op['table'], id: string, fields: Record<string, unknown>): Op => ({ op: 'put', table, id, fields });
 
@@ -120,16 +120,17 @@ class FakeServer {
 
 function setup() {
   const server = new FakeServer();
-  for (const key of ['projects/inbox', 'members/inbox:me']) server.rowSeq.set(key, 0);
   server.seq = 1;
   server.rowSeq.set('projects/inbox', 1).set('members/inbox:me', 1);
-  const store = new Store('me', memoryPersistence(), server.transport);
-  return { server, store };
+  const disk = memoryDisk();
+  const store = new Store('me', memoryPersistence(disk), server.transport);
+  return { server, store, disk };
 }
 
 describe('sync', () => {
   it('pulls, pushes and empties the outbox', async () => {
-    const { server, store } = setup();
+    const { server, store, disk } = setup();
+    await store.init();
     await store.sync();
     expect(store.tables.projects.get('inbox')!.name).toBe('Inbox');
     store.mutate([put('tasks', 't1', { projectId: 'inbox', title: 'green tea' })]);
@@ -139,6 +140,9 @@ describe('sync', () => {
     expect(store.outbox).toEqual([]);
     expect(server.tables.tasks.get('t1')!.title).toBe('green tea');
     expect(store.meta.since).toBe(server.seq);
+    expect(disk.outbox.size).toBe(0);
+    expect(disk.meta!.since).toBe(server.seq);
+    expect(disk.rows.get('tasks/t1')!.row.title).toBe('green tea');
   });
 
   it('keeps working offline and catches up later', async () => {
@@ -181,7 +185,7 @@ describe('sync', () => {
     await store.sync();
     const errors: string[] = [];
     store.onRejected = (e) => errors.push(...e);
-    server.reject.add(store.meta.nextMid);
+    server.reject.add(1);
     store.mutate([put('tasks', 't1', { projectId: 'nope', title: 'x' })]);
     await store.sync();
     expect(errors).toEqual(['No such project']);
@@ -222,5 +226,223 @@ describe('sync', () => {
     expect(server.requests.length - before).toBe(3);
     expect(store.outbox).toEqual([]);
     expect(server.tables.tasks.size).toBe(1200);
+  });
+});
+
+describe('completing', () => {
+  it('skips a complete op whose occurrence was already completed', () => {
+    const { t, apply } = seeded();
+    apply(put('tasks', 'a', { projectId: 'inbox', title: 'plants', dueDate: '2026-12-01', recurrence: { freq: 'day', interval: 3, text: 'every 3 days' } }));
+    // Two devices complete the same occurrence; the second op must not skip the next one.
+    apply({ op: 'complete', table: 'tasks', id: 'a', at: 5, today: '2026-12-08', due: '2026-12-01' });
+    expect(t.tasks.get('a')!.dueDate).toBe('2026-12-10');
+    apply({ op: 'complete', table: 'tasks', id: 'a', at: 6, today: '2026-12-08', due: '2026-12-01' });
+    expect(t.tasks.get('a')!.dueDate).toBe('2026-12-10');
+    // Ops without `due` (queued by an older version) still apply.
+    apply({ op: 'complete', table: 'tasks', id: 'a', at: 7, today: '2026-12-08' });
+    expect(t.tasks.get('a')!.dueDate).toBe('2026-12-13');
+  });
+
+  it('completes an undated task once', () => {
+    const { t, apply } = seeded();
+    apply(put('tasks', 'a', { projectId: 'inbox', title: 'call' }));
+    apply({ op: 'complete', table: 'tasks', id: 'a', at: 5, today: '2026-12-08', due: null });
+    expect(t.tasks.get('a')!.completedAt).toBe(5);
+  });
+
+  it('keeps a monthly rule on the day it started', () => {
+    const { t, apply } = seeded();
+    apply(put('tasks', 'a', { projectId: 'inbox', title: 'rent', dueDate: '2027-01-31', recurrence: { freq: 'month', interval: 1, text: 'every month' } }));
+    apply({ op: 'complete', table: 'tasks', id: 'a', at: 5, today: '2027-01-31', due: '2027-01-31' });
+    expect(t.tasks.get('a')!.dueDate).toBe('2027-02-28');
+    apply({ op: 'complete', table: 'tasks', id: 'a', at: 6, today: '2027-02-28', due: '2027-02-28' });
+    expect(t.tasks.get('a')!.dueDate).toBe('2027-03-31');
+  });
+});
+
+describe('settings', () => {
+  it('merges notify switches one at a time', () => {
+    const { t, apply } = seeded();
+    apply(put('settings', 'me', { data: { timezone: 'Europe/Berlin', notify: { comments: false } } }));
+    apply(put('settings', 'me', { data: { notify: { completed: false } } }));
+    apply(put('settings', 'me', { data: { notify: { comments: true } } }));
+    expect(t.settings.get('me')!.data).toEqual({ timezone: 'Europe/Berlin', notify: { comments: true, completed: false } });
+  });
+});
+
+/** One lock for all "tabs" in a test, like navigator.locks. */
+function mutex() {
+  let tail = Promise.resolve();
+  return <T,>(fn: () => Promise<T>): Promise<T> => {
+    const run = tail.then(fn);
+    tail = run.then(() => {}, () => {});
+    return run;
+  };
+}
+
+/** Two tabs of one account: one disk, one lock, one server. */
+function twoTabs() {
+  const { server } = setup();
+  const disk = memoryDisk();
+  const lock = mutex();
+  const tab = () => new Store('me', memoryPersistence(disk), (req) => server.transport(req), Date.now, { lock });
+  const a = tab(), b = tab();
+  // Stand-in for the BroadcastChannel.
+  a.onQueued = (e) => b.receiveQueued(e);
+  b.onQueued = (e) => a.receiveQueued(e);
+  a.onSynced = (m) => b.receiveSynced(m);
+  b.onSynced = (m) => a.receiveSynced(m);
+  return { server, disk, a, b };
+}
+
+const idle = (s: Store) => s.flush();
+
+describe('several tabs', () => {
+  it('share the client id and never reuse a mid', async () => {
+    const { server, disk, a, b } = twoTabs();
+    await Promise.all([a.init(), b.init()]);
+    expect(a.meta.clientId).toBe(b.meta.clientId);
+    a.mutate([put('tasks', 'ta', { projectId: 'inbox', title: 'from a' })]);
+    b.mutate([put('tasks', 'tb', { projectId: 'inbox', title: 'from b' })]);
+    a.mutate([put('tasks', 'ta2', { projectId: 'inbox', title: 'a again' })]);
+    await Promise.all([idle(a), idle(b)]);
+    expect([...disk.outbox.keys()].sort()).toEqual([1, 2, 3]);
+    // Each tab shows the other's change without a round trip.
+    expect(b.tables.tasks.get('ta')!.title).toBe('from a');
+    expect(a.tables.tasks.get('tb')!.title).toBe('from b');
+    await a.sync();
+    // A sent B's op too, read from disk.
+    expect(server.requests.at(-1)!.ops.map((o) => o.mid)).toEqual([1, 2, 3]);
+    expect(server.tables.tasks.size).toBe(3);
+    expect(disk.outbox.size).toBe(0);
+    expect(b.outbox).toEqual([]);
+  });
+
+  it('does not drop an op from a tab with an outdated view', async () => {
+    const { server, a, b } = twoTabs();
+    await Promise.all([a.init(), b.init()]);
+    // No messages between the tabs: B learns about A's op only from disk.
+    a.onQueued = b.onQueued = () => {};
+    a.mutate([put('tasks', 'ta', { projectId: 'inbox', title: 'a' })]);
+    await idle(a);
+    b.mutate([put('tasks', 'tb', { projectId: 'inbox', title: 'b' })]);
+    await b.sync();
+    await a.sync();
+    expect([...server.tables.tasks.keys()].sort()).toEqual(['ta', 'tb']);
+    expect(a.tables.tasks.has('tb')).toBe(true);
+    expect(b.tables.tasks.has('ta')).toBe(true);
+  });
+
+  it('syncs one tab at a time', async () => {
+    const { server, a, b } = twoTabs();
+    await Promise.all([a.init(), b.init()]);
+    let inFlight = 0, most = 0;
+    const transport = server.transport;
+    server.transport = async (req) => {
+      most = Math.max(most, ++inFlight);
+      await new Promise((r) => setTimeout(r, 5));
+      try {
+        return await transport(req);
+      } finally {
+        inFlight--;
+      }
+    };
+    a.mutate([put('tasks', 'ta', { projectId: 'inbox', title: 'a' })]);
+    b.mutate([put('tasks', 'tb', { projectId: 'inbox', title: 'b' })]);
+    await Promise.all([a.sync(), b.sync()]);
+    expect(most).toBe(1);
+    expect(server.tables.tasks.size).toBe(2);
+  });
+
+  it('resends queued ops with the same mids after a reload', async () => {
+    const { server, disk } = setup();
+    const first = new Store('me', memoryPersistence(disk), server.transport);
+    await first.init();
+    server.offline = true;
+    first.mutate([put('tasks', 't1', { projectId: 'inbox', title: 'x' }), put('tasks', 't1', { title: 'y' })]);
+    await first.sync();
+    expect(first.outbox.map((e) => e.mid)).toEqual([1, 2]);
+    // The page is reloaded.
+    server.offline = false;
+    const second = new Store('me', memoryPersistence(disk), server.transport);
+    await second.init();
+    expect(second.tables.tasks.get('t1')!.title).toBe('y');
+    expect(second.meta.clientId).toBe(first.meta.clientId);
+    await second.sync();
+    expect(server.requests.at(-1)!.ops.map((o) => o.mid)).toEqual([1, 2]);
+    expect(server.tables.tasks.get('t1')!.title).toBe('y');
+    second.mutate([put('tasks', 't1', { title: 'z' })]);
+    await second.sync();
+    expect(server.requests.at(-1)!.ops.map((o) => o.mid)).toEqual([3]);
+  });
+});
+
+describe('local writes', () => {
+  it('retries a failed write and never moves the cursor past rows it did not store', async () => {
+    const { server, store, disk } = setup();
+    await store.init();
+    await store.sync();
+    const since = disk.meta!.since;
+    disk.failNext = true;
+    store.mutate([put('tasks', 't1', { projectId: 'inbox', title: 'tea' })]);
+    await new Promise((r) => setTimeout(r, 5));
+    expect(store.status.error).toMatch(/could not be saved/);
+    expect(disk.rows.has('tasks/t1')).toBe(false);
+    expect(disk.meta!.since).toBe(since);
+    // Still applied here, and stored with the next write.
+    expect(store.tables.tasks.get('t1')!.title).toBe('tea');
+    await store.sync();
+    expect(disk.rows.get('tasks/t1')!.row.title).toBe('tea');
+    expect(server.tables.tasks.get('t1')!.title).toBe('tea');
+    expect(disk.meta!.since).toBe(server.seq);
+    expect(store.status.error).toBeNull();
+  });
+
+  it('starts over with an empty database when the stored one cannot be read', async () => {
+    const { server, disk } = setup();
+    disk.outbox.set(7, { mid: 7, op: put('tasks', 'old', { projectId: 'inbox', title: 'old' }) });
+    const broken: Persistence = { ...memoryPersistence(disk) };
+    let reads = 0;
+    const load = broken.load;
+    broken.load = async () => {
+      if (reads++ === 0) throw new Error('corrupt');
+      return load();
+    };
+    const store = new Store('me', broken, server.transport);
+    await store.init();
+    expect(disk.outbox.size).toBe(0);
+    store.mutate([put('tasks', 't1', { projectId: 'inbox', title: 'new' })]);
+    await store.sync();
+    expect(server.tables.tasks.has('t1')).toBe(true);
+  });
+
+  it('writes and syncs nothing once wiped, even with a request in flight', async () => {
+    const { server, store, disk } = setup();
+    await store.init();
+    await store.sync();
+    store.mutate([put('tasks', 't1', { projectId: 'inbox', title: 'x' })]);
+    let release!: () => void;
+    server.hold = new Promise<void>((r) => (release = r));
+    const inFlight = store.sync();
+    await new Promise((r) => setTimeout(r, 5));
+    await store.wipe();
+    release();
+    await inFlight;
+    expect(disk.rows.size).toBe(0);
+    expect(disk.meta).toBeNull();
+    const before = server.requests.length;
+    store.mutate([put('tasks', 't2', { projectId: 'inbox', title: 'y' })]);
+    await store.sync();
+    expect(server.requests.length).toBe(before);
+  });
+
+  it('keeps unsent changes on disk when closed', async () => {
+    const { server, store, disk } = setup();
+    await store.init();
+    server.offline = true;
+    store.mutate([put('tasks', 't1', { projectId: 'inbox', title: 'x' })]);
+    await store.close();
+    expect(disk.outbox.size).toBe(1);
+    expect(await new Store('me', memoryPersistence(disk), server.transport).pendingCount()).toBe(1);
   });
 });

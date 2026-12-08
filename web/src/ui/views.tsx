@@ -57,7 +57,8 @@ export function TodayView() {
             <h2>Overdue</h2>
             <span className="count">{overdue.length}</span>
             <span className="grow" />
-            <button className="btn btn-quiet" onClick={() => updateTasks(overdue.filter((t) => !t.recurrence).map((t) => t.id), { dueDate: d.today })}>Move to today</button>
+            {/* Recurring tasks keep their rule; only the day moves (as on Android). */}
+            <button className="btn btn-quiet" onClick={() => updateTasks(overdue.filter((t) => !t.completedAt).map((t) => t.id), { dueDate: d.today })}>Move to today</button>
           </header>
           <TaskList tasks={overdue} opts={CROSS} containerId="overdue" />
         </section>

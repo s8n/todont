@@ -3,7 +3,8 @@
 
 import { useSyncExternalStore } from 'react';
 
-const KEY = 'todont.collapsedSections';
+export const COLLAPSED_KEY = 'todont.collapsedSections';
+const KEY = COLLAPSED_KEY;
 let collapsed: ReadonlySet<string> = load();
 const listeners = new Set<() => void>();
 
@@ -25,6 +26,12 @@ export function toggleSection(id: string): void {
   } catch {
     // private browsing: it still holds for this visit
   }
+  listeners.forEach((fn) => fn());
+}
+
+/** Forget the folded sections (another account is next on this browser). */
+export function resetCollapsedSections(): void {
+  collapsed = new Set();
   listeners.forEach((fn) => fn());
 }
 

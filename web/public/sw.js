@@ -1,16 +1,96 @@
 // Service worker: keeps the app shell available offline and shows reminders.
 // Data is not cached here; the app keeps its own copy in IndexedDB.
 
-const CACHE = 'todont-shell-v3';
+const CACHE = 'todont-shell-v4';
+
+const isHtml = (res) => (res.headers.get('content-type') || '').includes('text/html');
+
+/** Paths of built files mentioned in a page, script or stylesheet ("/assets/index-abc.js", "assets/x.woff2"). */
+function assetRefs(text) {
+  const out = new Set();
+  for (const m of text.matchAll(/(?:^|[^\w.\/-])\/?(assets\/[\w.@-]+\.(?:js|css|woff2?|svg|png|webp|jpg|ttf))(?![\w.-])/g)) out.add('/' + m[1]);
+  return out;
+}
+
+/**
+ * Make sure every file the given page needs (following scripts and
+ * stylesheets one step further, for lazy chunks and fonts) is in the cache,
+ * so the app opens offline after one online visit; then drop cached files
+ * of older builds that the page no longer uses.
+ */
+async function cacheAssets(html) {
+  const cache = await caches.open(CACHE);
+  const wanted = new Set();
+  const queue = [...assetRefs(html)];
+  let complete = true;
+  while (queue.length) {
+    const path = queue.shift();
+    if (wanted.has(path)) continue;
+    wanted.add(path);
+    let res = await cache.match(path);
+    if (!res) {
+      try {
+        res = await fetch(path, { credentials: 'same-origin' });
+      } catch {
+        complete = false;
+        continue;
+      }
+      // A missing file comes back as the app's page; never keep that under an asset's name.
+      if (!res.ok || isHtml(res)) {
+        complete = false;
+        continue;
+      }
+      await cache.put(path, res.clone());
+    }
+    if (/\.(js|css)$/.test(path)) for (const ref of assetRefs(await res.text())) queue.push(ref);
+  }
+  // Only prune with the full list: a file we failed to look at might be what an unfetched one refers to.
+  if (!complete) return;
+  for (const req of await cache.keys()) {
+    const path = new URL(req.url).pathname;
+    if (path.startsWith('/assets/') && !wanted.has(path)) await cache.delete(req);
+  }
+}
+
+/** Keep a fresh copy of the app's page, and the files it uses. */
+async function keepShell(res) {
+  // Only a good page: an error page or a sign-in redirect would replace the working shell.
+  if (!res.ok || res.redirected || !isHtml(res)) return;
+  const html = await res.clone().text();
+  const cache = await caches.open(CACHE);
+  await cache.put('/', res);
+  await cacheAssets(html);
+}
+
+/** Cache the assets of whatever page is cached now (the page asked for it after loading). */
+async function cacheCurrentShell() {
+  const res = await caches.match('/');
+  if (res) await cacheAssets(await res.text());
+}
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/icon.svg', '/manifest.webmanifest'])).then(() => self.skipWaiting()));
+  event.waitUntil(
+    (async () => {
+      const cache = await caches.open(CACHE);
+      await cache.addAll(['/icon.svg', '/manifest.webmanifest']);
+      try {
+        await keepShell(await fetch('/', { cache: 'no-store', credentials: 'same-origin' }));
+      } catch {
+        // Offline while installing: the next visit fills the cache in.
+      }
+      await self.skipWaiting();
+    })(),
+  );
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()),
   );
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'cache-assets') event.waitUntil(cacheCurrentShell().catch(() => {}));
 });
 
 self.addEventListener('fetch', (event) => {
@@ -27,8 +107,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(url.pathname + url.search, { cache: 'no-store', credentials: 'same-origin' })
         .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put('/', copy));
+          event.waitUntil(keepShell(res.clone()).catch(() => {}));
           return res;
         })
         .catch(() => caches.match('/').then((r) => r || Response.error())),
@@ -44,10 +123,9 @@ self.addEventListener('fetch', (event) => {
           // A file that is missing comes back as the app's page (the server's
           // fallback for unknown paths). Keeping that under a script's name
           // would break the app until the cache is cleared, so check the type.
-          const html = (res.headers.get('content-type') || '').includes('text/html');
-          if (res.ok && !html && (url.pathname.startsWith('/assets/') || url.pathname === '/icon.svg')) {
+          if (res.ok && !isHtml(res) && (url.pathname.startsWith('/assets/') || url.pathname === '/icon.svg')) {
             const copy = res.clone();
-            caches.open(CACHE).then((c) => c.put(req, copy));
+            event.waitUntil(caches.open(CACHE).then((c) => c.put(req, copy)));
           }
           return res;
         }),

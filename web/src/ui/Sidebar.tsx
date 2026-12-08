@@ -7,10 +7,10 @@ import { closestCenter, DndContext, PointerSensor, useSensor, useSensors } from 
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { orderBetween, type Project } from '@todont/shared';
-import { getMe, signOut, useData, useSyncStatus } from '../session';
+import { getMe, signOut, unsentChanges, useData, useSyncStatus } from '../session';
 import { addProject, setMembership } from '../actions';
 import { navigate, onLinkClick, useLocation } from '../router';
-import { openDialog, openMenu } from './overlay';
+import { confirm, openDialog, openMenu } from './overlay';
 import { ColorSwatches, tint } from './pickers';
 import { openQuickAdd } from './QuickAdd';
 import { openPalette } from './Palette';
@@ -103,6 +103,21 @@ function ProjectItem({ project, active, sortable }: { project: Project; active: 
   );
 }
 
+/** Signing out deletes this browser's copy, so say so when some changes would go with it. */
+async function askSignOut(): Promise<void> {
+  const n = await unsentChanges();
+  if (n) {
+    const ok = await confirm({
+      title: 'Sign out?',
+      body: `${n === 1 ? "1 change hasn't" : `${n} changes haven't`} reached the server yet and will be lost.`,
+      action: 'Sign out',
+      danger: true,
+    });
+    if (!ok) return;
+  }
+  await signOut();
+}
+
 function SyncNote() {
   const s = useSyncStatus();
   if (s.error) return <div className="sync-note is-error" title={s.error}><TriangleAlert size={14} /> Sync problem. Retrying.</div>;
@@ -144,7 +159,7 @@ export function Sidebar({ page }: { page?: boolean }) {
             openMenu(e.currentTarget, [
               { label: 'Activity', icon: <Activity size={16} />, onSelect: () => navigate('/activity') },
               'separator',
-              { label: 'Sign out', icon: <LogOut size={16} />, onSelect: () => void signOut() },
+              { label: 'Sign out', icon: <LogOut size={16} />, onSelect: () => void askSignOut() },
             ])
           }
         >

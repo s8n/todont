@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CalendarDays, Flag, Hash, Inbox, Tag, User, X } from 'lucide-react';
 import { formatDue, parseQuickAdd, type QuickAddResult, type Span, type Task } from '@todont/shared';
 import { useData } from '../session';
-import { addTask, updateTask, type Place } from '../actions';
+import { addTask, placeChanges, updateTask, type Place } from '../actions';
 import { assigneeItems, dueOf, openDatePicker, openLabelPicker, openPriorityMenu, pickDestination, tint, type DueValue } from './pickers';
 import { openMenu } from './overlay';
 import { toast } from './toasts';
@@ -38,6 +38,28 @@ function Highlights({ text, spans }: { text: string; spans: Span[] }) {
   return <>{out}</>;
 }
 
+const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+/** What the editor's values change about the task it opened with. */
+function changedFields(was: Task, next: Partial<Task>): Partial<Task> {
+  const out: Partial<Task> = {};
+  // The editor trims the title, so an untouched title with stray spaces does not count as a change.
+  if (next.title !== was.title.trim()) out.title = next.title;
+  for (const k of ['description', 'priority', 'assigneeId'] as const) {
+    if (!same(was[k], next[k])) (out as any)[k] = next[k];
+  }
+  if (!same([...was.labels].sort(), [...(next.labels ?? [])].sort())) out.labels = next.labels;
+  // The date, time and repeat rule are picked together and only make sense together.
+  if (!same(was.dueDate, next.dueDate) || !same(was.dueTime, next.dueTime) || !same(was.recurrence, next.recurrence)) {
+    out.dueDate = next.dueDate ?? null;
+    out.dueTime = next.dueTime ?? null;
+    out.recurrence = next.recurrence ?? null;
+  }
+  // The place only when the user moved it.
+  Object.assign(out, placeChanges(was, { projectId: next.projectId!, sectionId: next.sectionId ?? null, parentId: next.parentId ?? null }));
+  return out;
+}
+
 export function TaskEditor({ task, place, defaults, initialText, onDone, keepOpen, onAdded }: Props) {
   const d = useData();
   const adding = !task;
@@ -50,6 +72,9 @@ export function TaskEditor({ task, place, defaults, initialText, onDone, keepOpe
   const [labels, setLabels] = useState<string[] | null>(task?.labels ?? null);
   const [assignee, setAssignee] = useState<string | null | undefined>(task ? task.assigneeId : undefined);
   const [ignore, setIgnore] = useState<string[]>([]);
+  // The task as it was when the editor opened. Saving sends only what differs
+  // from it, so a field changed on another device meanwhile is not reverted.
+  const [opened] = useState(task);
   const inputRef = useRef<HTMLInputElement>(null);
   const mirrorRef = useRef<HTMLDivElement>(null);
   const descRef = useRef<HTMLTextAreaElement>(null);
@@ -114,8 +139,9 @@ export function TaskEditor({ task, place, defaults, initialText, onDone, keepOpe
 
   const submit = () => {
     if (!eff.title) return;
-    if (task) {
-      updateTask(task.id, fieldsFor(eff.title));
+    if (task && opened) {
+      const changes = changedFields(opened, fieldsFor(eff.title));
+      if (Object.keys(changes).length) updateTask(task.id, changes);
       onDone();
       return;
     }

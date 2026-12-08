@@ -27,7 +27,10 @@ function Title({ task }: { task: Task }) {
     el.style.height = 'auto';
     el.style.height = `${el.scrollHeight}px`;
   }, [text, editing]);
-  useEffect(() => setText(task.title), [task.title]);
+  // Follow edits from elsewhere, but never while the field is open: that would throw away what is being typed.
+  useEffect(() => {
+    if (!editing) setText(task.title);
+  }, [task.title, editing]);
   const save = () => {
     setEditing(false);
     const next = text.replace(/\n/g, ' ').trim();
@@ -75,7 +78,10 @@ function Description({ task }: { task: Task }) {
     el.style.height = 'auto';
     el.style.height = `${el.scrollHeight}px`;
   }, [text, editing]);
-  useEffect(() => setText(task.description), [task.description]);
+  // Follow edits from elsewhere, but never while the field is open: that would throw away what is being typed.
+  useEffect(() => {
+    if (!editing) setText(task.description);
+  }, [task.description, editing]);
   const save = () => {
     setEditing(false);
     if (text !== task.description) updateTask(task.id, { description: text });

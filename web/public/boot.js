@@ -6,6 +6,11 @@ if ('serviceWorker' in navigator && !document.querySelector('script[src^="/src/"
   navigator.serviceWorker
     .register('/sw.js')
     .then(function (reg) {
+      // Once a worker controls this site, have it cache the files the current
+      // page uses; the first visit loads them before the worker exists.
+      navigator.serviceWorker.ready.then(function (r) {
+        if (r.active) r.active.postMessage({ type: 'cache-assets' });
+      });
       return reg.update();
     })
     .catch(function (e) {

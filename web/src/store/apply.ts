@@ -4,6 +4,7 @@
 // server/src/sync/engine.ts.
 
 import {
+  anchorRule,
   memberId,
   nextOccurrence,
   type Op,
@@ -145,9 +146,16 @@ export function applyOp(w: Writer, op: Op, me: string, now: number): void {
   if (op.op === 'complete') {
     const task = live(t.tasks.get(op.id));
     if (!task || task.completedAt) return;
-    const next = task.recurrence ? nextOccurrence(task.recurrence, task.dueDate, op.today) : null;
+    // `due` is the date the user saw when completing. If it moved since, someone
+    // already completed that occurrence and doing it again would skip one.
+    // (Ops queued before `due` existed have no such field and always apply.)
+    const due = op.due;
+    if (due !== undefined && (due ?? null) !== (task.dueDate ?? null)) return;
+    // Monthly and yearly rules remember the day they started on, so "every month" from the 31st comes back to the 31st.
+    const rule = task.recurrence ? anchorRule(task.recurrence, task.dueDate) : null;
+    const next = rule ? nextOccurrence(rule, task.dueDate, op.today) : null;
     if (next) {
-      w.set('tasks', { ...task, dueDate: next, updatedAt: now });
+      w.set('tasks', { ...task, dueDate: next, recurrence: rule, updatedAt: now });
       for (const d of descendantsOf(t.tasks, op.id)) if (d.completedAt) w.set('tasks', { ...d, completedAt: null, completedBy: null });
     } else {
       w.set('tasks', { ...task, completedAt: op.at, completedBy: me, updatedAt: now });
@@ -295,7 +303,12 @@ export function applyOp(w: Writer, op: Op, me: string, now: number): void {
     }
     case 'settings': {
       const old = t.settings.get(op.id);
-      w.set('settings', { id: op.id, deletedAt: null, userId: me, data: { ...(old?.data ?? {}), ...(f.data ?? {}) }, updatedAt: now });
+      const data: Record<string, any> = { ...(old?.data ?? {}), ...(f.data ?? {}) };
+      // notify is a map of switches and devices send only the one that changed,
+      // so it merges a level deeper, as on the server.
+      const notify = f.data?.notify;
+      if (notify && typeof notify === 'object' && !Array.isArray(notify)) data.notify = { ...((old?.data as any)?.notify ?? {}), ...notify };
+      w.set('settings', { id: op.id, deletedAt: null, userId: me, data, updatedAt: now } as RowTypes['settings']);
       return;
     }
     default:
