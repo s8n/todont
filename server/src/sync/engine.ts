@@ -52,12 +52,20 @@ const WRITE_ORDER: TableName[] = [
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+/** YYYY-MM-DD that is a day on the calendar. */
+function realDate(s: unknown): boolean {
+  if (typeof s !== 'string' || !DATE_RE.test(s)) return false;
+  const d = new Date(`${s}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
+}
 
 /** Keep only fields a client may write, and check their types. */
 function sanitize(table: TableName, fields: Record<string, unknown>): Record<string, unknown> {
   const spec = TABLES[table] as { cols: Record<string, string>; serverOnly?: string[] };
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(fields ?? {})) {
+    // Own columns only: "__proto__" and the like would otherwise resolve on Object.prototype and slip through.
+    if (!Object.hasOwn(spec.cols, k)) continue;
     const type = spec.cols[k];
     if (!type || spec.serverOnly?.includes(k)) continue;
     if (v === undefined) continue;
@@ -66,6 +74,8 @@ function sanitize(table: TableName, fields: Record<string, unknown>): Record<str
       if ((type === 'int' || type === 'real') && (typeof v !== 'number' || !Number.isFinite(v))) {
         throw new OpError(`${k} must be a number`);
       }
+      // The apps read these as integers; a fraction would stop their sync.
+      if (type === 'int' && !Number.isSafeInteger(v)) throw new OpError(`${k} must be a whole number`);
       if (type === 'bool' && typeof v !== 'boolean') throw new OpError(`${k} must be true or false`);
     }
     out[k] = type === 'bool' ? !!v : v;
@@ -301,8 +311,8 @@ function normalizeTask(tx: Tx, t: AnyRow): void {
   t.labels = Array.isArray(t.labels)
     ? [...new Set(t.labels.filter((l: unknown) => typeof l === 'string' && l.trim()).map((l: string) => l.trim()))]
     : [];
-  if (t.dueDate != null && !DATE_RE.test(t.dueDate)) throw new OpError('dueDate must be YYYY-MM-DD');
-  if (t.deadline != null && !DATE_RE.test(t.deadline)) throw new OpError('deadline must be YYYY-MM-DD');
+  if (t.dueDate != null && !realDate(t.dueDate)) throw new OpError('dueDate must be YYYY-MM-DD');
+  if (t.deadline != null && !realDate(t.deadline)) throw new OpError('deadline must be YYYY-MM-DD');
   if (t.dueTime != null && !TIME_RE.test(t.dueTime)) throw new OpError('dueTime must be HH:MM');
   if (!t.dueDate) {
     t.dueTime = null;
@@ -313,12 +323,18 @@ function normalizeTask(tx: Tx, t: AnyRow): void {
     const intIn = (v: unknown, lo: number, hi: number) => v == null || (Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi);
     if (
       typeof r !== 'object' || !['day', 'week', 'month', 'year'].includes(r.freq) ||
-      !intIn(r.interval, 1, 1000) || !intIn(r.monthDay, 1, 31) || !intIn(r.month, 1, 12) ||
-      (r.weekdays != null && (!Array.isArray(r.weekdays) || !r.weekdays.every((w: unknown) => intIn(w, 0, 6)))) ||
-      (r.until != null && !DATE_RE.test(r.until))
+      !intIn(r.interval, 1, 1000) || !intIn(r.monthDay, -1, 31) || r.monthDay === 0 || !intIn(r.month, 1, 12) ||
+      (r.weekdays != null && (!Array.isArray(r.weekdays) || r.weekdays.length > 7 || !r.weekdays.every((w: unknown) => w != null && intIn(w, 0, 6)))) ||
+      (r.until != null && !realDate(r.until)) ||
+      (r.text != null && (typeof r.text !== 'string' || r.text.length > 200)) ||
+      (r.fromCompletion != null && typeof r.fromCompletion !== 'boolean')
     ) {
       throw new OpError('recurrence is malformed');
     }
+    // Only the known fields are kept: the apps read this strictly.
+    const clean: Record<string, unknown> = { freq: r.freq, interval: r.interval ?? 1 };
+    for (const k of ['text', 'weekdays', 'monthDay', 'month', 'until', 'fromCompletion']) if (r[k] != null) clean[k] = r[k];
+    t.recurrence = clean;
   }
   if (t.durationMin != null && t.durationMin <= 0) t.durationMin = null;
 }
@@ -735,8 +751,10 @@ function putComment(tx: Tx, id: string, raw: Record<string, unknown>): void {
   if (att != null) {
     const ok = typeof att.key === 'string' && att.key.startsWith(`att/${tx.userId}/`) &&
       typeof att.name === 'string' && typeof att.size === 'number' && typeof att.mime === 'string';
-    if (!ok) throw new OpError('The attachment is malformed');
+    if (!ok || (att.key as string).length > 500 || (att.name as string).length > 500 || (att.mime as string).length > 200) throw new OpError('The attachment is malformed');
+    f.attachment = { key: att.key, name: att.name, size: att.size, mime: att.mime };
   }
+  if (f.createdAt != null && typeof f.createdAt !== 'number') throw new OpError('createdAt must be a number');
   const content = text(f.content ?? '', 'Comment');
   if (!content.trim() && !att) throw new OpError('The comment is empty');
   tx.put('comments', {
@@ -1012,7 +1030,12 @@ export async function pull(env: Env, userId: string, since: number): Promise<{ s
       const row = fromDb<AnyRow>(t, r);
       if ((t === 'tasks' || t === 'comments') && !mine.has(row.projectId as string)) {
         // Gone to a project this user can't see: a tombstone, without its contents.
-        return { ...row, projectId: r.movedFrom, deletedAt: row.deletedAt ?? row.updatedAt, title: '', description: '', content: '', labels: [], attachment: null };
+        const gone: AnyRow = { id: row.id, seq: row.seq, updatedAt: row.updatedAt, deletedAt: row.deletedAt ?? row.updatedAt, projectId: r.movedFrom };
+        // Nothing else about it: every other column at its empty value.
+        for (const [k, type] of Object.entries((TABLES[t] as { cols: Record<string, string> }).cols)) {
+          if (!(k in gone)) gone[k] = type === 'bool' ? false : k === 'labels' ? [] : k === 'title' || k === 'description' || k === 'content' ? '' : k === 'priority' ? 4 : k === 'sortOrder' || k === 'createdAt' ? 0 : null;
+        }
+        return gone;
       }
       return row;
     });

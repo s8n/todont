@@ -258,7 +258,7 @@ auth.post('/auth/register/options', async (c) => {
     userDisplayName: userName,
     userID: new TextEncoder().encode(data.userId!) as Uint8Array<ArrayBuffer>,
     attestationType: 'none',
-    authenticatorSelection: { residentKey: 'required', userVerification: 'preferred' },
+    authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
     excludeCredentials: existing.results.map((r) => ({ id: r.id, transports: r.transports ? JSON.parse(r.transports) : undefined })),
   });
   const challengeId = await saveChallenge(env, options.challenge, rpId, data);
@@ -278,7 +278,7 @@ auth.post('/auth/register/verify', async (c) => {
       expectedChallenge: challenge,
       expectedOrigin: allowedOrigins(inst, c.req.url),
       expectedRPID: rpId,
-      requireUserVerification: false,
+      requireUserVerification: true,
     });
   } catch (e) {
     bad(`The passkey could not be verified: ${(e as Error).message}`);
@@ -319,20 +319,27 @@ auth.post('/auth/register/verify', async (c) => {
   const existing = await authenticate(env, c.req.raw).catch(() => null);
   const res: Record<string, unknown> = { ok: true, userId: data.userId };
   if (data.newUser) res.recoveryCodes = await issueRecoveryCodes(env, data.userId!);
-  if (!existing || existing.userId !== data.userId) {
+  let keep = existing && existing.userId === data.userId ? existing.sessionId : null;
+  if (!keep) {
     const kind = body.kind === 'app' ? 'app' : 'web';
     const s = await createSession(env, data.userId!, kind, { name: (body.deviceName ?? '').slice(0, 80) });
     if (kind === 'web') c.header('Set-Cookie', sessionCookie(s.token, c.req.raw));
     else res.token = s.token;
-    if (reset) {
-      // Access was reset, perhaps because someone else got in: every other sign-in, token,
-      // assistant connection and device registration of the account ends here.
-      await env.DB.batch([
-        env.DB.prepare('DELETE FROM push_endpoints WHERE userId = ?1 AND (sessionId IS NULL OR sessionId <> ?2)').bind(data.userId, s.id),
-        env.DB.prepare('DELETE FROM sessions WHERE userId = ?1 AND id <> ?2').bind(data.userId, s.id),
-      ]);
-      res.signedOutElsewhere = true;
-    }
+    keep = s.id;
+  }
+  if (reset) {
+    // Access was reset, perhaps because someone else got in. Everything that could let them
+    // back in or keep them informed ends here: other sign-ins, tokens and assistant connections,
+    // device registrations, other passkeys, old recovery codes, webhooks and unused links.
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM push_endpoints WHERE userId = ?1 AND (sessionId IS NULL OR sessionId <> ?2)').bind(data.userId, keep),
+      env.DB.prepare('DELETE FROM sessions WHERE userId = ?1 AND id <> ?2').bind(data.userId, keep),
+      env.DB.prepare('DELETE FROM credentials WHERE userId = ?1 AND id <> ?2').bind(data.userId, cred.id),
+      env.DB.prepare('DELETE FROM webhooks WHERE userId = ?1').bind(data.userId),
+      env.DB.prepare('UPDATE enroll_tokens SET usedAt = ?2 WHERE userId = ?1 AND usedAt IS NULL').bind(data.userId, now),
+    ]);
+    res.recoveryCodes = await issueRecoveryCodes(env, data.userId!);
+    res.signedOutElsewhere = true;
   }
   return c.json(res);
 });
@@ -344,7 +351,7 @@ auth.post('/auth/login/options', async (c) => {
   const origin = requestOrigin(c.req.raw);
   checkOrigin(inst, origin, c.req.url);
   const rpId = pickRpId(inst, origin, body.related);
-  const options = await generateAuthenticationOptions({ rpID: rpId, userVerification: 'preferred' });
+  const options = await generateAuthenticationOptions({ rpID: rpId, userVerification: 'required' });
   const challengeId = await saveChallenge(c.env, options.challenge, rpId, { purpose: 'login' });
   return c.json({ challengeId, options });
 });
@@ -376,7 +383,7 @@ auth.post('/auth/login/verify', async (c) => {
         counter: cred.counter,
         transports: cred.transports ? JSON.parse(cred.transports) : undefined,
       },
-      requireUserVerification: false,
+      requireUserVerification: true,
     });
   } catch (e) {
     bad(`Sign-in failed: ${(e as Error).message}`, 401);

@@ -38,7 +38,7 @@ class Browser {
 
 describe('accounts', () => {
   let ave = new Browser();
-  const aveKey = new Passkey();
+  let aveKey = new Passkey();
   let recoveryCodes: string[] = [];
 
   it('needs the setup token for the first account', async () => {
@@ -137,10 +137,14 @@ describe('accounts', () => {
     const fresh = new Passkey();
     const reg = await b.register(fresh, { token: r.body.token });
     expect(reg.status).toBe(200);
-    expect(reg.body.recoveryCodes).toBeUndefined();
+    // A reset replaces the recovery codes and removes the other passkeys, in case someone else got in.
+    expect(reg.body.recoveryCodes).toHaveLength(8);
     expect((await b.call('GET', '/api/me')).body.user.name).toBe('ave');
-    expect((await b.call('GET', '/api/me')).body.recoveryCodesLeft).toBe(7);
-    expect((await new Browser().call('POST', '/api/auth/recover', { name: 'ave', code: recoveryCodes[0] })).status).toBe(403);
+    expect((await b.call('GET', '/api/me')).body.recoveryCodesLeft).toBe(8);
+    expect((await b.call('GET', '/api/me')).body.passkeys).toHaveLength(1);
+    expect((await new Browser().login(aveKey)).status).not.toBe(200);
+    recoveryCodes = reg.body.recoveryCodes;
+    aveKey = fresh;
     expect((await new Browser().login(fresh)).status).toBe(200);
     // Getting back in this way ends every other sign-in of the account.
     expect(reg.body.signedOutElsewhere).toBe(true);
@@ -155,7 +159,7 @@ describe('accounts', () => {
     const b = new Browser();
     expect((await b.call('POST', '/api/auth/enroll/check', { token: link.body.token })).body).toEqual({ kind: 'reset', name: 'kiwi' });
     expect((await b.register(new Passkey(), { token: link.body.token })).status).toBe(200);
-    expect((await b.call('GET', '/api/me')).body.passkeys).toHaveLength(2);
+    expect((await b.call('GET', '/api/me')).body.passkeys).toHaveLength(1);
   });
 
   it('shares passkeys with a second domain, or binds one to it', async () => {

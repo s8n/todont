@@ -73,8 +73,12 @@ async function getClient(env: Env, id: string): Promise<Client | null> {
   try {
     const res = await fetch(id, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(5000) });
     if (!res.ok) return null;
-    const doc = (await res.json()) as { client_id?: string; client_name?: string; redirect_uris?: unknown[] };
+    // The same limits as registration: a small document with a few short redirect URIs.
+    const raw = await res.text();
+    if (raw.length > 16_384) return null;
+    const doc = JSON.parse(raw) as { client_id?: string; client_name?: string; redirect_uris?: unknown[] };
     if (doc.client_id !== id || !Array.isArray(doc.redirect_uris)) return null;
+    if (doc.redirect_uris.length > 10 || doc.redirect_uris.some((u) => typeof u !== 'string' || u.length > 2000)) return null;
     const client: Client = { id, name: String(doc.client_name ?? new URL(id).hostname).slice(0, 100), redirectUris: doc.redirect_uris.filter(validRedirect) };
     if (!client.redirectUris.length) return null;
     await env.DB

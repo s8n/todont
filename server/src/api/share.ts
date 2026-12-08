@@ -4,12 +4,17 @@ import { Hono } from 'hono';
 import { memberId } from '@todont/shared';
 import { bad, type Env } from '../env';
 import { BUMP_SEQ, SEQ } from '../db';
-import { requireAuth, type AppEnv } from '../auth/session';
+import { interactiveOnly, requireAuth, type AppEnv } from '../auth/session';
 import { touchProject } from '../sync/engine';
 import { notifyEvents, pokeProjects, pokeUsers } from '../notify';
 
 export const share = new Hono<AppEnv>();
 share.use('/projects/*', requireAuth());
+// Who can see a project, and who owns it, is decided by a signed-in person, not a script's token.
+share.use('/projects/*', async (c, next) => {
+  if (c.req.method !== 'GET') interactiveOnly(c);
+  await next();
+});
 
 async function membership(env: Env, projectId: string, userId: string) {
   return env.DB

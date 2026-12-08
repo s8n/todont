@@ -459,6 +459,7 @@ mcp.post('/mcp', async (c) => {
     return c.json({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } }, 400, CORS);
   }
   if (Array.isArray(body)) {
+    if (body.length > 20) return c.json({ jsonrpc: '2.0', id: null, error: { code: -32600, message: 'At most 20 messages in a batch' } }, 400, CORS);
     const out = (await Promise.all(body.map((m) => handle(m, auth, c.env, c.executionCtx)))).filter(Boolean);
     return out.length ? c.json(out, 200, CORS) : new Response(null, { status: 202, headers: CORS });
   }

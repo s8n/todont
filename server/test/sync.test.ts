@@ -409,5 +409,25 @@ describe('rows a change touches but does not mention', () => {
     const row = after.changes.tasks?.find((x) => x.id === t);
     expect(row?.deletedAt).toBeTruthy();
     expect(row?.title).toBe('');
+    expect(row).toMatchObject({ dueDate: null, priority: 4, assigneeId: null, parentId: null, sectionId: null });
+  });
+  it('refuses values the apps could not read back', async () => {
+    const u = await makeUser('ave');
+    const [t, c] = [newId(), newId()];
+    await syncOps(u, put('tasks', t, { projectId: u.inboxId, title: 'x' }));
+    const bad = await syncOps(
+      u,
+      put('tasks', t, { durationMin: 1.5 }),
+      put('tasks', t, { dueDate: '2027-13-99' }),
+      put('tasks', t, { dueDate: '2027-01-01', recurrence: { freq: 'day', interval: 1, text: { a: 1 } } }),
+      put('comments', c, JSON.parse('{"taskId":"' + t + '","content":"hi","__proto__":{"createdAt":{"boom":1}}}')),
+    );
+    // The three bad values are refused; the smuggled "__proto__" is ignored and the comment stored normally.
+    expect(bad.rejected).toHaveLength(3);
+    expect(typeof (await one('SELECT createdAt FROM comments WHERE id = ?1', c)).createdAt).toBe('number');
+    // "every last day of the month" is a real rule; unknown keys in a rule are dropped.
+    const ok = await syncOps(u, put('tasks', t, { dueDate: '2027-01-31', recurrence: { freq: 'month', interval: 1, monthDay: -1, text: 'every last day', junk: 1 } }));
+    expect(ok.rejected).toHaveLength(0);
+    expect(JSON.parse((await one('SELECT recurrence FROM tasks WHERE id = ?1', t)).recurrence)).toEqual({ freq: 'month', interval: 1, monthDay: -1, text: 'every last day' });
   });
 });
