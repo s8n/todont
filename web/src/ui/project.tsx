@@ -1,0 +1,441 @@
+// A project: header, then its tasks as a list, a board or a calendar.
+
+import { useState } from 'react';
+import { DndContext, PointerSensor, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core';
+import {
+  Archive, CalendarDays, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Columns3, Copy, Eye, EyeOff, History, List, LogOut, MessageSquare,
+  MoreHorizontal, Pencil, Star, StarOff, Trash2, Users,
+} from 'lucide-react';
+import { addDays, addMonths, parts, startOfWeek, weekday, ymd, type Project, type Section, type Task } from '@todont/shared';
+import { getMe, useData } from '../session';
+import {
+  addComment, addSection, deleteComment, deleteProject, deleteSection, duplicateProject, leaveProject, setMembership, updateProject, updateSection,
+  updateTask,
+} from '../actions';
+import { navigate, openTask } from '../router';
+import { post, api } from '../api';
+import { AddTask, DndArea, TaskList, type ListOptions } from './tasks';
+import { confirm, openDialog, openMenu, prompt, type MenuItem } from './overlay';
+import { ColorSwatches } from './pickers';
+import { InlineText, Markdown } from './markdown';
+import { toast } from './toasts';
+import { CommentBox, CommentList } from './comments';
+
+function sectionMenu(section: Section): MenuItem[] {
+  return [
+    { label: 'Rename', icon: <Pencil size={16} />, onSelect: async () => { const n = await prompt({ title: 'Rename section', initial: section.name, action: 'Rename' }); if (n) updateSection(section.id, { name: n }); } },
+    {
+      label: 'Delete',
+      icon: <Trash2 size={16} />,
+      danger: true,
+      onSelect: async () => {
+        if (await confirm({ title: `Delete "${section.name}"?`, body: 'The tasks in this section are deleted with it.', action: 'Delete section', danger: true })) deleteSection(section.id);
+      },
+    },
+  ];
+}
+
+function AddSection({ projectId, sortOrder }: { projectId: string; sortOrder?: number }) {
+  const [open, setOpen] = useState(false);
+  if (!open) {
+    return (
+      <button className="add-section" onClick={() => setOpen(true)}>
+        <span>Add section</span>
+      </button>
+    );
+  }
+  return (
+    <form
+      className="add-section-form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const name = String(new FormData(e.currentTarget).get('name') ?? '').trim();
+        if (name) addSection(projectId, name, sortOrder);
+        setOpen(false);
+      }}
+    >
+      <input name="name" placeholder="Section name" autoFocus autoComplete="off" onKeyDown={(e) => e.key === 'Escape' && setOpen(false)} />
+      <button className="btn btn-primary">Add section</button>
+      <button type="button" className="btn" onClick={() => setOpen(false)}>Cancel</button>
+    </form>
+  );
+}
+
+function SectionBlock({ project, section, opts }: { project: Project; section: Section | null; opts: ListOptions }) {
+  const d = useData();
+  const tasks = d.topLevel(project.id, section?.id ?? null);
+  const open = tasks.filter((t) => !t.completedAt).length;
+  const place = { projectId: project.id, sectionId: section?.id ?? null, parentId: null };
+  const collapsed = !!section?.collapsed;
+  return (
+    <section className="section">
+      {section && (
+        <header className="section-head">
+          <button className="twist" aria-label={collapsed ? 'Expand section' : 'Collapse section'} aria-expanded={!collapsed} onClick={() => updateSection(section.id, { collapsed: !collapsed })}>
+            {collapsed ? <ChevronRight size={16} /> : <ChevronDown size={16} />}
+          </button>
+          <h2>{section.name}</h2>
+          {open > 0 && <span className="count">{open}</span>}
+          <span className="grow" />
+          <button className="icon-btn" aria-label={`Actions for ${section.name}`} onClick={(e) => openMenu(e.currentTarget, sectionMenu(section), 'end')}>
+            <MoreHorizontal size={16} />
+          </button>
+        </header>
+      )}
+      {!collapsed && (
+        <>
+          <TaskList tasks={tasks} opts={opts} containerId={`sec:${section?.id ?? 'none'}`} place={place} />
+          <AddTask place={place} />
+        </>
+      )}
+    </section>
+  );
+}
+
+function ListLayout({ project, opts }: { project: Project; opts: ListOptions }) {
+  const d = useData();
+  const sections = d.sections(project.id);
+  return (
+    <DndArea>
+      <div className="list-layout">
+        <SectionBlock project={project} section={null} opts={opts} />
+        {sections.map((s) => <SectionBlock key={s.id} project={project} section={s} opts={opts} />)}
+        <AddSection projectId={project.id} />
+      </div>
+    </DndArea>
+  );
+}
+
+function BoardColumn({ project, section, opts }: { project: Project; section: Section | null; opts: ListOptions }) {
+  const d = useData();
+  const tasks = d.topLevel(project.id, section?.id ?? null);
+  const open = tasks.filter((t) => !t.completedAt).length;
+  const place = { projectId: project.id, sectionId: section?.id ?? null, parentId: null };
+  return (
+    <section className="column">
+      <header className="section-head">
+        <h2>{section?.name ?? 'No section'}</h2>
+        <span className="count">{open}</span>
+        <span className="grow" />
+        {section && (
+          <button className="icon-btn" aria-label={`Actions for ${section.name}`} onClick={(e) => openMenu(e.currentTarget, sectionMenu(section), 'end')}>
+            <MoreHorizontal size={16} />
+          </button>
+        )}
+      </header>
+      <div className="column-body">
+        <TaskList tasks={tasks} opts={{ ...opts, card: true }} containerId={`col:${section?.id ?? 'none'}`} place={place} />
+        <AddTask place={place} />
+      </div>
+    </section>
+  );
+}
+
+function BoardLayout({ project, opts }: { project: Project; opts: ListOptions }) {
+  const d = useData();
+  const sections = d.sections(project.id);
+  const loose = d.topLevel(project.id, null);
+  return (
+    <DndArea>
+      <div className="board">
+        {(loose.length > 0 || !sections.length) && <BoardColumn project={project} section={null} opts={opts} />}
+        {sections.map((s) => <BoardColumn key={s.id} project={project} section={s} opts={opts} />)}
+        <div className="column column-add"><AddSection projectId={project.id} /></div>
+      </div>
+    </DndArea>
+  );
+}
+
+// ---- calendar ---------------------------------------------------------------------------
+
+function DayCell({ day, tasks, today, inMonth }: { day: string; tasks: Task[]; today: string; inMonth: boolean }) {
+  const { setNodeRef, isOver } = useDroppable({ id: `day:${day}`, data: { day } });
+  return (
+    <div ref={setNodeRef} className={`day${day === today ? ' is-today' : ''}${inMonth ? '' : ' is-outside'}${isOver ? ' is-over' : ''}`}>
+      <span className="day-num">{+day.slice(8)}</span>
+      {tasks.map((t) => <CalendarTask key={t.id} task={t} />)}
+    </div>
+  );
+}
+
+function CalendarTask({ task }: { task: Task }) {
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: task.id });
+  return (
+    <button ref={setNodeRef} className={`day-task p${task.priority}${isDragging ? ' is-dragging' : ''}`} {...attributes} {...listeners} onClick={() => openTask(task.id)}>
+      {task.dueTime && <span className="day-time">{task.dueTime}</span>}
+      <InlineText text={task.title} />
+    </button>
+  );
+}
+
+/** A month of tasks. Drag a task to another day to reschedule it. */
+export function CalendarLayout({ tasks, place }: { tasks: Task[]; place?: { projectId: string; sectionId: null; parentId: null } }) {
+  const d = useData();
+  const [month, setMonth] = useState(d.today.slice(0, 7) + '-01');
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+  const weekStart = d.settings.weekStart ?? 0;
+  const { y, m } = parts(month);
+  let start = startOfWeek(month);
+  if (weekStart) start = addDays(start, weekStart - 7 * (weekday(month) < weekStart ? 1 : 0));
+  const days: string[] = [];
+  for (let day = start; days.length < 42; day = addDays(day, 1)) days.push(day);
+  // Drop the sixth week when the month fits in five.
+  const shown = days[35]!.slice(0, 7) === month.slice(0, 7) ? days : days.slice(0, 35);
+  const byDay = new Map<string, Task[]>();
+  for (const t of tasks) {
+    if (!t.dueDate || t.completedAt) continue;
+    const list = byDay.get(t.dueDate) ?? [];
+    list.push(t);
+    byDay.set(t.dueDate, list);
+  }
+  for (const list of byDay.values()) list.sort((a, b) => (a.dueTime ?? '99') < (b.dueTime ?? '99') ? -1 : 1);
+  const undated = tasks.filter((t) => !t.dueDate && !t.completedAt && !t.parentId);
+  const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  return (
+    <div className="calendar">
+      <div className="calendar-head">
+        <h2>{['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][m - 1]} {y}</h2>
+        <button className="btn" onClick={() => setMonth(d.today.slice(0, 7) + '-01')}>Today</button>
+        <button className="icon-btn" aria-label="Previous month" onClick={() => setMonth(addMonths(month, -1))}><ChevronLeft size={18} /></button>
+        <button className="icon-btn" aria-label="Next month" onClick={() => setMonth(addMonths(month, 1))}><ChevronRight size={18} /></button>
+      </div>
+      <DndContext
+        sensors={sensors}
+        onDragEnd={(e) => {
+          const day = (e.over?.data.current as { day?: string } | undefined)?.day;
+          if (day) updateTask(String(e.active.id), { dueDate: day });
+        }}
+      >
+        <div className="calendar-grid">
+          {names.map((_, i) => <div key={i} className="calendar-dow">{names[(i + weekStart) % 7]}</div>)}
+          {shown.map((day) => <DayCell key={day} day={day} tasks={byDay.get(day) ?? []} today={d.today} inMonth={day.slice(0, 7) === ymd(y, m, 1).slice(0, 7)} />)}
+        </div>
+        {undated.length > 0 && (
+          <div className="calendar-undated">
+            <h3>No date</h3>
+            <p className="muted">Drag one onto a day to schedule it.</p>
+            <div className="calendar-tray">{undated.map((t) => <CalendarTask key={t.id} task={t} />)}</div>
+          </div>
+        )}
+      </DndContext>
+      {place && <AddTask place={place} defaults={{ dueDate: d.today }} label="Add task for today" />}
+    </div>
+  );
+}
+
+// ---- header ------------------------------------------------------------------------------
+
+function EditProject({ project, close }: { project: Project; close: () => void }) {
+  const [name, setName] = useState(project.name);
+  const [color, setColor] = useState(project.color);
+  const [description, setDescription] = useState(project.description);
+  return (
+    <form
+      className="form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!name.trim()) return;
+        updateProject(project.id, { name: name.trim(), color, description });
+        close();
+      }}
+    >
+      <h2>Edit project</h2>
+      <label className="field"><span>Name</span><input value={name} onChange={(e) => setName(e.target.value)} autoFocus disabled={project.isInbox} /></label>
+      <label className="field"><span>Description</span><textarea rows={3} value={description} onChange={(e) => setDescription(e.target.value)} /></label>
+      <div className="field"><span>Colour</span><ColorSwatches value={color} onChange={setColor} /></div>
+      <div className="dialog-actions">
+        <button type="button" className="btn" onClick={close}>Cancel</button>
+        <button className="btn btn-primary">Save</button>
+      </div>
+    </form>
+  );
+}
+
+function ShareDialog({ project, close }: { project: Project; close: () => void }) {
+  const d = useData();
+  const members = d.members().get(project.id) ?? [];
+  const memberIds = new Set(members.map((m) => m.userId));
+  const others = d.users().filter((u) => !memberIds.has(u.id));
+  const isOwner = project.ownerId === d.me;
+  const [busy, setBusy] = useState(false);
+  const run = async (fn: () => Promise<unknown>) => {
+    setBusy(true);
+    try {
+      await fn();
+    } catch (e) {
+      toast((e as Error).message, { kind: 'error' });
+    }
+    setBusy(false);
+  };
+  return (
+    <div className="form">
+      <h2>Share "{project.name}"</h2>
+      <ul className="people">
+        {members.map((m) => (
+          <li key={m.id}>
+            <span className="avatar">{(d.user(m.userId)?.name ?? '?').slice(0, 1).toUpperCase()}</span>
+            <span className="grow">{d.user(m.userId)?.name ?? 'Unknown'}{m.userId === d.me ? ' (you)' : ''}</span>
+            {m.role === 'owner' ? (
+              <span className="muted">Owner</span>
+            ) : isOwner ? (
+              <>
+                <button className="btn" disabled={busy} onClick={() => run(() => post(`/api/projects/${project.id}/owner`, { userId: m.userId }))}>Make owner</button>
+                <button className="btn btn-danger-quiet" disabled={busy} onClick={() => run(() => api('DELETE', `/api/projects/${project.id}/members/${m.userId}`))}>Remove</button>
+              </>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+      {others.length > 0 ? (
+        <>
+          <h3>Add someone</h3>
+          <ul className="people">
+            {others.map((u) => (
+              <li key={u.id}>
+                <span className="avatar">{u.name.slice(0, 1).toUpperCase()}</span>
+                <span className="grow">{u.name}</span>
+                <button className="btn btn-primary" disabled={busy} onClick={() => run(() => post(`/api/projects/${project.id}/members`, { userId: u.id }))}>Add</button>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <p className="muted">
+          Everyone with an account here is already in this project.
+          {getMe().user.isAdmin ? ' Invite more people from Settings, under People.' : ' An admin can invite more people.'}
+        </p>
+      )}
+      <div className="dialog-actions"><button className="btn" onClick={close}>Done</button></div>
+    </div>
+  );
+}
+
+function ProjectComments({ project, close }: { project: Project; close: () => void }) {
+  const d = useData();
+  const comments = d.projectComments(project.id);
+  return (
+    <div className="form">
+      <h2>Comments on "{project.name}"</h2>
+      {comments.length ? <CommentList comments={comments} onDelete={deleteComment} /> : <p className="muted">Notes about the whole project go here.</p>}
+      <CommentBox onSubmit={(content, att) => addComment({ projectId: project.id }, content, att)} />
+      <div className="dialog-actions"><button className="btn" onClick={close}>Done</button></div>
+    </div>
+  );
+}
+
+function projectMenu(project: Project, me: string, favorite: boolean, shared: boolean): MenuItem[] {
+  const isOwner = project.ownerId === me;
+  if (project.isInbox) return [{ label: 'Activity', icon: <History size={16} />, onSelect: () => navigate(`/activity?project=${project.id}`) }];
+  return [
+    { label: 'Edit', icon: <Pencil size={16} />, onSelect: () => openDialog((c) => <EditProject project={project} close={c} />, { label: 'Edit project' }) },
+    { label: favorite ? 'Remove from favourites' : 'Add to favourites', icon: favorite ? <StarOff size={16} /> : <Star size={16} />, onSelect: () => setMembership(project.id, { favorite: !favorite }) },
+    { label: 'Duplicate project', icon: <Copy size={16} />, onSelect: () => { const id = duplicateProject(project.id); if (id) navigate(`/project/${id}`); } },
+    { label: 'Activity', icon: <History size={16} />, onSelect: () => navigate(`/activity?project=${project.id}`) },
+    'separator',
+    {
+      label: project.archivedAt ? 'Unarchive' : 'Archive',
+      icon: <Archive size={16} />,
+      onSelect: () => {
+        updateProject(project.id, { archivedAt: project.archivedAt ? null : Date.now() });
+        toast(project.archivedAt ? `Unarchived "${project.name}"` : `Archived "${project.name}". Find it under Settings, Archived projects.`);
+      },
+    },
+    ...(shared && !isOwner
+      ? [{
+          label: 'Leave project',
+          icon: <LogOut size={16} />,
+          danger: true,
+          onSelect: async () => {
+            if (await confirm({ title: `Leave "${project.name}"?`, body: 'You will no longer see its tasks. The owner can add you back.', action: 'Leave', danger: true })) {
+              leaveProject(project.id);
+              navigate('/today');
+            }
+          },
+        }]
+      : []),
+    ...(isOwner
+      ? [{
+          label: 'Delete',
+          icon: <Trash2 size={16} />,
+          danger: true,
+          onSelect: async () => {
+            if (await confirm({ title: `Delete "${project.name}"?`, body: shared ? 'Every task in it is deleted, for everyone it is shared with.' : 'Every task in it is deleted.', action: 'Delete project', danger: true })) {
+              deleteProject(project.id);
+              navigate('/today');
+            }
+          },
+        }]
+      : []),
+  ];
+}
+
+export function ProjectView({ id }: { id: string }) {
+  const d = useData();
+  const project = d.project(id);
+  if (!project) {
+    return (
+      <div className="page">
+        <div className="empty">
+          <h1>This project isn't here</h1>
+          <p>It may have been deleted, or you may no longer be a member of it.</p>
+          <button className="btn btn-primary" onClick={() => navigate('/today')}>Go to Today</button>
+        </div>
+      </div>
+    );
+  }
+  const membership = d.membership(id);
+  const showCompleted = !!membership?.showCompleted;
+  const shared = d.isShared(id);
+  const opts: ListOptions = { showCompleted, sortable: true };
+  const comments = d.projectComments(id).length;
+  const layouts = [
+    { v: 'list', label: 'List', icon: <List size={16} /> },
+    { v: 'board', label: 'Board', icon: <Columns3 size={16} /> },
+    { v: 'calendar', label: 'Calendar', icon: <CalendarDays size={16} /> },
+  ] as const;
+  const displayMenu: MenuItem[] = [
+    ...layouts.map((l) => ({ label: l.label, icon: l.icon, checked: project.view === l.v, onSelect: () => updateProject(id, { view: l.v }) })),
+    'separator',
+    {
+      label: showCompleted ? 'Hide completed tasks' : 'Show completed tasks',
+      icon: showCompleted ? <EyeOff size={16} /> : <Eye size={16} />,
+      onSelect: () => setMembership(id, { showCompleted: !showCompleted }),
+    },
+  ];
+  const current = layouts.find((l) => l.v === project.view) ?? layouts[0];
+  return (
+    <div className={`page page-${project.view}`}>
+      <header className="page-head">
+        <div className="page-title">
+          <h1>{project.name}</h1>
+          {project.archivedAt && <span className="badge">Archived</span>}
+          <span className="grow" />
+          {!project.isInbox && (
+            <button className="btn btn-quiet" onClick={() => openDialog((c) => <ShareDialog project={project} close={c} />, { label: 'Share project' })}>
+              <Users size={16} /> {shared ? `${d.members().get(id)?.length ?? 0} people` : 'Share'}
+            </button>
+          )}
+          <button className="btn btn-quiet" onClick={(e) => openMenu(e.currentTarget, displayMenu, 'end')}>
+            {current.icon} {current.label}
+            {showCompleted && <CheckCircle2 size={14} aria-label="Completed tasks are shown" />}
+          </button>
+          <button className="icon-btn" aria-label="Project comments" title="Project comments" onClick={() => openDialog((c) => <ProjectComments project={project} close={c} />, { label: 'Project comments' })}>
+            <MessageSquare size={17} />
+            {comments > 0 && <span className="pip">{comments}</span>}
+          </button>
+          <button className="icon-btn" aria-label="Project actions" onClick={(e) => openMenu(e.currentTarget, projectMenu(project, d.me, !!membership?.favorite, shared), 'end')}>
+            <MoreHorizontal size={18} />
+          </button>
+        </div>
+        {project.description && <div className="page-desc"><Markdown text={project.description} /></div>}
+      </header>
+      {project.view === 'board' ? (
+        <BoardLayout project={project} opts={opts} />
+      ) : project.view === 'calendar' ? (
+        <CalendarLayout tasks={d.projectTasks(id)} place={{ projectId: id, sectionId: null, parentId: null }} />
+      ) : (
+        <ListLayout project={project} opts={opts} />
+      )}
+    </div>
+  );
+}

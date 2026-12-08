@@ -1,0 +1,284 @@
+// Everything the UI can do to the data. Each action builds ops, applies them
+// through the store (so it works offline) and, where a slip would hurt,
+// offers an undo.
+
+import {
+  descendants,
+  duplicateOps,
+  memberId,
+  newId,
+  orderAfter,
+  orderBetween,
+  plainText,
+  type Op,
+  type PutOp,
+  type QuickAddResult,
+  type Task,
+} from '@todont/shared';
+import { data, getStore } from './session';
+import { toast } from './ui/toasts';
+
+const mutate = (ops: Op[]) => getStore().mutate(ops);
+const put = (table: Op['table'], id: string, fields: Record<string, unknown>): Op => ({ op: 'put', table, id, fields });
+
+function short(title: string): string {
+  const s = plainText(title);
+  return s.length > 40 ? `${s.slice(0, 38)}…` : s;
+}
+
+export interface Place {
+  projectId: string;
+  sectionId: string | null;
+  parentId: string | null;
+}
+
+function endOf(place: Place): number {
+  const d = data();
+  const siblings = place.parentId ? d.children(place.parentId) : d.topLevel(place.projectId, place.sectionId);
+  return orderAfter(siblings);
+}
+
+// ---- tasks -------------------------------------------------------------------
+
+export interface NewTask extends Partial<Omit<Task, 'id'>> {
+  title: string;
+  projectId: string;
+  /** Put the task above this sibling instead of at the end. */
+  beforeId?: string;
+}
+
+export function addTask(input: NewTask, reminders: QuickAddResult['reminders'] = []): string {
+  const id = newId();
+  const { beforeId, ...fields } = input;
+  const place: Place = { projectId: input.projectId, sectionId: input.sectionId ?? null, parentId: input.parentId ?? null };
+  if (fields.sortOrder === undefined) fields.sortOrder = endOf(place);
+  const ops: Op[] = [put('tasks', id, fields)];
+  for (const r of reminders) ops.push(put('reminders', newId(), { taskId: id, ...r }));
+  // Labels typed for the first time get a row so they can be coloured later.
+  const known = new Set(data().labels().map((l) => l.name));
+  for (const name of input.labels ?? []) {
+    if (!known.has(name)) ops.push(put('labels', newId(), { name, sortOrder: orderAfter(data().labels()) }));
+  }
+  mutate(ops);
+  return id;
+}
+
+export function updateTask(id: string, fields: Partial<Task>): void {
+  mutate([put('tasks', id, fields)]);
+}
+
+export function updateTasks(ids: string[], fields: Partial<Task>): void {
+  mutate(ids.map((id) => put('tasks', id, fields)));
+}
+
+export function completeTasks(ids: string[]): void {
+  const d = data();
+  const tasks = ids.map((id) => d.task(id)).filter((t): t is Task => !!t && !t.completedAt);
+  if (!tasks.length) return;
+  const before = tasks.map((t) => ({ id: t.id, dueDate: t.dueDate, recurring: !!t.recurrence, subs: descendants(t.id, d.childrenIndex()).map((s) => [s.id, s.completedAt] as const) }));
+  const at = Date.now();
+  mutate(tasks.map((t) => ({ op: 'complete', table: 'tasks', id: t.id, at, today: d.today })));
+  toast(tasks.length === 1 ? `Completed "${short(tasks[0]!.title)}"` : `Completed ${tasks.length} tasks`, {
+    action: {
+      label: 'Undo',
+      run: () => {
+        const ops: Op[] = [];
+        for (const b of before) {
+          // Put the task and its subtasks back exactly as they were.
+          ops.push(put('tasks', b.id, b.recurring ? { completedAt: null, dueDate: b.dueDate } : { completedAt: null }));
+          for (const [sid, was] of b.subs) ops.push(put('tasks', sid, { completedAt: was }));
+        }
+        mutate(ops);
+      },
+    },
+  });
+}
+
+export function uncompleteTask(id: string): void {
+  mutate([put('tasks', id, { completedAt: null })]);
+}
+
+export function deleteTasks(ids: string[]): void {
+  const d = data();
+  const tasks = ids.map((id) => d.task(id)).filter((t): t is Task => !!t);
+  if (!tasks.length) return;
+  // A selected subtask of a selected task goes with its parent.
+  const set = new Set(tasks.map((t) => t.id));
+  const roots = tasks.filter((t) => !t.parentId || !set.has(t.parentId));
+  mutate(roots.map((t) => ({ op: 'del', table: 'tasks', id: t.id })));
+  toast(roots.length === 1 ? `Deleted "${short(roots[0]!.title)}"` : `Deleted ${roots.length} tasks`, {
+    action: { label: 'Undo', run: () => mutate(roots.map((t) => ({ op: 'restore', table: 'tasks', id: t.id }))) },
+  });
+}
+
+export function moveTasks(ids: string[], dest: Place): void {
+  const d = data();
+  let order = endOf(dest);
+  const set = new Set(ids);
+  const ops: Op[] = [];
+  for (const id of ids) {
+    const t = d.task(id);
+    if (!t || (t.parentId && set.has(t.parentId))) continue;
+    ops.push(put('tasks', id, { ...dest, sortOrder: order++ }));
+  }
+  mutate(ops);
+  const p = d.project(dest.projectId);
+  if (ops.length) toast(`Moved ${ops.length === 1 ? 'task' : `${ops.length} tasks`} to ${p?.name ?? 'project'}`);
+}
+
+/** Drop a task at a position among siblings: used by drag and drop. */
+export function placeTask(id: string, dest: Place, before: Task | undefined, after: Task | undefined): void {
+  mutate([put('tasks', id, { ...dest, sortOrder: orderBetween(before?.sortOrder, after?.sortOrder) })]);
+}
+
+/**
+ * Deep-copy tasks. With no destination the copy lands next to the original.
+ * `subtasksOnly` copies each task's subtasks as top-level tasks and leaves the
+ * parent out, which is how a recipe's ingredients get onto a shopping list.
+ */
+export function duplicateTasks(ids: string[], dest: Place | null, subtasksOnly = false): void {
+  const d = data();
+  const index = d.childrenIndex();
+  const set = new Set(ids);
+  const ops: PutOp[] = [];
+  const now = Date.now();
+  let count = 0;
+  let order = dest ? endOf(dest) : 0;
+  for (const id of ids) {
+    const t = d.task(id);
+    if (!t || (t.parentId && set.has(t.parentId))) continue;
+    const target = dest
+      ? { ...dest, sortOrder: order }
+      : {
+          projectId: t.projectId,
+          sectionId: t.sectionId,
+          parentId: subtasksOnly ? null : t.parentId,
+          // Directly below the original.
+          sortOrder: subtasksOnly ? endOf({ projectId: t.projectId, sectionId: t.sectionId, parentId: null }) : nextSiblingOrder(t),
+        };
+    const made = duplicateOps(t, index, target, { subtasksOnly, now, userId: d.me });
+    const top = made.filter((o) => o.fields.parentId === target.parentId).length;
+    order += top;
+    count += top;
+    ops.push(...made);
+  }
+  if (!ops.length) {
+    toast(subtasksOnly ? 'That task has no subtasks to copy' : 'Nothing to duplicate');
+    return;
+  }
+  mutate(ops);
+  const where = dest ? ` to ${d.project(dest.projectId)?.name ?? 'project'}` : '';
+  const created = ops.map((o) => o.id);
+  const roots = ops.filter((o) => !o.fields.parentId || !created.includes(o.fields.parentId as string)).map((o) => o.id);
+  toast(`Copied ${count === 1 ? '1 task' : `${count} tasks`}${where}`, {
+    action: { label: 'Undo', run: () => mutate(roots.map((id) => ({ op: 'del', table: 'tasks', id }))) },
+  });
+}
+
+function nextSiblingOrder(t: Task): number {
+  const d = data();
+  const siblings = t.parentId ? d.children(t.parentId) : d.topLevel(t.projectId, t.sectionId);
+  const i = siblings.findIndex((s) => s.id === t.id);
+  return orderBetween(t.sortOrder, siblings[i + 1]?.sortOrder);
+}
+
+// ---- projects, sections ----------------------------------------------------
+
+export function addProject(fields: { name: string; color?: string; view?: string }): string {
+  const id = newId();
+  mutate([put('projects', id, fields)]);
+  return id;
+}
+
+export function updateProject(id: string, fields: Record<string, unknown>): void {
+  mutate([put('projects', id, fields)]);
+}
+
+export function setMembership(projectId: string, fields: { favorite?: boolean; showCompleted?: boolean; sortOrder?: number }): void {
+  mutate([put('members', memberId(projectId, data().me), fields)]);
+}
+
+export function deleteProject(id: string): void {
+  mutate([{ op: 'del', table: 'projects', id }]);
+}
+
+export function leaveProject(id: string): void {
+  mutate([{ op: 'del', table: 'members', id: memberId(id, data().me) }]);
+}
+
+/** Copy a project: its sections and every open task with its subtasks. */
+export function duplicateProject(id: string): string | null {
+  const d = data();
+  const p = d.project(id);
+  if (!p) return null;
+  const newProject = newId();
+  const ops: Op[] = [put('projects', newProject, { name: `${p.name} copy`, color: p.color, view: p.view, description: p.description })];
+  const sectionMap = new Map<string | null, string | null>([[null, null]]);
+  for (const s of d.sections(id)) {
+    const sid = newId();
+    sectionMap.set(s.id, sid);
+    ops.push(put('sections', sid, { projectId: newProject, name: s.name, sortOrder: s.sortOrder }));
+  }
+  const index = d.childrenIndex();
+  const now = Date.now();
+  for (const [oldSection, newSection] of sectionMap) {
+    for (const t of d.topLevel(id, oldSection)) {
+      if (t.completedAt) continue;
+      ops.push(...duplicateOps(t, index, { projectId: newProject, sectionId: newSection, parentId: null, sortOrder: t.sortOrder }, { now, userId: d.me }));
+    }
+  }
+  mutate(ops);
+  return newProject;
+}
+
+export function addSection(projectId: string, name: string, sortOrder?: number): string {
+  const id = newId();
+  mutate([put('sections', id, { projectId, name, sortOrder: sortOrder ?? orderAfter(data().sections(projectId)) })]);
+  return id;
+}
+
+export function updateSection(id: string, fields: Record<string, unknown>): void {
+  mutate([put('sections', id, fields)]);
+}
+
+export function deleteSection(id: string): void {
+  mutate([{ op: 'del', table: 'sections', id }]);
+}
+
+// ---- labels, filters, comments, reminders, settings ------------------------------
+
+export function saveLabel(id: string | null, fields: Record<string, unknown>): string {
+  const lid = id ?? newId();
+  mutate([put('labels', lid, id ? fields : { sortOrder: orderAfter(data().labels()), ...fields })]);
+  return lid;
+}
+export function deleteLabel(id: string): void {
+  mutate([{ op: 'del', table: 'labels', id }]);
+}
+
+export function saveFilter(id: string | null, fields: Record<string, unknown>): string {
+  const fid = id ?? newId();
+  mutate([put('filters', fid, id ? fields : { sortOrder: orderAfter(data().filters()), ...fields })]);
+  return fid;
+}
+export function deleteFilter(id: string): void {
+  mutate([{ op: 'del', table: 'filters', id }]);
+}
+
+export function addComment(target: { taskId?: string; projectId?: string }, content: string, attachment: unknown = null): void {
+  mutate([put('comments', newId(), { ...target, content, attachment })]);
+}
+export function deleteComment(id: string): void {
+  mutate([{ op: 'del', table: 'comments', id }]);
+}
+
+export function addReminder(taskId: string, r: { kind: 'at' | 'before'; at?: string | null; minutesBefore?: number | null }): void {
+  mutate([put('reminders', newId(), { taskId, kind: r.kind, at: r.at ?? null, minutesBefore: r.minutesBefore ?? null })]);
+}
+export function deleteReminder(id: string): void {
+  mutate([{ op: 'del', table: 'reminders', id }]);
+}
+
+export function saveSettings(patch: Record<string, unknown>): void {
+  mutate([put('settings', data().me, { data: patch })]);
+}
