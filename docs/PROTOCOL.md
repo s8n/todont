@@ -126,7 +126,8 @@ Conventions:
   app's, so the two can differ), `accent` (a name from `ACCENTS` in the shared model), `animations`
   (false switches non-essential animation off) and `notify`,
   a map from event name (`NOTIFY_EVENTS`) to false for the kinds of
-  notification the user has switched off.
+  notification the user has switched off. The merge is one level deep: send
+  `notify` as the whole map, since a put replaces it.
 - Titles, descriptions and comments are markdown. Only inline markup matters
   in titles (links, bold, italic, code).
 
@@ -263,7 +264,7 @@ may send the text `ping` and gets `pong`. Reconnect with backoff.
 | `POST /api/push` `{ kind, endpoint, p256dh, auth }` | register a push subscription; `kind` is `webpush` or `unifiedpush` |
 | `DELETE /api/push` `{ endpoint }` | remove one |
 | `POST /api/push/test` | send a test notification |
-| `PUT /api/me/avatar` (raw JPEG, PNG or WebP, at most 256 kB) | set the account picture; shrink it on the client first |
+| `PUT /api/me/avatar` (raw JPEG, PNG or WebP, at most 256 kB) | set the account picture; shrink it on the client first. Returns `{ ok, avatarAt }` |
 | `DELETE /api/me/avatar` | remove it |
 | `GET /api/users/:id/avatar?v=<avatarAt>` | anyone's picture (needs a session; cacheable forever per `v`) |
 | `GET /api/export`, `POST /api/import` | single-file export and import |
