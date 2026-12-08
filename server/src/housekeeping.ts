@@ -1,7 +1,7 @@
 // Once a day: clear out what has expired, and write a backup if R2 is set up.
 
 import type { Env } from './env';
-import { getMeta, setMeta } from './db';
+import { BUMP_SEQ, SEQ, getMeta, setMeta } from './db';
 
 const DAY = 86_400_000;
 export const TOMBSTONE_DAYS = 90;
@@ -18,6 +18,16 @@ export async function cleanUp(env: Env, now = Date.now()): Promise<void> {
   // Clients that have not synced since before the oldest tombstone we keep
   // can no longer be told about deletions, so they are made to start over:
   // `floor` is the highest seq among the tombstones removed.
+  // Comments and reminders of tasks about to be purged would otherwise outlive them, pointing at
+  // nothing (a comment's attachment staying downloadable). Tombstone them first, so clients drop them too.
+  await db.batch([
+    db.prepare(BUMP_SEQ),
+    ...['comments', 'reminders'].map((t) =>
+      db
+        .prepare(`UPDATE ${t} SET deletedAt = ?1, updatedAt = ?1, seq = ${SEQ} WHERE deletedAt IS NULL AND taskId IN (SELECT id FROM tasks WHERE deletedAt < ?2)`)
+        .bind(now, cutoff),
+    ),
+  ]);
   const maxes = await db.batch(SYNCED.map((t) => db.prepare(`SELECT max(seq) AS s FROM ${t} WHERE deletedAt < ?1`).bind(cutoff)));
   const purged = Math.max(0, ...maxes.map((r) => Number((r.results[0] as { s: number | null }).s ?? 0)));
   const stmts = SYNCED.map((t) => db.prepare(`DELETE FROM ${t} WHERE deletedAt < ?1`).bind(cutoff));

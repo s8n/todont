@@ -54,6 +54,8 @@ export interface World {
   inboxId: string;
   /** For an AI assistant: projects it may read but not change. Empty otherwise. */
   readOnly: Set<string>;
+  /** For an AI assistant: some projects are hidden from it or read only. */
+  restricted: boolean;
 }
 
 /** Everything the user can see, loaded in one go. Fine at the size of a personal instance. */
@@ -61,6 +63,7 @@ export async function loadWorld(env: Env, userId: string, opts: { mcp?: boolean 
   const { changes } = await pull(env, userId, 0);
   // An AI assistant sees each project as its member set it: hidden, read only, or in full.
   const readOnly = new Set<string>();
+  let hiddenCount = 0;
   if (opts.mcp) {
     const hidden = new Set<string>();
     for (const m of changes.members ?? []) {
@@ -68,6 +71,7 @@ export async function loadWorld(env: Env, userId: string, opts: { mcp?: boolean 
       if (m.mcpAccess === 'none') hidden.add(m.projectId);
       else if (m.mcpAccess === 'ro') readOnly.add(m.projectId);
     }
+    hiddenCount = hidden.size;
     if (hidden.size) {
       const keep = <T extends { projectId?: string | null }>(rows: T[] | undefined) => rows?.filter((r) => !r.projectId || !hidden.has(r.projectId));
       changes.projects = changes.projects?.filter((p) => !hidden.has(p.id));
@@ -96,6 +100,7 @@ export async function loadWorld(env: Env, userId: string, opts: { mcp?: boolean 
     children: childrenIndex(tasks.values()),
     inboxId: inbox?.id ?? '',
     readOnly,
+    restricted: readOnly.size > 0 || hiddenCount > 0,
   };
 }
 
@@ -133,14 +138,15 @@ async function runIn(env: Env, ctx: Waiter, w: World, ops: Op[], opts: { bulk?: 
 export async function run(env: Env, ctx: Waiter, userId: string, ops: Op[], opts: { bulk?: boolean } = {}): Promise<void> {
   if (!ops.length) return;
   for (let i = 0; i < ops.length; i += 500) {
-    const result = await applyOps(env, userId, ops.slice(i, i + 500).map((op, n) => ({ mid: n + 1, op })));
+    // All or nothing per call, so a refused op doesn't leave half of a request (or orphaned subtasks) behind.
+    const result = await applyOps(env, userId, ops.slice(i, i + 500).map((op, n) => ({ mid: n + 1, op })), { atomic: true });
+    if (result.rejected.length) bad(result.rejected[0]!.error, 422);
     if (opts.bulk) {
       // An import is not the user typing: no link-title fetches, no webhooks.
       result.textChanged = [];
       result.activity = [];
     }
     await afterWrite(env, ctx, userId, result);
-    if (result.rejected.length) bad(result.rejected[0]!.error, 422);
   }
 }
 
@@ -668,7 +674,10 @@ export async function saveLabel(env: Env, ctx: Waiter, w: World, input: { name: 
   const id = existing?.id ?? newId();
   const fields: Record<string, unknown> = {};
   if (!existing) fields.name = input.name.replace(/^@/, '');
-  if (input.newName) fields.name = input.newName.replace(/^@/, '');
+  if (input.newName) {
+    labelRewriteAllowed(w);
+    fields.name = input.newName.replace(/^@/, '');
+  }
   if (input.color !== undefined) fields.color = input.color;
   if (input.favorite !== undefined) fields.favorite = input.favorite;
   if (!existing) fields.sortOrder = orderAfter(w.labels);
@@ -676,10 +685,19 @@ export async function saveLabel(env: Env, ctx: Waiter, w: World, input: { name: 
   return id;
 }
 
+/**
+ * Renaming or deleting a label rewrites it on tasks in every project, including
+ * ones an assistant may only read or may not see; so then it is not allowed.
+ */
+function labelRewriteAllowed(w: World): void {
+  if (w.restricted) bad('Renaming or deleting a label changes tasks in every project, and some projects are read-only or hidden for AI assistants', 403);
+}
+
 export async function deleteLabel(env: Env, ctx: Waiter, w: World, name: string): Promise<void> {
   const want = name.replace(/^@/, '').toLowerCase();
   const l = w.labels.find((x) => x.name.toLowerCase() === want);
   if (!l) bad(`No label called "${name}"`, 404);
+  labelRewriteAllowed(w);
   await runIn(env, ctx, w, [{ op: 'del', table: 'labels', id: l.id }]);
 }
 

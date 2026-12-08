@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { exports } from 'cloudflare:workers';
 import { b64url } from '../src/db';
 import { createSession } from '../src/auth/session';
-import { E, api, json, makeUser, put, syncOps, type TestUser } from './helpers';
+import { E, api, json, makeUser, put, rows, syncOps, type TestUser } from './helpers';
 
 const fetchWorker = (req: Request): Promise<Response> => (exports as any).default.fetch(req);
 
@@ -173,6 +173,22 @@ describe('MCP', () => {
     expect((await call(t, 'add_tasks', { tasks: [{ title: 'eggs', project: 'shopping' }] })).isError).toBe(true);
     // Values other than rw, ro and none are refused.
     expect((await syncOps(u, put('members', `${shop}:${u.id}`, { mcpAccess: 'all' }))).rejected).toHaveLength(1);
+  });
+
+  it('refuses label rewrites that would reach restricted projects, and writes nothing from a failed call', async () => {
+    const u = await makeUser('ave');
+    const t = (await createSession(E, u.id, 'oauth', { ttl: 3_600_000 })).token;
+    const ro = (await call(t, 'add_project', { name: 'archive' })).data.id;
+    await call(t, 'add_tasks', { tasks: [{ title: 'old', project: 'archive', labels: ['work'] }] });
+    await syncOps(u, put('members', `${ro}:${u.id}`, { mcpAccess: 'ro' }));
+    const rename = await call(t, 'edit_labels', { action: 'save', name: 'work', new_name: 'job' });
+    expect(rename.isError).toBe(true);
+    expect((await rows<{ labels: string }>('SELECT labels FROM tasks WHERE projectId = ?1', ro))[0]!.labels).toBe('["work"]');
+    // One bad task in a call: none of it is written, so a retry doesn't duplicate anything.
+    const before = (await rows<{ n: number }>('SELECT count(*) AS n FROM tasks WHERE createdBy = ?1', u.id))[0]!.n;
+    const bad = await call(t, 'add_tasks', { tasks: [{ title: 'fine' }, { title: 'recipe', priority: '1' as any, subtasks: ['a', 'b'] }] });
+    expect(bad.isError).toBe(true);
+    expect((await rows<{ n: number }>('SELECT count(*) AS n FROM tasks WHERE createdBy = ?1', u.id))[0]!.n).toBe(before);
   });
 
   it('copies a recipe into the shopping list', async () => {

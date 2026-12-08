@@ -59,7 +59,7 @@ export interface ImportSummary {
  * the user's inbox; other projects are created anew (never merged by name),
  * so importing twice gives two copies.
  */
-export function importOps(w: World, data: Changes): { ops: Op[]; summary: ImportSummary } {
+export function importOps(w: World, data: Changes, ownerId?: string): { ops: Op[]; summary: ImportSummary } {
   const ops: Op[] = [];
   const map = new Map<string, string>();
   const idFor = (old: string) => {
@@ -70,7 +70,10 @@ export function importOps(w: World, data: Changes): { ops: Op[]; summary: Import
   const summary: ImportSummary = { projects: 0, sections: 0, tasks: 0, labels: 0, filters: 0, comments: 0 };
   const live = <T extends { deletedAt?: number | null }>(rows: T[] | undefined) => (rows ?? []).filter((r) => !r.deletedAt);
 
-  const order = new Map(live(data.members).map((m) => [m.projectId, m]));
+  // The exporting account's own membership rows: a shared project's file also holds everyone else's.
+  const owner = ownerId;
+  const mine = live(data.members).filter((m) => !owner || m.userId === owner);
+  const order = new Map(mine.map((m) => [m.projectId, m]));
   const projects = live(data.projects).sort((a, b) => (order.get(a.id)?.sortOrder ?? 0) - (order.get(b.id)?.sortOrder ?? 0));
   for (const p of projects) {
     if (p.isInbox) {
@@ -80,7 +83,14 @@ export function importOps(w: World, data: Changes): { ops: Op[]; summary: Import
     const id = idFor(p.id);
     ops.push({ op: 'put', table: 'projects', id, fields: { name: p.name, color: p.color, description: p.description, view: p.view, showCompleted: !!p.showCompleted, archivedAt: p.archivedAt, createdAt: p.createdAt } });
     const m = order.get(p.id);
-    if (m?.favorite) ops.push({ op: 'put', table: 'members', id: memberId(id, w.userId), fields: { favorite: true } });
+    if (m) {
+      const own: Record<string, unknown> = {};
+      if (m.favorite) own.favorite = true;
+      if (m.notifyAdded) own.notifyAdded = true;
+      if (m.notifyCompleted) own.notifyCompleted = true;
+      if (m.mcpAccess && m.mcpAccess !== 'rw') own.mcpAccess = m.mcpAccess;
+      if (Object.keys(own).length) ops.push({ op: 'put', table: 'members', id: memberId(id, w.userId), fields: own });
+    }
     summary.projects++;
   }
   for (const s of live(data.sections)) {
@@ -133,6 +143,10 @@ export function importOps(w: World, data: Changes): { ops: Op[]; summary: Import
     ops.push({ op: 'put', table: 'comments', id: newId(), fields });
     summary.comments++;
   }
+  for (const r of live(data.reminders)) {
+    if (!r.taskId || !map.has(r.taskId) || (owner && r.userId !== owner)) continue;
+    ops.push({ op: 'put', table: 'reminders', id: newId(), fields: { taskId: map.get(r.taskId), kind: r.kind, at: r.at, minutesBefore: r.minutesBefore } });
+  }
   return { ops, summary };
 }
 
@@ -141,7 +155,7 @@ transfer.post('/import', requireAuth(), async (c) => {
   const file = await c.req.json<ExportFile>();
   if (file?.format !== 'todont-export' || typeof file.data !== 'object') bad('This is not a todont export file', 422);
   const w = await loadWorld(c.env, c.get('auth').userId);
-  const { ops, summary } = importOps(w, file.data);
+  const { ops, summary } = importOps(w, file.data, file.user?.id);
   await run(c.env, c.executionCtx, w.userId, ops, { bulk: true });
   return c.json({ imported: summary });
 });

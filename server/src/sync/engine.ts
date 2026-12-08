@@ -156,6 +156,8 @@ class Tx {
 // ---- loading ---------------------------------------------------------------
 
 async function preload(tx: Tx, ops: Op[]): Promise<void> {
+  // An op on a table this server doesn't know is rejected by applyOne; it must not trip up loading.
+  ops = ops.filter((op) => op && WRITE_ORDER.includes(op.table as TableName));
   const want = new Map<TableName, Set<string>>();
   const need = (t: TableName, id: unknown) => {
     if (typeof id !== 'string' || !id || tx.table(t).has(id)) return;
@@ -178,6 +180,14 @@ async function preload(tx: Tx, ops: Op[]): Promise<void> {
   };
 
   const taskIds = new Set<string>();
+  const deletedSections = ops.filter((op) => op.table === 'sections' && op.op === 'del').map((op) => op.id);
+  if (deletedSections.length) {
+    const res = await tx.db.prepare('SELECT * FROM tasks WHERE sectionId IN (SELECT value FROM json_each(?1)) AND deletedAt IS NULL').bind(JSON.stringify(deletedSections)).all();
+    for (const raw of res.results as Record<string, unknown>[]) {
+      const row = fromDb<AnyRow>('tasks', raw);
+      if (!tx.table('tasks').has(row.id)) tx.table('tasks').set(row.id, row);
+    }
+  }
   for (const op of ops) {
     need(op.table, op.id);
     if (op.table === 'tasks') taskIds.add(op.id);
@@ -228,6 +238,15 @@ async function preload(tx: Tx, ops: Op[]): Promise<void> {
   // that section is loaded too: the section checks below would otherwise find nothing
   // and move the task out of it.
   for (const row of tx.table('tasks').values()) need('sections', row?.sectionId);
+  // Likewise an assignee stays only if their membership is loaded: in the task's own project,
+  // and in any project the ops move tasks (and with them their subtasks) to.
+  const targets = new Set<string>();
+  for (const op of ops) if (op.table === 'tasks' && op.op === 'put' && typeof op.fields?.projectId === 'string') targets.add(op.fields.projectId as string);
+  for (const row of tx.table('tasks').values()) {
+    if (!row?.assigneeId) continue;
+    need('members', memberId(row.projectId, row.assigneeId));
+    for (const p of targets) need('members', memberId(p, row.assigneeId));
+  }
   // What the loaded rows point at.
   for (const op of ops) {
     const row = tx.get(op.table, op.id);
@@ -371,6 +390,15 @@ function putTask(tx: Tx, id: string, raw: Record<string, unknown>): void {
     }
   }
 
+  if (moved) {
+    // Comments belong to the task's project: they move with it, or deleting the old project would take them along.
+    const ids = [id, ...tx.descendants(id).map((d) => d.id)];
+    tx.cascades.push(
+      tx.db
+        .prepare(`UPDATE comments SET projectId = ?1, updatedAt = ?2, seq = ${SEQ} WHERE taskId IN (SELECT value FROM json_each(?3)) AND projectId <> ?1`)
+        .bind(t.projectId, tx.now, JSON.stringify(ids)),
+    );
+  }
   tx.result.projects.add(old.projectId).add(t.projectId);
   if ('title' in f || 'description' in f) tx.result.textChanged.push(['tasks', id]);
   if ('dueDate' in f || 'dueTime' in f || 'completedAt' in f || moved) tx.result.remindTasks.add(id);
@@ -597,11 +625,9 @@ function delSection(tx: Tx, id: string): void {
   if (!s || s.deletedAt) return;
   tx.needProject(s.projectId);
   tx.put('sections', { ...s, deletedAt: tx.now });
-  tx.cascades.push(
-    tx.db
-      .prepare(`UPDATE tasks SET deletedAt = ?1, updatedAt = ?1, seq = ${SEQ} WHERE sectionId = ?2 AND deletedAt IS NULL`)
-      .bind(tx.now, id),
-  );
+  // Its tasks (all preloaded for a section delete) go in the overlay rather than through a SQL
+  // cascade, so a restore later in the same push sees them deleted and brings them back.
+  for (const t of tx.table('tasks').values()) if (t && t.sectionId === id && !t.deletedAt) tx.put('tasks', { ...t, deletedAt: tx.now });
   tx.result.projects.add(s.projectId);
   tx.log('section.deleted', s.projectId, null, s.name);
 }
@@ -778,6 +804,8 @@ export interface ApplyOptions {
   /** Client install id; with it, ops at or below the stored mutation id are skipped. */
   clientId?: string;
   now?: number;
+  /** Write nothing if any op is refused. */
+  atomic?: boolean;
 }
 
 export async function applyOps(
@@ -829,6 +857,8 @@ export async function applyOps(
     if (mid > lastMid) lastMid = mid;
   }
   tx.result.lastMid = lastMid;
+  // All or nothing: one refused op means nothing is written (for the assistant and import paths).
+  if (opts.atomic && tx.result.rejected.length) return tx.result;
 
   const stmts: D1PreparedStatement[] = [env.DB.prepare(BUMP_SEQ)];
   for (const t of WRITE_ORDER) {

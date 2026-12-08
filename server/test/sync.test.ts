@@ -283,3 +283,62 @@ describe('sync', () => {
     await E.DB.prepare("UPDATE meta SET value = 0 WHERE key = 'floor'").run();
   });
 });
+
+const share = async (owner: any, p: string, who: any) =>
+  expect((await api(owner, 'POST', `/api/projects/${p}/members`, { name: who.name })).status).toBe(200);
+const one = async (sql: string, ...b: unknown[]) => (await rows(sql, ...b))[0];
+
+describe('rows a change touches but does not mention', () => {
+  it('a non-owner editing a task keeps its assignee', async () => {
+    const ave = await makeUser('ave'); const kiwi = await makeUser('kiwi');
+    const [p, t] = [newId(), newId()];
+    await syncOps(ave, put('projects', p, { name: 'shared' }));
+    await share(ave, p, kiwi);
+    await syncOps(ave, put('tasks', t, { projectId: p, title: 'x', assigneeId: ave.id }));
+    expect(await one('SELECT assigneeId FROM tasks WHERE id = ?1', t)).toEqual({ assigneeId: ave.id });
+    const r = await syncOps(kiwi, put('tasks', t, { title: 'renamed' }));
+    expect(r.rejected).toEqual([]);
+    expect(await one('SELECT assigneeId FROM tasks WHERE id = ?1', t)).toEqual({ assigneeId: ave.id });
+  });
+
+  it('moving a task into a project owned by someone else keeps subtask assignees who are members there', async () => {
+    const ave = await makeUser('ave'); const kiwi = await makeUser('kiwi'); const lime = await makeUser('lime');
+    const [p, k, t, c] = [newId(), newId(), newId(), newId()];
+    await syncOps(ave, put('projects', p, { name: 'ave-owned' }));
+    await share(ave, p, kiwi); await share(ave, p, lime);
+    await syncOps(kiwi, put('projects', k, { name: 'kiwi-owned' }));
+    await share(kiwi, k, lime);
+    await syncOps(kiwi, put('tasks', t, { projectId: k, title: 'parent' }), put('tasks', c, { projectId: k, parentId: t, title: 'child', assigneeId: lime.id }));
+    const r = await syncOps(kiwi, put('tasks', t, { projectId: p, sectionId: null, parentId: null }));
+    expect(r.rejected).toEqual([]);
+    
+    expect(await one('SELECT projectId, assigneeId FROM tasks WHERE id = ?1', c)).toEqual({ projectId: p, assigneeId: lime.id });
+  });
+
+  it('delete section and undo in one push keeps the tasks', async () => {
+    const u = await makeUser('ave');
+    const [p, s, a] = [newId(), newId(), newId()];
+    await syncOps(u, put('projects', p, { name: 'shop' }), put('sections', s, { projectId: p, name: 'dairy' }), put('tasks', a, { projectId: p, sectionId: s, title: 'milk' }));
+    const r = await syncOps(u, del('sections', s), { op: 'restore', table: 'sections', id: s }, { op: 'restore', table: 'tasks', id: a });
+    expect(r.rejected).toEqual([]);
+    expect(await one('SELECT deletedAt FROM sections WHERE id = ?1', s)).toEqual({ deletedAt: null });
+    expect(await one('SELECT deletedAt FROM tasks WHERE id = ?1', a)).toEqual({ deletedAt: null });
+  });
+
+  it('an op on an unknown table is rejected, not a 500', async () => {
+    const u = await makeUser('ave');
+    const res = await api(u, 'POST', '/api/sync', { clientId: u.clientId, since: 0, ops: [{ mid: 1, op: { op: 'put', table: 'activity', id: 'x', fields: {} } }] });
+    expect(res.status).toBe(200);
+  });
+
+  it('comments of a task moved out survive deleting the old project', async () => {
+    const u = await makeUser('ave');
+    const [p, t, c] = [newId(), newId(), newId()];
+    await syncOps(u, put('projects', p, { name: 'old' }), put('tasks', t, { projectId: p, title: 'x' }), put('comments', c, { taskId: t, content: 'note' }));
+    await syncOps(u, put('tasks', t, { projectId: u.inboxId }));
+    await syncOps(u, del('projects', p));
+    expect(await one('SELECT deletedAt FROM tasks WHERE id = ?1', t)).toEqual({ deletedAt: null });
+    expect(await one('SELECT projectId, deletedAt FROM comments WHERE id = ?1', c)).toEqual({ projectId: u.inboxId, deletedAt: null });
+  });
+
+});

@@ -133,7 +133,11 @@ export async function notifyEvents(env: Env, actorId: string, events: ActivityEn
     const target = (e.extra as { userId?: string; assigneeId?: string } | undefined) ?? {};
     const out = new Map<string, string>(); // user -> title
     const tell = (users: Iterable<string>, key: NotifyEvent | null, title: string) => {
-      for (const u of users) if (u !== actorId && !out.has(u) && (key === null ? prefs.has(u) : wants(u, key))) out.set(u, title);
+      for (const u of users) {
+        // About a task or comment: only people who can still see the project. (Someone removed is told about that.)
+        if (!e.kind.startsWith('member.') && !memberOf.has(`${projectId}:${u}`)) continue;
+        if (u !== actorId && !out.has(u) && (key === null ? prefs.has(u) : wants(u, key))) out.set(u, title);
+      }
     };
     const near = e.taskId ? (involved.get(e.taskId) ?? new Set<string>()) : new Set<string>();
     switch (e.kind) {
