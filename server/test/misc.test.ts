@@ -197,6 +197,13 @@ describe('export and import', () => {
     expect(tree.sections[0].tasks[0]).toMatchObject({ title: 'outer wilds', labels: ['cozy'], recurring: 'every sat' });
     expect(tree.sections[0].tasks[0].subtasks[0].title).toBe('dlc');
     expect((await json(b, 'GET', '/api/v1/projects/inbox')).tasks[0].title).toBe('inbox thing');
+    // One project on its own works as a template: sections and open tasks, nothing else.
+    const tpl = await json(a, 'GET', `/api/export?project=${id}`);
+    expect(tpl.data.projects).toHaveLength(1);
+    expect(tpl.data.tasks.map((t: any) => t.title).sort()).toEqual(['dlc', 'outer wilds']);
+    expect(tpl.data.labels).toBeUndefined();
+    expect((await json(b, 'POST', '/api/import', tpl)).imported).toMatchObject({ projects: 1, sections: 1, tasks: 2 });
+    expect((await api(b, 'GET', `/api/export?project=${id}`)).status).toBe(404);
     // The original account is untouched by the import.
     expect((await json(a, 'GET', '/api/v1/projects')).projects).toHaveLength(2);
   });

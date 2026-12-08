@@ -463,8 +463,8 @@ function DataTab() {
       <p className="muted">One file with everything you can see: projects, tasks, comments, labels and filters. Attachments are not included.</p>
       <a className="btn" href="/api/export" download>Download export</a>
 
-      <h2>Import a todont export</h2>
-      <p className="muted">Adds the contents of an export file to this account, as new projects.</p>
+      <h2>Import an export or a template</h2>
+      <p className="muted">Adds the contents of an export file, or of a project saved as a template, to this account as new projects.</p>
       <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => void importFile(e.target.files?.[0])} />
       <button className="btn" disabled={!!busy} onClick={() => fileRef.current?.click()}>{busy === 'import' ? 'Importing…' : 'Choose a file'}</button>
 

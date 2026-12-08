@@ -23,10 +23,25 @@ transfer.get('/export', requireAuth(), async (c) => {
   interactiveOnly(c);
   const a = c.get('auth');
   const { changes } = await pull(c.env, a.userId, 0);
-  const file: ExportFile = { format: 'todont-export', version: 1, exportedAt: Date.now(), user: { id: a.userId, name: a.userName }, data: changes };
+  let data: Changes = changes;
+  let label = a.userName;
+  // ?project=<id>: just that project, as a template to import elsewhere.
+  // Open tasks only, without comments, so it starts clean.
+  const projectId = c.req.query('project');
+  if (projectId) {
+    const project = changes.projects?.find((p) => p.id === projectId);
+    if (!project) bad('No such project', 404);
+    label = project.name.replace(/[^\w-]+/g, '-');
+    data = {
+      projects: [{ ...project, isInbox: false }],
+      sections: changes.sections?.filter((x) => x.projectId === projectId),
+      tasks: changes.tasks?.filter((x) => x.projectId === projectId && !x.completedAt),
+    };
+  }
+  const file: ExportFile = { format: 'todont-export', version: 1, exportedAt: Date.now(), user: { id: a.userId, name: a.userName }, data };
   const stamp = new Date().toISOString().slice(0, 10);
   return new Response(JSON.stringify(file), {
-    headers: { 'Content-Type': 'application/json', 'Content-Disposition': `attachment; filename="todont-${a.userName}-${stamp}.json"` },
+    headers: { 'Content-Type': 'application/json', 'Content-Disposition': `attachment; filename="todont-${label}-${stamp}.json"` },
   });
 });
 

@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { DndContext, PointerSensor, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core';
 import {
-  Archive, CalendarDays, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Columns3, Copy, Eye, EyeOff, History, List, LogOut, MessageSquare,
+  Archive, CalendarDays, Download, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Columns3, Copy, Eye, EyeOff, History, List, LogOut, MessageSquare,
   MoreHorizontal, Pencil, Star, StarOff, Trash2, Users,
 } from 'lucide-react';
 import { addDays, addMonths, parts, startOfWeek, weekday, ymd, type Project, type Section, type Task } from '@todont/shared';
@@ -332,6 +332,18 @@ function projectMenu(project: Project, me: string, favorite: boolean, shared: bo
     { label: favorite ? 'Remove from favourites' : 'Add to favourites', icon: favorite ? <StarOff size={16} /> : <Star size={16} />, onSelect: () => setMembership(project.id, { favorite: !favorite }) },
     { label: 'Duplicate project', icon: <Copy size={16} />, onSelect: () => { const id = duplicateProject(project.id); if (id) navigate(`/project/${id}`); } },
     { label: 'Activity', icon: <History size={16} />, onSelect: () => navigate(`/activity?project=${project.id}`) },
+    {
+      label: 'Save as template',
+      icon: <Download size={16} />,
+      onSelect: () => {
+        // A template is an export of this one project; import it under Settings to make a new project from it.
+        const a = document.createElement('a');
+        a.href = `/api/export?project=${project.id}`;
+        a.download = '';
+        a.click();
+        toast('Template downloaded. Import it under Settings, Import & export, to make a project from it.', { ms: 8000 });
+      },
+    },
     'separator',
     {
       label: project.archivedAt ? 'Unarchive' : 'Archive',
