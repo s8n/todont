@@ -58,6 +58,55 @@ pnpm todont deploy
 
 `deploy` rebuilds the web app, applies new migrations and deploys.
 
+## Deploying from Cloudflare on every push
+
+Cloudflare can build and deploy the Worker itself whenever you push to a
+GitHub or GitLab repository (Workers Builds). Its builder only has what is in
+the repository, so your `wrangler.deploy.jsonc` is not there; `ci-deploy`
+rebuilds it on each run from build variables.
+
+Do the first deployment from your machine with `pnpm todont setup`. It creates
+the database and prints the build variables for your instance. Then, in the
+Cloudflare dashboard, open the `todont` Worker, go to Settings, Builds, connect
+the repository and set:
+
+| Setting | Value |
+| --- | --- |
+| Root directory | `server` |
+| Build command | `pnpm install --frozen-lockfile && pnpm --filter @todont/web build` |
+| Deploy command | `node ../scripts/todont.mjs ci-deploy` |
+| API token | a token of yours that can also edit D1 (see below) |
+
+Build variables:
+
+| Variable | Meaning |
+| --- | --- |
+| `TODONT_D1_DATABASE_ID` | Required. The id of the instance's database |
+| `TODONT_DOMAIN` | Your custom domain, if `setup` was run with `--domain` |
+| `TODONT_FILES_BUCKET` | The R2 bucket name, if you use one |
+| `TODONT_INSTANCE_NAME` | The instance name |
+| `TODONT_ORIGINS`, `TODONT_ANDROID_CERT_SHA256`, `TODONT_ANDROID_PACKAGE`, `TODONT_BACKUP_EVERY_DAYS`, `TODONT_BACKUP_KEEP` | Become the settings of the same name without the prefix (see Settings below) |
+
+`ci-deploy` writes the config, applies new database migrations and deploys.
+Set every value you had in your local `wrangler.deploy.jsonc`: a deploy
+replaces the Worker's variables with the ones in the generated config.
+Leaving out `TODONT_DOMAIN` on an instance set up with a domain would change
+its passkey address.
+
+The API token that Cloudflare offers to create for builds can edit Workers, KV
+and R2, but its listed permissions do not include D1, which the migration step
+needs. Create a token under My Profile, API Tokens with the "Edit Cloudflare
+Workers" template, add Account, D1, Edit to it, and choose it in the build
+settings.
+
+Secrets such as `SETUP_TOKEN` are not build variables. They stay on the
+Worker from the first deployment.
+
+Builds for other branches use Cloudflare's preview command, which does not
+know about the generated config. Turn off builds for non-production branches,
+or set the preview command to
+`node ../scripts/todont.mjs ci-deploy --config-only && npx wrangler versions upload -c wrangler.deploy.jsonc`.
+
 ## Inviting people
 
 Settings, People, "Invite someone" makes a link that creates one account and

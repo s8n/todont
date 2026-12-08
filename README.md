@@ -41,7 +41,8 @@ pnpm todont setup
 `setup` creates the database, deploys the Worker and prints a setup token.
 Open the address it prints, enter the token and create the first account.
 [docs/SELF_HOSTING.md](docs/SELF_HOSTING.md) covers custom domains, file
-storage, backups, updates and recovery.
+storage, backups, updates, recovery, and deploying from Cloudflare on every
+push.
 
 ## Develop
 
