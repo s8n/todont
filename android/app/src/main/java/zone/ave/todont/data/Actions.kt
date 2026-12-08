@@ -1,0 +1,214 @@
+package zone.ave.todont.data
+
+import zone.ave.todont.logic.DuplicateTarget
+import zone.ave.todont.logic.duplicateOps
+import zone.ave.todont.logic.orderAfter
+import zone.ave.todont.logic.orderBetween
+import zone.ave.todont.logic.todayIn
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+
+fun recurrenceJson(r: Recurrence?): JsonElement =
+    r?.let { JCompact.encodeToJsonElement(Recurrence.serializer(), it) } ?: JsonNull
+
+fun labelsJson(labels: List<String>): JsonElement = JsonArray(labels.map { JsonPrimitive(it) })
+
+/**
+ * The edits the app can make, each turned into ops and handed to the
+ * repository. Screens, the widget and notification buttons all come through
+ * here, so an action behaves the same wherever it is started.
+ */
+class Actions(private val repo: Repository, private val clock: () -> Long = System::currentTimeMillis) {
+    private val s: Snapshot get() = repo.snapshot
+
+    private fun put(table: String, id: String, build: JsonObjectBuilder.() -> Unit) = Op("put", table, id, buildJsonObject(build))
+
+    /** Of the given tasks, the ones none of whose ancestors is also given: acting on a parent covers its subtasks. */
+    private fun roots(ids: Collection<String>): List<Task> {
+        val set = ids.toSet()
+        return ids.mapNotNull { s.task(it) }.filter { t ->
+            var p = t.parentId?.let { s.t.tasks[it] }
+            var covered = false
+            var guard = 0
+            while (p != null && guard++ < 100) {
+                if (p.id in set) { covered = true; break }
+                p = p.parentId?.let { s.t.tasks[it] }
+            }
+            !covered
+        }
+    }
+
+    // ---- tasks ----------------------------------------------------------------
+
+    suspend fun addTask(
+        title: String,
+        projectId: String,
+        sectionId: String? = null,
+        parentId: String? = null,
+        extra: JsonObject = JsonObject(emptyMap()),
+        reminders: List<Pair<String?, Int?>> = emptyList(),
+    ): String {
+        val id = newId()
+        val siblings = if (parentId != null) s.children[parentId].orEmpty() else s.topLevel(projectId, sectionId)
+        val ops = ArrayList<Op>()
+        ops.add(
+            Op(
+                "put", "tasks", id,
+                JsonObject(
+                    buildJsonObject {
+                        put("projectId", projectId); put("sectionId", sectionId); put("parentId", parentId)
+                        put("title", title); put("sortOrder", orderAfter(siblings.map { it.sortOrder }))
+                        put("createdAt", clock())
+                    } + extra,
+                ),
+            ),
+        )
+        for ((at, minutesBefore) in reminders) {
+            ops.add(
+                put("reminders", newId()) {
+                    put("taskId", id)
+                    if (at != null) { put("kind", "at"); put("at", at) } else { put("kind", "before"); put("minutesBefore", minutesBefore ?: 0) }
+                },
+            )
+        }
+        repo.submit(ops)
+        return id
+    }
+
+    suspend fun update(id: String, build: JsonObjectBuilder.() -> Unit): Submitted = repo.submit(listOf(put("tasks", id, build)))
+
+    suspend fun updateAll(ids: Collection<String>, build: JsonObjectBuilder.() -> Unit): Submitted =
+        repo.submit(ids.filter { s.task(it) != null }.map { put("tasks", it, build) })
+
+    suspend fun complete(ids: Collection<String>): Submitted {
+        val now = clock()
+        val today = todayIn(null, now)
+        return repo.submit(roots(ids).filter { it.completedAt == null }.map { Op("complete", "tasks", it.id, at = now, today = today) })
+    }
+
+    suspend fun uncomplete(id: String): Submitted = update(id) { put("completedAt", JsonNull) }
+
+    suspend fun delete(ids: Collection<String>): Submitted = repo.submit(roots(ids).map { Op("del", "tasks", it.id) })
+
+    suspend fun undo(done: Submitted) {
+        repo.submit(done.undo)
+    }
+
+    /**
+     * Deep-copy tasks. With no project given the copy lands right below its
+     * original; otherwise at the end of the chosen project or section.
+     * `subtasksOnly` leaves each task itself out and copies its subtasks as
+     * top-level tasks, which is how a recipe's ingredients reach a shopping list.
+     */
+    suspend fun duplicate(ids: Collection<String>, projectId: String? = null, sectionId: String? = null, subtasksOnly: Boolean = false): Submitted {
+        val snap = s
+        val now = clock()
+        val ops = ArrayList<Op>()
+        var next = if (projectId != null) orderAfter(snap.topLevel(projectId, sectionId).map { it.sortOrder }) else 0.0
+        for (root in roots(ids)) {
+            val target = if (projectId != null) {
+                DuplicateTarget(projectId, sectionId, null, next)
+            } else if (subtasksOnly) {
+                // In place, "subtasks only" means next to the parent, at the end of its list.
+                val siblings = if (root.parentId != null) snap.children[root.parentId].orEmpty() else snap.topLevel(root.projectId, root.sectionId)
+                DuplicateTarget(root.projectId, root.sectionId, root.parentId, maxOf(next, orderAfter(siblings.map { it.sortOrder })))
+            } else {
+                val siblings = if (root.parentId != null) snap.children[root.parentId].orEmpty() else snap.topLevel(root.projectId, root.sectionId)
+                val after = siblings.firstOrNull { it.sortOrder > root.sortOrder }?.sortOrder
+                DuplicateTarget(root.projectId, root.sectionId, root.parentId, orderBetween(root.sortOrder, after))
+            }
+            val made = duplicateOps(root, snap.children, target, now, subtasksOnly)
+            ops.addAll(made)
+            if (projectId != null || subtasksOnly) next = target.sortOrder + (if (subtasksOnly) snap.children[root.id].orEmpty().size else 1)
+        }
+        return repo.submit(ops)
+    }
+
+    suspend fun move(ids: Collection<String>, projectId: String, sectionId: String?): Submitted {
+        var next = orderAfter(s.topLevel(projectId, sectionId).map { it.sortOrder })
+        return repo.submit(
+            roots(ids).map { t ->
+                put("tasks", t.id) {
+                    if (t.projectId != projectId) put("projectId", projectId)
+                    put("sectionId", sectionId); put("parentId", JsonNull); put("sortOrder", next++)
+                }
+            },
+        )
+    }
+
+    suspend fun setDue(ids: Collection<String>, date: String?, time: String?, recurrence: Recurrence?, keepRecurrence: Boolean = false): Submitted =
+        updateAll(ids) {
+            put("dueDate", date); put("dueTime", time)
+            if (!keepRecurrence) put("recurrence", recurrenceJson(recurrence))
+        }
+
+    // ---- structure --------------------------------------------------------------
+
+    suspend fun addProject(name: String, color: String): String {
+        val id = newId()
+        repo.submit(listOf(put("projects", id) { put("name", name); put("color", color) }))
+        return id
+    }
+
+    suspend fun updateProject(id: String, build: JsonObjectBuilder.() -> Unit) = repo.submit(listOf(put("projects", id, build)))
+    suspend fun deleteProject(id: String) = repo.submit(listOf(Op("del", "projects", id)))
+    suspend fun leaveProject(id: String) = repo.submit(listOf(Op("del", "members", memberId(id, s.userId))))
+
+    /** This user's own view of a project: favorite, show completed, position in the sidebar. */
+    suspend fun updateMembership(projectId: String, build: JsonObjectBuilder.() -> Unit) =
+        repo.submit(listOf(put("members", memberId(projectId, s.userId), build)))
+
+    suspend fun addSection(projectId: String, name: String): String {
+        val id = newId()
+        repo.submit(listOf(put("sections", id) {
+            put("projectId", projectId); put("name", name); put("sortOrder", orderAfter(s.sections(projectId).map { it.sortOrder }))
+        }))
+        return id
+    }
+
+    suspend fun updateSection(id: String, build: JsonObjectBuilder.() -> Unit) = repo.submit(listOf(put("sections", id, build)))
+    suspend fun deleteSection(id: String) = repo.submit(listOf(Op("del", "sections", id)))
+
+    suspend fun saveLabel(id: String?, name: String, color: String) =
+        repo.submit(listOf(put("labels", id ?: newId()) {
+            put("name", name); put("color", color)
+            if (id == null) put("sortOrder", orderAfter(s.labels.map { it.sortOrder }))
+        }))
+
+    suspend fun deleteLabel(id: String) = repo.submit(listOf(Op("del", "labels", id)))
+
+    suspend fun saveFilter(id: String?, name: String, query: String, color: String) =
+        repo.submit(listOf(put("filters", id ?: newId()) {
+            put("name", name); put("query", query); put("color", color)
+            if (id == null) put("sortOrder", orderAfter(s.filters.map { it.sortOrder }))
+        }))
+
+    suspend fun deleteFilter(id: String) = repo.submit(listOf(Op("del", "filters", id)))
+
+    // ---- comments and reminders -------------------------------------------------
+
+    suspend fun addComment(taskId: String, content: String, attachment: Attachment? = null) =
+        repo.submit(listOf(put("comments", newId()) {
+            put("taskId", taskId); put("content", content); put("createdAt", clock())
+            if (attachment != null) put("attachment", J.encodeToJsonElement(Attachment.serializer(), attachment))
+        }))
+
+    suspend fun deleteComment(id: String) = repo.submit(listOf(Op("del", "comments", id)))
+
+    suspend fun addReminder(taskId: String, at: String?, minutesBefore: Int?) =
+        repo.submit(listOf(put("reminders", newId()) {
+            put("taskId", taskId)
+            if (at != null) { put("kind", "at"); put("at", at) } else { put("kind", "before"); put("minutesBefore", minutesBefore ?: 0) }
+        }))
+
+    suspend fun deleteReminder(id: String) = repo.submit(listOf(Op("del", "reminders", id)))
+
+    suspend fun setSetting(key: String, value: JsonElement) =
+        repo.submit(listOf(put("settings", s.userId) { put("data", JsonObject(mapOf(key to value))) }))
+}

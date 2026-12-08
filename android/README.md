@@ -1,7 +1,7 @@
 # todont for Android
 
 The native Android client for a todont server. Kotlin and Jetpack Compose, one
-activity, package `app.todont.android`, Android 8.0 (API 26) and later.
+activity, package `zone.ave.todont`, Android 8.0 (API 26) and later.
 
 It works offline. Every edit is applied on the phone at once and queued; the
 queue is sent when the server can be reached. The protocol is described in
@@ -57,7 +57,7 @@ Debug builds include a receiver that signs the app in to a server that does
 not exist and fills it with sample data, for looking at screens:
 
 ```
-adb shell am broadcast -n app.todont.android/.debug.DemoReceiver
+adb shell am broadcast -n zone.ave.todont/.debug.DemoReceiver
 ```
 
 The app then behaves as if it were offline. Release builds do not contain it.
@@ -168,7 +168,7 @@ It may be added later as a third option.
 ## Code layout
 
 ```
-app/src/main/java/app/todont/android/
+app/src/main/java/zone/ave/todont/
   logic/     ports of packages/shared: dates, recurrence, nldate, quickadd, filter, links, tree
   data/      rows (Model), local op apply (Apply), Repository, Actions, Room (Database), Prefs
   sync/      SyncEngine, Api (OkHttp), LiveSocket (/api/live), SyncWorker

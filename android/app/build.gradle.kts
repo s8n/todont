@@ -17,7 +17,7 @@ fun signingValue(key: String): String? =
     keystoreProps.getProperty(key) ?: System.getenv("TODONT_" + key.uppercase())
 
 android {
-    namespace = "app.todont.android"
+    namespace = "zone.ave.todont"
     // Current Compose and androidx releases refuse to build against 36; this
     // only widens the API surface. Runtime behavior follows targetSdk (36).
     compileSdk {
@@ -25,7 +25,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "app.todont.android"
+        applicationId = "zone.ave.todont"
         minSdk = 26
         targetSdk = 36
         versionCode = 1

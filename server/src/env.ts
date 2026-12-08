@@ -23,7 +23,7 @@ export interface Env {
   BACKUP_KEEP?: string;
 }
 
-export const ANDROID_PACKAGE_DEFAULT = 'app.todont.android';
+export const ANDROID_PACKAGE_DEFAULT = 'zone.ave.todont';
 
 export class HttpError extends Error {
   constructor(
