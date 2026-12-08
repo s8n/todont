@@ -110,13 +110,21 @@ Conventions:
 - `sortOrder` is a number; rows sort ascending, ties by `createdAt` then `id`.
   To insert between two rows use the midpoint.
 - A `members` row has id `<projectId>:<userId>` and carries that user's own
-  view of the project: `sortOrder` in their sidebar, `favorite`,
-  `showCompleted`.
+  view of the project: `sortOrder` in their sidebar, `favorite`, and the two
+  per-project notification switches `notifyAdded` and `notifyCompleted`.
+- A project's `view` (`list`, `board`, `calendar`) and `showCompleted` belong
+  to the project, so every member sees the same layout.
+- `users.avatarAt` is null, or the time the account picture last changed. The
+  picture itself is at `GET /api/users/<id>/avatar`.
 - A subtask is a task with `parentId`. It always has its parent's `projectId`
   and `sectionId`; the server enforces this.
 - Each user has one project with `isInbox: true`.
 - `settings` has one row per user, with id equal to the user id and a `data`
-  object (see `SettingsData`). A put merges `data` key by key.
+  object (see `SettingsData`). A put merges `data` key by key. Besides the
+  time zone and display choices it holds `theme` (`system`, `dark`, `light`,
+  `amoled`), `accent` (a name from `ACCENTS` in the shared model) and `notify`,
+  a map from event name (`NOTIFY_EVENTS`) to false for the kinds of
+  notification the user has switched off.
 - Titles, descriptions and comments are markdown. Only inline markup matters
   in titles (links, bold, italic, code).
 
@@ -253,8 +261,10 @@ may send the text `ping` and gets `pong`. Reconnect with backoff.
 | `POST /api/push` `{ kind, endpoint, p256dh, auth }` | register a push subscription; `kind` is `webpush` or `unifiedpush` |
 | `DELETE /api/push` `{ endpoint }` | remove one |
 | `POST /api/push/test` | send a test notification |
+| `PUT /api/me/avatar` (raw JPEG, PNG or WebP, at most 256 kB) | set the account picture; shrink it on the client first |
+| `DELETE /api/me/avatar` | remove it |
+| `GET /api/users/:id/avatar?v=<avatarAt>` | anyone's picture (needs a session; cacheable forever per `v`) |
 | `GET /api/export`, `POST /api/import` | single-file export and import |
-| `POST /api/import/todoist` `{ token, completedMonths }` | import a Todoist account |
 | `POST /api/calendar-feed` | create (or replace) the secret calendar feed URL |
 
 ### Push messages
@@ -267,7 +277,12 @@ UnifiedPush distributors deliver as-is. The decrypted payload is JSON:
   "taskId": "…", "projectId": "…" }
 ```
 
-`type` is `reminder` or `test`.
+`type` is `reminder`, `test` or `event`. An `event` is something another
+member did (a comment, an assignment, a completion, a membership change); it
+carries `event` (the activity kind, such as `task.completed`), a ready-made
+`title` such as `kiwi completed "green tea"`, the project name in `body`, and
+`projectId` and `taskId` where they apply. The server decides who is told from
+each user's `settings.notify` and membership switches.
 
 The server sends automatic reminders (for timed tasks without a reminder of
 their own, per `settings.autoReminder`) only to users with a registered push
