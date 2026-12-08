@@ -99,6 +99,7 @@ import androidx.compose.foundation.lazy.LazyListItemInfo
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.PinnableContainer
 import androidx.compose.ui.layout.LocalPinnableContainer
@@ -477,17 +478,32 @@ private fun ProjectBody(projectId: String, s: Snapshot, today: String) {
     Box(
         Modifier.fillMaxSize()
             .onGloballyPositioned { origin = it.positionInRoot(); extent = it.size }
-            // Watches the finger without taking it from the rows, so a drag keeps its place even while the list scrolls.
+            // Watches the finger before the rows see it. Once a held row is dragged, this takes the gesture
+            // over and ends it when the finger lifts: the row's own handler is lost when the list scrolls it
+            // far enough out of sight, and the list would then start scrolling with the finger instead.
             .pointerInput(Unit) {
                 val slop = 8.dp.toPx()
                 awaitPointerEventScope {
                     while (true) {
                         val e = awaitPointerEvent(PointerEventPass.Initial)
-                        val p = e.changes.firstOrNull()?.position ?: continue
+                        val c = e.changes.firstOrNull() ?: continue
+                        val p = c.position
                         pointer.at = p
+                        pointer.down = c.pressed
                         val d = moving ?: movingSection ?: continue
+                        val isSection = moving == null
+                        // A new touch while a drag is still open: the old gesture was interrupted without a lift.
+                        if (c.changedToDownIgnoreConsumed()) {
+                            if (isSection) hooks.sectionStop(true) else hooks.stop(true)
+                            continue
+                        }
                         d.finger = p
                         if (!d.travelled && (p - d.start).getDistance() > slop) d.travelled = true
+                        if (!c.pressed) {
+                            if (isSection) hooks.sectionStop(false) else hooks.stop(false)
+                            continue
+                        }
+                        if (d.travelled) c.consume()
                     }
                 }
             },
@@ -510,7 +526,7 @@ private fun ProjectBody(projectId: String, s: Snapshot, today: String) {
                                         movingSection?.takeIf { it.id == line.key }?.pin = pinnable?.pin()
                                     },
                                     onDragEnd = { hooks.sectionStop(false) },
-                                    onDragCancel = { hooks.sectionStop(true) },
+                                    onDragCancel = { if (!pointer.down) hooks.sectionStop(true) },
                                     onDrag = { change, _ -> change.consume() },
                                 )
                             },
@@ -536,7 +552,7 @@ private fun ProjectBody(projectId: String, s: Snapshot, today: String) {
                                         moving?.takeIf { it.id == line.key }?.pin = pinnable?.pin()
                                     },
                                     onDragEnd = { hooks.stop(false) },
-                                    onDragCancel = { hooks.stop(true) },
+                                    onDragCancel = { if (!pointer.down) hooks.stop(true) },
                                     onDrag = { change, _ -> change.consume() },
                                 )
                             },
@@ -583,7 +599,7 @@ private fun ProjectBody(projectId: String, s: Snapshot, today: String) {
 }
 
 /** Where the finger is in the list's box, kept outside of state so moving it recomposes nothing. */
-private class PointerSpot { var at = Offset.Zero }
+private class PointerSpot { var at = Offset.Zero; var down = false }
 
 /** A task being held: `grab` is how far below the row's top the finger took it. */
 private class TaskDrag(val id: String, val start: Offset, val grab: Float) {
