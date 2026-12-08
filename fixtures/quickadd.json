@@ -424,6 +424,119 @@
    }
   },
   {
+   "text": "Call Tom",
+   "ctx": null,
+   "out": {
+    "title": "Call Tom",
+    "projectId": null,
+    "sectionId": null,
+    "labels": [],
+    "priority": null,
+    "dueDate": null,
+    "dueTime": null,
+    "recurrence": null,
+    "deadline": null,
+    "durationMin": null,
+    "assigneeId": null,
+    "reminders": [],
+    "spans": []
+   }
+  },
+  {
+   "text": "call tom 5pm",
+   "ctx": null,
+   "out": {
+    "title": "call",
+    "projectId": null,
+    "sectionId": null,
+    "labels": [],
+    "priority": null,
+    "dueDate": "2026-12-09",
+    "dueTime": "17:00",
+    "recurrence": null,
+    "deadline": null,
+    "durationMin": null,
+    "assigneeId": null,
+    "reminders": [],
+    "spans": [
+     {
+      "start": 5,
+      "end": 12,
+      "kind": "date"
+     }
+    ]
+   }
+  },
+  {
+   "text": "Check email at 9 tomorrow",
+   "ctx": null,
+   "out": {
+    "title": "Check email",
+    "projectId": null,
+    "sectionId": null,
+    "labels": [],
+    "priority": null,
+    "dueDate": "2026-12-09",
+    "dueTime": "09:00",
+    "recurrence": null,
+    "deadline": null,
+    "durationMin": null,
+    "assigneeId": null,
+    "reminders": [],
+    "spans": [
+     {
+      "start": 12,
+      "end": 25,
+      "kind": "date"
+     }
+    ]
+   }
+  },
+  {
+   "text": "meet at 10",
+   "ctx": null,
+   "out": {
+    "title": "meet at 10",
+    "projectId": null,
+    "sectionId": null,
+    "labels": [],
+    "priority": null,
+    "dueDate": null,
+    "dueTime": null,
+    "recurrence": null,
+    "deadline": null,
+    "durationMin": null,
+    "assigneeId": null,
+    "reminders": [],
+    "spans": []
+   }
+  },
+  {
+   "text": "Team sync every 2nd monday",
+   "ctx": null,
+   "out": {
+    "title": "Team sync every 2nd",
+    "projectId": null,
+    "sectionId": null,
+    "labels": [],
+    "priority": null,
+    "dueDate": "2026-12-14",
+    "dueTime": null,
+    "recurrence": null,
+    "deadline": null,
+    "durationMin": null,
+    "assigneeId": null,
+    "reminders": [],
+    "spans": [
+     {
+      "start": 20,
+      "end": 26,
+      "kind": "date"
+     }
+    ]
+   }
+  },
+  {
    "text": "sat nav cable",
    "ctx": null,
    "out": {

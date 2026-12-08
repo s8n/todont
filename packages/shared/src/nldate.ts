@@ -104,6 +104,12 @@ function fullYear(text: string): number {
   return text.length === 2 ? 2000 + n : n;
 }
 
+/** A time (as matchTime reads one, bare hours included) follows position `at`. */
+function timeFollows(s: string, at: number): boolean {
+  const next = skipSpace(s, at);
+  return next > at && !!matchTime(s.slice(next), true);
+}
+
 /** A calendar date at the start of `s`. */
 export function matchDate(s: string, today: DateStr): [number, DateStr] | null {
   let m: RegExpExecArray | null;
@@ -113,7 +119,8 @@ export function matchDate(s: string, today: DateStr): [number, DateStr] | null {
     return [m[0].length, today];
   }
   if ((m = rx(`(tomorrow|tmrw|tmr|tom)${B}`).exec(s))) {
-    if (m[1] === 'tom' && !edgeOrTime(s, m[0].length)) return null;
+    // "tom" is also a name ("Call Tom"): it only means tomorrow when a time follows.
+    if (m[1] === 'tom' && !timeFollows(s, m[0].length)) return null;
     return [m[0].length, addDays(today, 1)];
   }
   if ((m = rx(`yesterday${B}`).exec(s))) return [m[0].length, addDays(today, -1)];
@@ -234,6 +241,8 @@ function matchRecurrence(s: string, today: DateStr): DateMatch | null {
     } else if ((b = rx(`(\\d{1,2})${ORD}?(?:\\s+(?:of\\s+)?${MON})?${B}`).exec(r))) {
       const d = +b[1]!;
       if (d < 1 || d > 31) return null;
+      // "every 2nd monday" (a weekday of the month) isn't supported; better left as text than read as the 2nd.
+      if (!b[2] && rx(`\\s*${WD}${B}`).test(r.slice(b[0].length))) return null;
       rule = b[2]
         ? { freq: 'year', interval: 1, month: monIndex(b[2]), monthDay: d }
         : { freq: 'month', interval: 1, monthDay: d };
@@ -296,6 +305,14 @@ export function matchDatePhrase(s: string, today: DateStr): DateMatch | null {
       : { len: d[0], date: d[1], time: null, recurrence: null };
   }
 
+  // "at 9 tomorrow": a bare hour counts only after "at" and with a date after it,
+  // so numbers in titles ("meet at 10", "room 9") stay text.
+  const bare = /^at\s/.test(s) ? matchTime(s, true) : null;
+  if (bare) {
+    const next = skipSpace(s, bare[0]);
+    const d2 = next > bare[0] ? matchDate(s.slice(next), today) : null;
+    if (d2) return { len: next + d2[0], date: d2[1], time: bare[1], recurrence: null };
+  }
   const t = matchTime(s, false);
   if (t) {
     const next = skipSpace(s, t[0]);

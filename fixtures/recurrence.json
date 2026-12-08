@@ -1791,6 +1791,2222 @@
    "out": "2026-12-09"
   }
  ],
+ "anchor": [
+  {
+   "rule": {
+    "freq": "day",
+    "interval": 1,
+    "text": ""
+   },
+   "due": "2026-12-08",
+   "out": {
+    "freq": "day",
+    "interval": 1,
+    "text": ""
+   }
+  },
+  {
+   "rule": {
+    "freq": "day",
+    "interval": 1,
+    "text": ""
+   },
+   "due": "2026-12-01",
+   "out": {
+    "freq": "day",
+    "interval": 1,
+    "text": ""
+   }
+  },
+  {
+   "rule": {
+    "freq": "day",
+    "interval": 1,
+    "text": ""
+   },
+   "due": "2026-12-20",
+   "out": {
+    "freq": "day",
+    "interval": 1,
+    "text": ""
+   }
+  },
+  {
+   "rule": {
+    "freq": "day",
+    "interval": 1,
+    "text": ""
+   },
+   "due": null,
+   "out": {
+    "freq": "day",
+    "interval": 1,
+    "text": ""
+   }
+  },
+  {
+   "rule": {
+    "freq": "day",
+    "interval": 1,
+    "text": ""
+   },
+   "due": "2026-01-31",
+   "out": {
+    "freq": "day",
+    "interval": 1,
+    "text": ""
+   }
+  },
+  {
+   "rule": {
+    "freq": "day",
+    "interval": 1,
+    "text": ""
+   },
+   "due": "2027-12-31",
+   "out": {
+    "freq": "day",
+    "interval": 1,
+    "text": ""
+   }
+  },
+  {
+   "rule": {
+    "freq": "day",
+    "interval": 1,
+    "text": ""
+   },
+   "due": "2028-02-29",
+   "out": {
+    "freq": "day",
+    "interval": 1,
+    "text": ""
+   }
+  },
+  {
+   "rule": {
+    "freq": "day",
+    "interval": 3,
+    "text": ""
+   },
+   "due": "2026-12-08",
+   "out": {
+    "freq": "day",
+    "interval": 3,
+    "text": ""
+   }
+  },
+  {
+   "rule": {
+    "freq": "day",
+    "interval": 3,
+    "text": ""
+   },
+   "due": "2026-12-01",
+   "out": {
+    "freq": "day",
+    "interval": 3,
+    "text": ""
+   }
+  },
+  {
+   "rule": {
+    "freq": "day",
+    "interval": 3,
+    "text": ""
+   },
+   "due": "2026-12-20",
+   "out": {
+    "freq": "day",
+    "interval": 3,
+    "text": ""
+   }
+  },
+  {
+   "rule": {
+    "freq": "day",
+    "interval": 3,
+    "text": ""
+   },
+   "due": null,
+   "out": {
+    "freq": "day",
+    "interval": 3,
+    "text": ""
+   }
+  },
+  {
+   "rule": {
+    "freq": "day",
+    "interval": 3,
+    "text": ""
+   },
+   "due": "2026-01-31",
+   "out": {
+    "freq": "day",
+    "interval": 3,
+    "text": ""
+   }
+  },
+  {
+   "rule": {
+    "freq": "day",
+    "interval": 3,
+    "text": ""
+   },
+   "due": "2027-12-31",
+   "out": {
+    "freq": "day",
+    "interval": 3,
+    "text": ""
+   }
+  },
+  {
+   "rule": {
+    "freq": "day",
+    "interval": 3,
+    "text": ""
+   },
+   "due": "2028-02-29",
+   "out": {
+    "freq": "day",
+    "interval": 3,
+    "text": ""
+   }
+  },
+  {
+   "rule": {
+    "freq": "week",
+    "interval": 1,
+    "text": ""
+   },
+   "due": "2026-12-08",
+   "out": {
+    "freq": "week",
+    "interval": 1,
+    "text": ""
+   }
+  },
+  {
+   "rule": {
+    "freq": "week",
+    "interval": 1,
+    "text": ""
+   },
+   "due": "2026-12-01",
+   "out": {
+    "freq": "week",
+    "interval": 1,
+    "text": ""
+   }
+  },
+  {
+   "rule": {
+    "freq": "week",
+    "interval": 1,
+    "text": ""
+   },
+   "due": "2026-12-20",
+   "out": {
+    "freq": "week",
+    "interval": 1,
+    "text": ""
+   }
+  },
+  {
+   "rule": {
+    "freq": "week",
+    "interval": 1,
+    "text": ""
+   },
+   "due": null,
+   "out": {
+    "freq": "week",
+    "interval": 1,
+    "text": ""
+   }
+  },
+  {
+   "rule": {
+    "freq": "week",
+    "interval": 1,
+    "text": ""
+   },
+   "due": "2026-01-31",
+   "out": {
+    "freq": "week",
+    "interval": 1,
+    "text": ""
+   }
+  },
+  {
+   "rule": {
+    "freq": "week",
+    "interval": 1,
+    "text": ""
+   },
+   "due": "2027-12-31",
+   "out": {
+    "freq": "week",
+    "interval": 1,
+    "text": ""
+   }
+  },
+  {
+   "rule": {
+    "freq": "week",
+    "interval": 1,
+    "text": ""
+   },
+   "due": "2028-02-29",
+   "out": {
+    "freq": "week",
+    "interval": 1,
+    "text": ""
+   }
+  },
+  {
+   "rule": {
+    "freq": "week",
+    "interval": 2,
+    "text": ""
+   },
+   "due": "2026-12-08",
+   "out": {
+    "freq": "week",
+    "interval": 2,
+    "text": ""
+   }
+  },
+  {
+   "rule": {
+    "freq": "week",
+    "interval": 2,
+    "text": ""
+   },
+   "due": "2026-12-01",
+   "out": {
+    "freq": "week",
+    "interval": 2,
+    "text": ""
+   }
+  },
+  {
+   "rule": {
+    "freq": "week",
+    "interval": 2,
+    "text": ""
+   },
+   "due": "2026-12-20",
+   "out": {
+    "freq": "week",
+    "interval": 2,
+    "text": ""
+   }
+  },
+  {
+   "rule": {
+    "freq": "week",
+    "interval": 2,
+    "text": ""
+   },
+   "due": null,
+   "out": {
+    "freq": "week",
+    "interval": 2,
+    "text": ""
+   }
+  },
+  {
+   "rule": {
+    "freq": "week",
+    "interval": 2,
+    "text": ""
+   },
+   "due": "2026-01-31",
+   "out": {
+    "freq": "week",
+    "interval": 2,
+    "text": ""
+   }
+  },
+  {
+   "rule": {
+    "freq": "week",
+    "interval": 2,
+    "text": ""
+   },
+   "due": "2027-12-31",
+   "out": {
+    "freq": "week",
+    "interval": 2,
+    "text": ""
+   }
+  },
+  {
+   "rule": {
+    "freq": "week",
+    "interval": 2,
+    "text": ""
+   },
+   "due": "2028-02-29",
+   "out": {
+    "freq": "week",
+    "interval": 2,
+    "text": ""
+   }
+  },
+  {
+   "rule": {
+    "freq": "week",
+    "interval": 1,
+    "text": "",
+    "weekdays": [
+     0,
+     4
+    ]
+   },
+   "due": "2026-12-08",
+   "out": {
+    "freq": "week",
+    "interval": 1,
+    "text": "",
+    "weekdays": [
+     0,
+     4
+    ]
+   }
+  },
+  {
+   "rule": {
+    "freq": "week",
+    "interval": 1,
+    "text": "",
+    "weekdays": [
+     0,
+     4
+    ]
+   },
+   "due": "2026-12-01",
+   "out": {
+    "freq": "week",
+    "interval": 1,
+    "text": "",
+    "weekdays": [
+     0,
+     4
+    ]
+   }
+  },
+  {
+   "rule": {
+    "freq": "week",
+    "interval": 1,
+    "text": "",
+    "weekdays": [
+     0,
+     4
+    ]
+   },
+   "due": "2026-12-20",
+   "out": {
+    "freq": "week",
+    "interval": 1,
+    "text": "",
+    "weekdays": [
+     0,
+     4
+    ]
+   }
+  },
+  {
+   "rule": {
+    "freq": "week",
+    "interval": 1,
+    "text": "",
+    "weekdays": [
+     0,
+     4
+    ]
+   },
+   "due": null,
+   "out": {
+    "freq": "week",
+    "interval": 1,
+    "text": "",
+    "weekdays": [
+     0,
+     4
+    ]
+   }
+  },
+  {
+   "rule": {
+    "freq": "week",
+    "interval": 1,
+    "text": "",
+    "weekdays": [
+     0,
+     4
+    ]
+   },
+   "due": "2026-01-31",
+   "out": {
+    "freq": "week",
+    "interval": 1,
+    "text": "",
+    "weekdays": [
+     0,
+     4
+    ]
+   }
+  },
+  {
+   "rule": {
+    "freq": "week",
+    "interval": 1,
+    "text": "",
+    "weekdays": [
+     0,
+     4
+    ]
+   },
+   "due": "2027-12-31",
+   "out": {
+    "freq": "week",
+    "interval": 1,
+    "text": "",
+    "weekdays": [
+     0,
+     4
+    ]
+   }
+  },
+  {
+   "rule": {
+    "freq": "week",
+    "interval": 1,
+    "text": "",
+    "weekdays": [
+     0,
+     4
+    ]
+   },
+   "due": "2028-02-29",
+   "out": {
+    "freq": "week",
+    "interval": 1,
+    "text": "",
+    "weekdays": [
+     0,
+     4
+    ]
+   }
+  },
+  {
+   "rule": {
+    "freq": "week",
+    "interval": 2,
+    "text": "",
+    "weekdays": [
+     0
+    ]
+   },
+   "due": "2026-12-08",
+   "out": {
+    "freq": "week",
+    "interval": 2,
+    "text": "",
+    "weekdays": [
+     0
+    ]
+   }
+  },
+  {
+   "rule": {
+    "freq": "week",
+    "interval": 2,
+    "text": "",
+    "weekdays": [
+     0
+    ]
+   },
+   "due": "2026-12-01",
+   "out": {
+    "freq": "week",
+    "interval": 2,
+    "text": "",
+    "weekdays": [
+     0
+    ]
+   }
+  },
+  {
+   "rule": {
+    "freq": "week",
+    "interval": 2,
+    "text": "",
+    "weekdays": [
+     0
+    ]
+   },
+   "due": "2026-12-20",
+   "out": {
+    "freq": "week",
+    "interval": 2,
+    "text": "",
+    "weekdays": [
+     0
+    ]
+   }
+  },
+  {
+   "rule": {
+    "freq": "week",
+    "interval": 2,
+    "text": "",
+    "weekdays": [
+     0
+    ]
+   },
+   "due": null,
+   "out": {
+    "freq": "week",
+    "interval": 2,
+    "text": "",
+    "weekdays": [
+     0
+    ]
+   }
+  },
+  {
+   "rule": {
+    "freq": "week",
+    "interval": 2,
+    "text": "",
+    "weekdays": [
+     0
+    ]
+   },
+   "due": "2026-01-31",
+   "out": {
+    "freq": "week",
+    "interval": 2,
+    "text": "",
+    "weekdays": [
+     0
+    ]
+   }
+  },
+  {
+   "rule": {
+    "freq": "week",
+    "interval": 2,
+    "text": "",
+    "weekdays": [
+     0
+    ]
+   },
+   "due": "2027-12-31",
+   "out": {
+    "freq": "week",
+    "interval": 2,
+    "text": "",
+    "weekdays": [
+     0
+    ]
+   }
+  },
+  {
+   "rule": {
+    "freq": "week",
+    "interval": 2,
+    "text": "",
+    "weekdays": [
+     0
+    ]
+   },
+   "due": "2028-02-29",
+   "out": {
+    "freq": "week",
+    "interval": 2,
+    "text": "",
+    "weekdays": [
+     0
+    ]
+   }
+  },
+  {
+   "rule": {
+    "freq": "week",
+    "interval": 1,
+    "text": "",
+    "weekdays": [
+     5,
+     6
+    ]
+   },
+   "due": "2026-12-08",
+   "out": {
+    "freq": "week",
+    "interval": 1,
+    "text": "",
+    "weekdays": [
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "rule": {
+    "freq": "week",
+    "interval": 1,
+    "text": "",
+    "weekdays": [
+     5,
+     6
+    ]
+   },
+   "due": "2026-12-01",
+   "out": {
+    "freq": "week",
+    "interval": 1,
+    "text": "",
+    "weekdays": [
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "rule": {
+    "freq": "week",
+    "interval": 1,
+    "text": "",
+    "weekdays": [
+     5,
+     6
+    ]
+   },
+   "due": "2026-12-20",
+   "out": {
+    "freq": "week",
+    "interval": 1,
+    "text": "",
+    "weekdays": [
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "rule": {
+    "freq": "week",
+    "interval": 1,
+    "text": "",
+    "weekdays": [
+     5,
+     6
+    ]
+   },
+   "due": null,
+   "out": {
+    "freq": "week",
+    "interval": 1,
+    "text": "",
+    "weekdays": [
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "rule": {
+    "freq": "week",
+    "interval": 1,
+    "text": "",
+    "weekdays": [
+     5,
+     6
+    ]
+   },
+   "due": "2026-01-31",
+   "out": {
+    "freq": "week",
+    "interval": 1,
+    "text": "",
+    "weekdays": [
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "rule": {
+    "freq": "week",
+    "interval": 1,
+    "text": "",
+    "weekdays": [
+     5,
+     6
+    ]
+   },
+   "due": "2027-12-31",
+   "out": {
+    "freq": "week",
+    "interval": 1,
+    "text": "",
+    "weekdays": [
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "rule": {
+    "freq": "week",
+    "interval": 1,
+    "text": "",
+    "weekdays": [
+     5,
+     6
+    ]
+   },
+   "due": "2028-02-29",
+   "out": {
+    "freq": "week",
+    "interval": 1,
+    "text": "",
+    "weekdays": [
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "rule": {
+    "freq": "month",
+    "interval": 1,
+    "text": ""
+   },
+   "due": "2026-12-08",
+   "out": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "monthDay": 8
+   }
+  },
+  {
+   "rule": {
+    "freq": "month",
+    "interval": 1,
+    "text": ""
+   },
+   "due": "2026-12-01",
+   "out": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "monthDay": 1
+   }
+  },
+  {
+   "rule": {
+    "freq": "month",
+    "interval": 1,
+    "text": ""
+   },
+   "due": "2026-12-20",
+   "out": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "monthDay": 20
+   }
+  },
+  {
+   "rule": {
+    "freq": "month",
+    "interval": 1,
+    "text": ""
+   },
+   "due": null,
+   "out": {
+    "freq": "month",
+    "interval": 1,
+    "text": ""
+   }
+  },
+  {
+   "rule": {
+    "freq": "month",
+    "interval": 1,
+    "text": ""
+   },
+   "due": "2026-01-31",
+   "out": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "monthDay": 31
+   }
+  },
+  {
+   "rule": {
+    "freq": "month",
+    "interval": 1,
+    "text": ""
+   },
+   "due": "2027-12-31",
+   "out": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "monthDay": 31
+   }
+  },
+  {
+   "rule": {
+    "freq": "month",
+    "interval": 1,
+    "text": ""
+   },
+   "due": "2028-02-29",
+   "out": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "monthDay": 29
+   }
+  },
+  {
+   "rule": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "monthDay": 15
+   },
+   "due": "2026-12-08",
+   "out": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "monthDay": 15
+   }
+  },
+  {
+   "rule": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "monthDay": 15
+   },
+   "due": "2026-12-01",
+   "out": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "monthDay": 15
+   }
+  },
+  {
+   "rule": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "monthDay": 15
+   },
+   "due": "2026-12-20",
+   "out": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "monthDay": 15
+   }
+  },
+  {
+   "rule": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "monthDay": 15
+   },
+   "due": null,
+   "out": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "monthDay": 15
+   }
+  },
+  {
+   "rule": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "monthDay": 15
+   },
+   "due": "2026-01-31",
+   "out": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "monthDay": 15
+   }
+  },
+  {
+   "rule": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "monthDay": 15
+   },
+   "due": "2027-12-31",
+   "out": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "monthDay": 15
+   }
+  },
+  {
+   "rule": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "monthDay": 15
+   },
+   "due": "2028-02-29",
+   "out": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "monthDay": 15
+   }
+  },
+  {
+   "rule": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "monthDay": 31
+   },
+   "due": "2026-12-08",
+   "out": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "monthDay": 31
+   }
+  },
+  {
+   "rule": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "monthDay": 31
+   },
+   "due": "2026-12-01",
+   "out": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "monthDay": 31
+   }
+  },
+  {
+   "rule": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "monthDay": 31
+   },
+   "due": "2026-12-20",
+   "out": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "monthDay": 31
+   }
+  },
+  {
+   "rule": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "monthDay": 31
+   },
+   "due": null,
+   "out": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "monthDay": 31
+   }
+  },
+  {
+   "rule": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "monthDay": 31
+   },
+   "due": "2026-01-31",
+   "out": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "monthDay": 31
+   }
+  },
+  {
+   "rule": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "monthDay": 31
+   },
+   "due": "2027-12-31",
+   "out": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "monthDay": 31
+   }
+  },
+  {
+   "rule": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "monthDay": 31
+   },
+   "due": "2028-02-29",
+   "out": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "monthDay": 31
+   }
+  },
+  {
+   "rule": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "monthDay": -1
+   },
+   "due": "2026-12-08",
+   "out": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "monthDay": -1
+   }
+  },
+  {
+   "rule": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "monthDay": -1
+   },
+   "due": "2026-12-01",
+   "out": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "monthDay": -1
+   }
+  },
+  {
+   "rule": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "monthDay": -1
+   },
+   "due": "2026-12-20",
+   "out": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "monthDay": -1
+   }
+  },
+  {
+   "rule": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "monthDay": -1
+   },
+   "due": null,
+   "out": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "monthDay": -1
+   }
+  },
+  {
+   "rule": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "monthDay": -1
+   },
+   "due": "2026-01-31",
+   "out": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "monthDay": -1
+   }
+  },
+  {
+   "rule": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "monthDay": -1
+   },
+   "due": "2027-12-31",
+   "out": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "monthDay": -1
+   }
+  },
+  {
+   "rule": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "monthDay": -1
+   },
+   "due": "2028-02-29",
+   "out": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "monthDay": -1
+   }
+  },
+  {
+   "rule": {
+    "freq": "month",
+    "interval": 3,
+    "text": ""
+   },
+   "due": "2026-12-08",
+   "out": {
+    "freq": "month",
+    "interval": 3,
+    "text": "",
+    "monthDay": 8
+   }
+  },
+  {
+   "rule": {
+    "freq": "month",
+    "interval": 3,
+    "text": ""
+   },
+   "due": "2026-12-01",
+   "out": {
+    "freq": "month",
+    "interval": 3,
+    "text": "",
+    "monthDay": 1
+   }
+  },
+  {
+   "rule": {
+    "freq": "month",
+    "interval": 3,
+    "text": ""
+   },
+   "due": "2026-12-20",
+   "out": {
+    "freq": "month",
+    "interval": 3,
+    "text": "",
+    "monthDay": 20
+   }
+  },
+  {
+   "rule": {
+    "freq": "month",
+    "interval": 3,
+    "text": ""
+   },
+   "due": null,
+   "out": {
+    "freq": "month",
+    "interval": 3,
+    "text": ""
+   }
+  },
+  {
+   "rule": {
+    "freq": "month",
+    "interval": 3,
+    "text": ""
+   },
+   "due": "2026-01-31",
+   "out": {
+    "freq": "month",
+    "interval": 3,
+    "text": "",
+    "monthDay": 31
+   }
+  },
+  {
+   "rule": {
+    "freq": "month",
+    "interval": 3,
+    "text": ""
+   },
+   "due": "2027-12-31",
+   "out": {
+    "freq": "month",
+    "interval": 3,
+    "text": "",
+    "monthDay": 31
+   }
+  },
+  {
+   "rule": {
+    "freq": "month",
+    "interval": 3,
+    "text": ""
+   },
+   "due": "2028-02-29",
+   "out": {
+    "freq": "month",
+    "interval": 3,
+    "text": "",
+    "monthDay": 29
+   }
+  },
+  {
+   "rule": {
+    "freq": "year",
+    "interval": 1,
+    "text": ""
+   },
+   "due": "2026-12-08",
+   "out": {
+    "freq": "year",
+    "interval": 1,
+    "text": "",
+    "month": 12,
+    "monthDay": 8
+   }
+  },
+  {
+   "rule": {
+    "freq": "year",
+    "interval": 1,
+    "text": ""
+   },
+   "due": "2026-12-01",
+   "out": {
+    "freq": "year",
+    "interval": 1,
+    "text": "",
+    "month": 12,
+    "monthDay": 1
+   }
+  },
+  {
+   "rule": {
+    "freq": "year",
+    "interval": 1,
+    "text": ""
+   },
+   "due": "2026-12-20",
+   "out": {
+    "freq": "year",
+    "interval": 1,
+    "text": "",
+    "month": 12,
+    "monthDay": 20
+   }
+  },
+  {
+   "rule": {
+    "freq": "year",
+    "interval": 1,
+    "text": ""
+   },
+   "due": null,
+   "out": {
+    "freq": "year",
+    "interval": 1,
+    "text": ""
+   }
+  },
+  {
+   "rule": {
+    "freq": "year",
+    "interval": 1,
+    "text": ""
+   },
+   "due": "2026-01-31",
+   "out": {
+    "freq": "year",
+    "interval": 1,
+    "text": "",
+    "month": 1,
+    "monthDay": 31
+   }
+  },
+  {
+   "rule": {
+    "freq": "year",
+    "interval": 1,
+    "text": ""
+   },
+   "due": "2027-12-31",
+   "out": {
+    "freq": "year",
+    "interval": 1,
+    "text": "",
+    "month": 12,
+    "monthDay": 31
+   }
+  },
+  {
+   "rule": {
+    "freq": "year",
+    "interval": 1,
+    "text": ""
+   },
+   "due": "2028-02-29",
+   "out": {
+    "freq": "year",
+    "interval": 1,
+    "text": "",
+    "month": 2,
+    "monthDay": 29
+   }
+  },
+  {
+   "rule": {
+    "freq": "year",
+    "interval": 1,
+    "text": "",
+    "month": 2,
+    "monthDay": 29
+   },
+   "due": "2026-12-08",
+   "out": {
+    "freq": "year",
+    "interval": 1,
+    "text": "",
+    "month": 2,
+    "monthDay": 29
+   }
+  },
+  {
+   "rule": {
+    "freq": "year",
+    "interval": 1,
+    "text": "",
+    "month": 2,
+    "monthDay": 29
+   },
+   "due": "2026-12-01",
+   "out": {
+    "freq": "year",
+    "interval": 1,
+    "text": "",
+    "month": 2,
+    "monthDay": 29
+   }
+  },
+  {
+   "rule": {
+    "freq": "year",
+    "interval": 1,
+    "text": "",
+    "month": 2,
+    "monthDay": 29
+   },
+   "due": "2026-12-20",
+   "out": {
+    "freq": "year",
+    "interval": 1,
+    "text": "",
+    "month": 2,
+    "monthDay": 29
+   }
+  },
+  {
+   "rule": {
+    "freq": "year",
+    "interval": 1,
+    "text": "",
+    "month": 2,
+    "monthDay": 29
+   },
+   "due": null,
+   "out": {
+    "freq": "year",
+    "interval": 1,
+    "text": "",
+    "month": 2,
+    "monthDay": 29
+   }
+  },
+  {
+   "rule": {
+    "freq": "year",
+    "interval": 1,
+    "text": "",
+    "month": 2,
+    "monthDay": 29
+   },
+   "due": "2026-01-31",
+   "out": {
+    "freq": "year",
+    "interval": 1,
+    "text": "",
+    "month": 2,
+    "monthDay": 29
+   }
+  },
+  {
+   "rule": {
+    "freq": "year",
+    "interval": 1,
+    "text": "",
+    "month": 2,
+    "monthDay": 29
+   },
+   "due": "2027-12-31",
+   "out": {
+    "freq": "year",
+    "interval": 1,
+    "text": "",
+    "month": 2,
+    "monthDay": 29
+   }
+  },
+  {
+   "rule": {
+    "freq": "year",
+    "interval": 1,
+    "text": "",
+    "month": 2,
+    "monthDay": 29
+   },
+   "due": "2028-02-29",
+   "out": {
+    "freq": "year",
+    "interval": 1,
+    "text": "",
+    "month": 2,
+    "monthDay": 29
+   }
+  },
+  {
+   "rule": {
+    "freq": "year",
+    "interval": 1,
+    "text": "",
+    "month": 12,
+    "monthDay": 24
+   },
+   "due": "2026-12-08",
+   "out": {
+    "freq": "year",
+    "interval": 1,
+    "text": "",
+    "month": 12,
+    "monthDay": 24
+   }
+  },
+  {
+   "rule": {
+    "freq": "year",
+    "interval": 1,
+    "text": "",
+    "month": 12,
+    "monthDay": 24
+   },
+   "due": "2026-12-01",
+   "out": {
+    "freq": "year",
+    "interval": 1,
+    "text": "",
+    "month": 12,
+    "monthDay": 24
+   }
+  },
+  {
+   "rule": {
+    "freq": "year",
+    "interval": 1,
+    "text": "",
+    "month": 12,
+    "monthDay": 24
+   },
+   "due": "2026-12-20",
+   "out": {
+    "freq": "year",
+    "interval": 1,
+    "text": "",
+    "month": 12,
+    "monthDay": 24
+   }
+  },
+  {
+   "rule": {
+    "freq": "year",
+    "interval": 1,
+    "text": "",
+    "month": 12,
+    "monthDay": 24
+   },
+   "due": null,
+   "out": {
+    "freq": "year",
+    "interval": 1,
+    "text": "",
+    "month": 12,
+    "monthDay": 24
+   }
+  },
+  {
+   "rule": {
+    "freq": "year",
+    "interval": 1,
+    "text": "",
+    "month": 12,
+    "monthDay": 24
+   },
+   "due": "2026-01-31",
+   "out": {
+    "freq": "year",
+    "interval": 1,
+    "text": "",
+    "month": 12,
+    "monthDay": 24
+   }
+  },
+  {
+   "rule": {
+    "freq": "year",
+    "interval": 1,
+    "text": "",
+    "month": 12,
+    "monthDay": 24
+   },
+   "due": "2027-12-31",
+   "out": {
+    "freq": "year",
+    "interval": 1,
+    "text": "",
+    "month": 12,
+    "monthDay": 24
+   }
+  },
+  {
+   "rule": {
+    "freq": "year",
+    "interval": 1,
+    "text": "",
+    "month": 12,
+    "monthDay": 24
+   },
+   "due": "2028-02-29",
+   "out": {
+    "freq": "year",
+    "interval": 1,
+    "text": "",
+    "month": 12,
+    "monthDay": 24
+   }
+  },
+  {
+   "rule": {
+    "freq": "day",
+    "interval": 2,
+    "text": "",
+    "fromCompletion": true
+   },
+   "due": "2026-12-08",
+   "out": {
+    "freq": "day",
+    "interval": 2,
+    "text": "",
+    "fromCompletion": true
+   }
+  },
+  {
+   "rule": {
+    "freq": "day",
+    "interval": 2,
+    "text": "",
+    "fromCompletion": true
+   },
+   "due": "2026-12-01",
+   "out": {
+    "freq": "day",
+    "interval": 2,
+    "text": "",
+    "fromCompletion": true
+   }
+  },
+  {
+   "rule": {
+    "freq": "day",
+    "interval": 2,
+    "text": "",
+    "fromCompletion": true
+   },
+   "due": "2026-12-20",
+   "out": {
+    "freq": "day",
+    "interval": 2,
+    "text": "",
+    "fromCompletion": true
+   }
+  },
+  {
+   "rule": {
+    "freq": "day",
+    "interval": 2,
+    "text": "",
+    "fromCompletion": true
+   },
+   "due": null,
+   "out": {
+    "freq": "day",
+    "interval": 2,
+    "text": "",
+    "fromCompletion": true
+   }
+  },
+  {
+   "rule": {
+    "freq": "day",
+    "interval": 2,
+    "text": "",
+    "fromCompletion": true
+   },
+   "due": "2026-01-31",
+   "out": {
+    "freq": "day",
+    "interval": 2,
+    "text": "",
+    "fromCompletion": true
+   }
+  },
+  {
+   "rule": {
+    "freq": "day",
+    "interval": 2,
+    "text": "",
+    "fromCompletion": true
+   },
+   "due": "2027-12-31",
+   "out": {
+    "freq": "day",
+    "interval": 2,
+    "text": "",
+    "fromCompletion": true
+   }
+  },
+  {
+   "rule": {
+    "freq": "day",
+    "interval": 2,
+    "text": "",
+    "fromCompletion": true
+   },
+   "due": "2028-02-29",
+   "out": {
+    "freq": "day",
+    "interval": 2,
+    "text": "",
+    "fromCompletion": true
+   }
+  },
+  {
+   "rule": {
+    "freq": "week",
+    "interval": 2,
+    "text": "",
+    "fromCompletion": true
+   },
+   "due": "2026-12-08",
+   "out": {
+    "freq": "week",
+    "interval": 2,
+    "text": "",
+    "fromCompletion": true
+   }
+  },
+  {
+   "rule": {
+    "freq": "week",
+    "interval": 2,
+    "text": "",
+    "fromCompletion": true
+   },
+   "due": "2026-12-01",
+   "out": {
+    "freq": "week",
+    "interval": 2,
+    "text": "",
+    "fromCompletion": true
+   }
+  },
+  {
+   "rule": {
+    "freq": "week",
+    "interval": 2,
+    "text": "",
+    "fromCompletion": true
+   },
+   "due": "2026-12-20",
+   "out": {
+    "freq": "week",
+    "interval": 2,
+    "text": "",
+    "fromCompletion": true
+   }
+  },
+  {
+   "rule": {
+    "freq": "week",
+    "interval": 2,
+    "text": "",
+    "fromCompletion": true
+   },
+   "due": null,
+   "out": {
+    "freq": "week",
+    "interval": 2,
+    "text": "",
+    "fromCompletion": true
+   }
+  },
+  {
+   "rule": {
+    "freq": "week",
+    "interval": 2,
+    "text": "",
+    "fromCompletion": true
+   },
+   "due": "2026-01-31",
+   "out": {
+    "freq": "week",
+    "interval": 2,
+    "text": "",
+    "fromCompletion": true
+   }
+  },
+  {
+   "rule": {
+    "freq": "week",
+    "interval": 2,
+    "text": "",
+    "fromCompletion": true
+   },
+   "due": "2027-12-31",
+   "out": {
+    "freq": "week",
+    "interval": 2,
+    "text": "",
+    "fromCompletion": true
+   }
+  },
+  {
+   "rule": {
+    "freq": "week",
+    "interval": 2,
+    "text": "",
+    "fromCompletion": true
+   },
+   "due": "2028-02-29",
+   "out": {
+    "freq": "week",
+    "interval": 2,
+    "text": "",
+    "fromCompletion": true
+   }
+  },
+  {
+   "rule": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "fromCompletion": true
+   },
+   "due": "2026-12-08",
+   "out": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "fromCompletion": true,
+    "monthDay": 8
+   }
+  },
+  {
+   "rule": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "fromCompletion": true
+   },
+   "due": "2026-12-01",
+   "out": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "fromCompletion": true,
+    "monthDay": 1
+   }
+  },
+  {
+   "rule": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "fromCompletion": true
+   },
+   "due": "2026-12-20",
+   "out": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "fromCompletion": true,
+    "monthDay": 20
+   }
+  },
+  {
+   "rule": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "fromCompletion": true
+   },
+   "due": null,
+   "out": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "fromCompletion": true
+   }
+  },
+  {
+   "rule": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "fromCompletion": true
+   },
+   "due": "2026-01-31",
+   "out": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "fromCompletion": true,
+    "monthDay": 31
+   }
+  },
+  {
+   "rule": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "fromCompletion": true
+   },
+   "due": "2027-12-31",
+   "out": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "fromCompletion": true,
+    "monthDay": 31
+   }
+  },
+  {
+   "rule": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "fromCompletion": true
+   },
+   "due": "2028-02-29",
+   "out": {
+    "freq": "month",
+    "interval": 1,
+    "text": "",
+    "fromCompletion": true,
+    "monthDay": 29
+   }
+  },
+  {
+   "rule": {
+    "freq": "day",
+    "interval": 1,
+    "text": "",
+    "until": "2026-12-20"
+   },
+   "due": "2026-12-08",
+   "out": {
+    "freq": "day",
+    "interval": 1,
+    "text": "",
+    "until": "2026-12-20"
+   }
+  },
+  {
+   "rule": {
+    "freq": "day",
+    "interval": 1,
+    "text": "",
+    "until": "2026-12-20"
+   },
+   "due": "2026-12-01",
+   "out": {
+    "freq": "day",
+    "interval": 1,
+    "text": "",
+    "until": "2026-12-20"
+   }
+  },
+  {
+   "rule": {
+    "freq": "day",
+    "interval": 1,
+    "text": "",
+    "until": "2026-12-20"
+   },
+   "due": "2026-12-20",
+   "out": {
+    "freq": "day",
+    "interval": 1,
+    "text": "",
+    "until": "2026-12-20"
+   }
+  },
+  {
+   "rule": {
+    "freq": "day",
+    "interval": 1,
+    "text": "",
+    "until": "2026-12-20"
+   },
+   "due": null,
+   "out": {
+    "freq": "day",
+    "interval": 1,
+    "text": "",
+    "until": "2026-12-20"
+   }
+  },
+  {
+   "rule": {
+    "freq": "day",
+    "interval": 1,
+    "text": "",
+    "until": "2026-12-20"
+   },
+   "due": "2026-01-31",
+   "out": {
+    "freq": "day",
+    "interval": 1,
+    "text": "",
+    "until": "2026-12-20"
+   }
+  },
+  {
+   "rule": {
+    "freq": "day",
+    "interval": 1,
+    "text": "",
+    "until": "2026-12-20"
+   },
+   "due": "2027-12-31",
+   "out": {
+    "freq": "day",
+    "interval": 1,
+    "text": "",
+    "until": "2026-12-20"
+   }
+  },
+  {
+   "rule": {
+    "freq": "day",
+    "interval": 1,
+    "text": "",
+    "until": "2026-12-20"
+   },
+   "due": "2028-02-29",
+   "out": {
+    "freq": "day",
+    "interval": 1,
+    "text": "",
+    "until": "2026-12-20"
+   }
+  },
+  {
+   "rule": {
+    "freq": "week",
+    "interval": 1,
+    "text": "",
+    "weekdays": [
+     2
+    ],
+    "until": "2026-12-09"
+   },
+   "due": "2026-12-08",
+   "out": {
+    "freq": "week",
+    "interval": 1,
+    "text": "",
+    "weekdays": [
+     2
+    ],
+    "until": "2026-12-09"
+   }
+  },
+  {
+   "rule": {
+    "freq": "week",
+    "interval": 1,
+    "text": "",
+    "weekdays": [
+     2
+    ],
+    "until": "2026-12-09"
+   },
+   "due": "2026-12-01",
+   "out": {
+    "freq": "week",
+    "interval": 1,
+    "text": "",
+    "weekdays": [
+     2
+    ],
+    "until": "2026-12-09"
+   }
+  },
+  {
+   "rule": {
+    "freq": "week",
+    "interval": 1,
+    "text": "",
+    "weekdays": [
+     2
+    ],
+    "until": "2026-12-09"
+   },
+   "due": "2026-12-20",
+   "out": {
+    "freq": "week",
+    "interval": 1,
+    "text": "",
+    "weekdays": [
+     2
+    ],
+    "until": "2026-12-09"
+   }
+  },
+  {
+   "rule": {
+    "freq": "week",
+    "interval": 1,
+    "text": "",
+    "weekdays": [
+     2
+    ],
+    "until": "2026-12-09"
+   },
+   "due": null,
+   "out": {
+    "freq": "week",
+    "interval": 1,
+    "text": "",
+    "weekdays": [
+     2
+    ],
+    "until": "2026-12-09"
+   }
+  },
+  {
+   "rule": {
+    "freq": "week",
+    "interval": 1,
+    "text": "",
+    "weekdays": [
+     2
+    ],
+    "until": "2026-12-09"
+   },
+   "due": "2026-01-31",
+   "out": {
+    "freq": "week",
+    "interval": 1,
+    "text": "",
+    "weekdays": [
+     2
+    ],
+    "until": "2026-12-09"
+   }
+  },
+  {
+   "rule": {
+    "freq": "week",
+    "interval": 1,
+    "text": "",
+    "weekdays": [
+     2
+    ],
+    "until": "2026-12-09"
+   },
+   "due": "2027-12-31",
+   "out": {
+    "freq": "week",
+    "interval": 1,
+    "text": "",
+    "weekdays": [
+     2
+    ],
+    "until": "2026-12-09"
+   }
+  },
+  {
+   "rule": {
+    "freq": "week",
+    "interval": 1,
+    "text": "",
+    "weekdays": [
+     2
+    ],
+    "until": "2026-12-09"
+   },
+   "due": "2028-02-29",
+   "out": {
+    "freq": "week",
+    "interval": 1,
+    "text": "",
+    "weekdays": [
+     2
+    ],
+    "until": "2026-12-09"
+   }
+  }
+ ],
  "formatDue": [
   {
    "date": "2026-12-08",

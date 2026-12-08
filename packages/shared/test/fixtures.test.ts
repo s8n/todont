@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { parseDate } from '../src/nldate';
 import { parseQuickAdd } from '../src/quickadd';
-import { firstOccurrence, nextOccurrence } from '../src/recurrence';
+import { anchorRule, firstOccurrence, nextOccurrence } from '../src/recurrence';
 import { parseFilter, filterError, type FilterContext } from '../src/filter';
 import { applyLinkTitles, findBareUrls, parseInline, plainText } from '../src/links';
 import { formatDue } from '../src/dates';
@@ -17,7 +17,7 @@ import type { Recurrence, Task } from '../src/model';
 const TODAY = '2026-12-08'; // a Tuesday
 
 const dateInputs = [
-  'today', 'tod', 'tomorrow', 'tom', 'tmr', 'tmrw 5pm', 'yesterday', 'mon', 'tue', 'wednesday', 'thu 9am', 'fri', 'saturday', 'sun',
+  'today', 'tod', 'tomorrow', 'tom', 'tom 5pm', 'at 9 tomorrow', 'at 10', 'every 2nd monday', 'every month', 'every year', 'tmr', 'tmrw 5pm', 'yesterday', 'mon', 'tue', 'wednesday', 'thu 9am', 'fri', 'saturday', 'sun',
   'next mon', 'next friday', 'this friday', 'on friday', 'next week', 'next month', 'weekend', 'this weekend', 'next weekend',
   'end of month', 'eom', 'in 3 days', 'in 1 day', 'in 2 weeks', 'in a week', 'in a month', 'in 2 months', 'in a year',
   '12 dec', '1 dec', 'dec 24', 'dec 24th', '3rd march 2028', 'march 3, 2028', '24.12.', '24.12.2027', '1.1.27', '2027-02-03',
@@ -56,6 +56,7 @@ const qaInputs: { text: string; ctx?: Record<string, unknown> }[] = [
   { text: 'tent #why 2025 (formerly emf camp 2024) p1' },
   { text: 'shelf #hamburg list /other stores' }, { text: 'shelf /ikea' }, { text: 'shelf /ikea', ctx: { defaultProjectId: 'p-ham' } },
   { text: 'tent lamp #2' }, { text: 'ask about p5 and 1/2 onion' }, { text: '450g of "meat"' }, { text: 'sun cream for kiwi' },
+  { text: 'Call Tom' }, { text: 'call tom 5pm' }, { text: 'Check email at 9 tomorrow' }, { text: 'meet at 10' }, { text: 'Team sync every 2nd monday' },
   { text: 'sat nav cable' }, { text: 'tom yum paste' }, { text: '2 cans corn' }, { text: 'call mum sun' }, { text: 'sun 10am call mum' },
   { text: 'a fri p1' }, { text: 'water plants every 3 days' }, { text: 'bins every other mon at 7am @home' },
   { text: 'read https://example.com/a#today @later' }, { text: '[notes](https://example.com/p1) p3' },
@@ -134,6 +135,7 @@ function build() {
     recurrence: {
       next: recurCases.map((c) => ({ ...c, out: nextOccurrence(c.rule, c.due, c.today) })),
       first: recurCases.filter((c) => c.due === '2026-12-08').map((c) => ({ rule: c.rule, today: c.today, out: firstOccurrence(c.rule, c.today) })),
+      anchor: recurCases.map((c) => ({ rule: c.rule, due: c.due, out: anchorRule(c.rule, c.due) })),
       formatDue: [
         ['2026-12-08', null], ['2026-12-09', '17:00'], ['2026-12-07', null], ['2026-12-11', null], ['2026-12-14', '09:05'], ['2026-12-15', null],
         ['2026-12-24', null], ['2027-01-24', null], ['2026-11-30', null], ['2025-12-08', null],

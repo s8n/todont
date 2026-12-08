@@ -30,11 +30,58 @@
   },
   {
    "input": "tom",
+   "out": null
+  },
+  {
+   "input": "tom 5pm",
    "out": {
-    "len": 3,
+    "len": 7,
     "date": "2026-12-09",
-    "time": null,
+    "time": "17:00",
     "recurrence": null
+   }
+  },
+  {
+   "input": "at 9 tomorrow",
+   "out": {
+    "len": 13,
+    "date": "2026-12-09",
+    "time": "09:00",
+    "recurrence": null
+   }
+  },
+  {
+   "input": "at 10",
+   "out": null
+  },
+  {
+   "input": "every 2nd monday",
+   "out": null
+  },
+  {
+   "input": "every month",
+   "out": {
+    "len": 11,
+    "date": "2026-12-08",
+    "time": null,
+    "recurrence": {
+     "freq": "month",
+     "interval": 1,
+     "text": "every month"
+    }
+   }
+  },
+  {
+   "input": "every year",
+   "out": {
+    "len": 10,
+    "date": "2026-12-08",
+    "time": null,
+    "recurrence": {
+     "freq": "year",
+     "interval": 1,
+     "text": "every year"
+    }
    }
   },
   {
