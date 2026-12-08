@@ -1,6 +1,6 @@
 // A project: header, then its tasks as a list, a board or a calendar.
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { DndContext, PointerSensor, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core';
 import {
   Archive, CalendarDays, Download, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Columns3, Copy, Eye, EyeOff, History, List, LogOut, MessageSquare,
@@ -125,8 +125,8 @@ function BoardColumn({ project, section, opts }: { project: Project; section: Se
       </header>
       <div className="column-body">
         <TaskList tasks={tasks} opts={{ ...opts, card: true }} containerId={`col:${section?.id ?? 'none'}`} place={place} />
-        <AddTask place={place} />
       </div>
+      <AddTask place={place} />
     </section>
   );
 }
@@ -135,13 +135,29 @@ function BoardLayout({ project, opts }: { project: Project; opts: ListOptions })
   const d = useData();
   const sections = d.sections(project.id);
   const loose = d.topLevel(project.id, null);
+  const ref = useRef<HTMLDivElement>(null);
+  const [page, setPage] = useState(0);
+  const columns = sections.length + (loose.length > 0 || !sections.length ? 1 : 0);
+  const onScroll = () => {
+    const el = ref.current;
+    const first = el?.querySelector<HTMLElement>('.column');
+    if (el && first) setPage(Math.round(el.scrollLeft / (first.offsetWidth + 16)));
+  };
+  const goTo = (i: number) => ref.current?.querySelectorAll<HTMLElement>('.column')[i]?.scrollIntoView({ behavior: 'smooth', inline: 'start', block: 'nearest' });
   return (
     <DndArea>
-      <div className="board">
+      <div className="board" ref={ref} onScroll={onScroll}>
         {(loose.length > 0 || !sections.length) && <BoardColumn project={project} section={null} opts={opts} />}
         {sections.map((s) => <BoardColumn key={s.id} project={project} section={s} opts={opts} />)}
         <div className="column column-add"><AddSection projectId={project.id} /></div>
       </div>
+      {columns > 1 && (
+        <div className="board-dots">
+          {Array.from({ length: columns }, (_, i) => (
+            <button key={i} className={i === Math.min(page, columns - 1) ? 'is-active' : ''} aria-label={`Go to column ${i + 1}`} onClick={() => goTo(i)} />
+          ))}
+        </div>
+      )}
     </DndArea>
   );
 }
@@ -426,12 +442,12 @@ export function ProjectView({ id }: { id: string }) {
           {project.archivedAt && <span className="badge">Archived</span>}
           <span className="grow" />
           {!project.isInbox && (
-            <button className="btn btn-quiet" onClick={() => openDialog((c) => <ShareDialog project={project} close={c} />, { label: 'Share project' })}>
-              <Users size={16} /> {shared ? `${d.members().get(id)?.length ?? 0} people` : 'Share'}
+            <button className="btn btn-quiet" aria-label="Share" onClick={() => openDialog((c) => <ShareDialog project={project} close={c} />, { label: 'Share project' })}>
+              <Users size={16} /> <span className="btn-label">{shared ? `${d.members().get(id)?.length ?? 0} people` : 'Share'}</span>
             </button>
           )}
-          <button className="btn btn-quiet" onClick={(e) => openMenu(e.currentTarget, displayMenu, 'end')}>
-            {current.icon} {current.label}
+          <button className="btn btn-quiet" aria-label={`Layout: ${current.label}`} onClick={(e) => openMenu(e.currentTarget, displayMenu, 'end')}>
+            {current.icon} <span className="btn-label">{current.label}</span>
             {showCompleted && <CheckCircle2 size={14} aria-label="Completed tasks are shown" />}
           </button>
           <button className="icon-btn" aria-label="Project comments" title="Project comments" onClick={() => openDialog((c) => <ProjectComments project={project} close={c} />, { label: 'Project comments' })}>
