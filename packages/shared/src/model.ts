@@ -270,7 +270,10 @@ export interface SettingsData {
   unfurl?: boolean;
   /** Minutes before a timed task to remind automatically; null turns it off. Default 0. */
   autoReminder?: number | null;
+  /** The web app's theme. */
   theme?: 'system' | 'dark' | 'light' | 'amoled';
+  /** The Android app's theme, chosen separately from the web's. */
+  themeAndroid?: 'system' | 'dark' | 'light' | 'amoled';
   /** Animate dialogs, menus and the completion strike-through. Default true. */
   animations?: boolean;
   /** Accent color name from ACCENTS. Default 'lamp'. */

@@ -122,7 +122,8 @@ Conventions:
 - `settings` has one row per user, with id equal to the user id and a `data`
   object (see `SettingsData`). A put merges `data` key by key. Besides the
   time zone and display choices it holds `theme` (`system`, `dark`, `light`,
-  `amoled`), `accent` (a name from `ACCENTS` in the shared model), `animations`
+  `amoled`; the web app's) and `themeAndroid` (the same values; the Android
+  app's, so the two can differ), `accent` (a name from `ACCENTS` in the shared model), `animations`
   (false switches non-essential animation off) and `notify`,
   a map from event name (`NOTIFY_EVENTS`) to false for the kinds of
   notification the user has switched off.

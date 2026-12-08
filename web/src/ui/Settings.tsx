@@ -110,7 +110,7 @@ function General() {
             />
           ))}
         </div>
-        <small className="muted">Used on all your devices.</small>
+        <small className="muted">Used on all your devices. The theme above is for the web app; the Android app has its own.</small>
       </div>
       <label className="field">
         <span>Open todont on</span>
