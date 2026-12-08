@@ -593,7 +593,7 @@ function Instance() {
       {backups && !backups.enabled && (
         <p className="muted">
           Automatic backups and attachments need an R2 bucket, which this deployment doesn't have. See docs/SELF_HOSTING.md. Without it, D1's
-          Time Travel still lets you restore the database to any minute of the last 30 days.
+          Time Travel still lets you restore the database to any minute of the last 30 days (7 on the free plan).
         </p>
       )}
       {backups?.enabled && (

@@ -4,7 +4,7 @@
 //   (@waiting | @next) & #work & !subtask
 //   overdue, today, no date        <- commas make separate groups
 //
-// See docs/FILTERS.md for the full list of terms.
+// See docs/SYNTAX.md for the full list of terms.
 
 import type { Task } from './model';
 import { type DateStr, addDays } from './dates';
