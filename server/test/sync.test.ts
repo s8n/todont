@@ -205,6 +205,25 @@ describe('sync', () => {
     expect((await rowsOf('SELECT deletedAt FROM sections WHERE id = ?1', s))[0]).toEqual({ deletedAt: null });
   });
 
+  it('keeps a task in its section through edits, completion, undo of a delete', async () => {
+    const u = await makeUser('ave');
+    const [p, s, t, sub] = [newId(), newId(), newId(), newId()];
+    await syncOps(u, put('projects', p, { name: 'shop' }), put('sections', s, { projectId: p, name: 'dairy' }), put('tasks', t, { projectId: p, sectionId: s, title: 'milk' }));
+    const where = async () => (await rows('SELECT sectionId FROM tasks WHERE id = ?1', t))[0];
+    // Each step is its own request, as the apps send them, so nothing else has loaded the section.
+    await syncOps(u, put('tasks', t, { title: 'oat milk' }));
+    expect(await where()).toEqual({ sectionId: s });
+    await syncOps(u, { op: 'complete', table: 'tasks', id: t, at: Date.now(), today: '2026-12-08' });
+    await syncOps(u, put('tasks', t, { completedAt: null }));
+    expect(await where()).toEqual({ sectionId: s });
+    await syncOps(u, del('tasks', t));
+    await syncOps(u, { op: 'restore', table: 'tasks', id: t });
+    expect(await where()).toEqual({ sectionId: s });
+    // A new subtask takes its parent's section.
+    await syncOps(u, put('tasks', sub, { projectId: p, parentId: t, title: 'lactose free' }));
+    expect((await rows('SELECT sectionId FROM tasks WHERE id = ?1', sub))[0]).toEqual({ sectionId: s });
+  });
+
   it('refuses to delete a project that is still shared', async () => {
     const ave = await makeUser('ave');
     const kiwi = await makeUser('kiwi');

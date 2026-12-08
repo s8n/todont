@@ -224,6 +224,10 @@ async function preload(tx: Tx, ops: Op[]): Promise<void> {
     }
   }
 
+  // Every task now loaded (the ones written, their families) keeps its section only if
+  // that section is loaded too: the section checks below would otherwise find nothing
+  // and move the task out of it.
+  for (const row of tx.table('tasks').values()) need('sections', row?.sectionId);
   // What the loaded rows point at.
   for (const op of ops) {
     const row = tx.get(op.table, op.id);
