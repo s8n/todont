@@ -6,7 +6,7 @@ import {
   Archive, BellRing, CalendarDays, Download, Hash, Inbox, Upload, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Columns3, Copy, Eye, EyeOff, History, List, LogOut, MessageSquare,
   MoreHorizontal, Pencil, Star, StarOff, Trash2, Users,
 } from 'lucide-react';
-import { addDays, addMonths, parts, startOfWeek, weekday, ymd, type Project, type Section, type Task } from '@todont/shared';
+import { addDays, addMonths, parts, startOfWeek, weekday, ymd, type Project, type Section, type Task, orderBetween } from '@todont/shared';
 import { data, getMe, getStore, useData } from '../session';
 import {
   addComment, addSection, deleteComment, deleteProject, deleteSection, duplicateProject, leaveProject, mergeIntoProject, setMembership, updateProject, updateSection,
@@ -14,6 +14,7 @@ import {
 } from '../actions';
 import { navigate, openTask } from '../router';
 import { post, api } from '../api';
+import { useCollapsedSections, toggleSection } from '../collapse';
 import { AddTask, DndArea, TaskList, type ListOptions } from './tasks';
 import { confirm, openDialog, openMenu, prompt, type MenuItem } from './overlay';
 import { ColorSwatches, tint } from './pickers';
@@ -63,17 +64,34 @@ function AddSection({ projectId, sortOrder }: { projectId: string; sortOrder?: n
   );
 }
 
-function SectionBlock({ project, section, opts }: { project: Project; section: Section | null; opts: ListOptions }) {
+interface SectionDragProps {
+  /** This section is being dragged: shown as its title only. */
+  held?: boolean;
+  /** Where the dragged header is drawn relative to its place, in px. */
+  offset?: number;
+  onGrab?: (e: React.PointerEvent, id: string) => void;
+}
+
+function SectionBlock({ project, section, opts, held, offset, onGrab }: { project: Project; section: Section | null; opts: ListOptions } & SectionDragProps) {
   const d = useData();
+  const folded = useCollapsedSections();
   const tasks = d.topLevel(project.id, section?.id ?? null);
   const open = tasks.filter((t) => !t.completedAt).length;
   const place = { projectId: project.id, sectionId: section?.id ?? null, parentId: null };
-  const collapsed = !!section?.collapsed;
+  const collapsed = !!section && folded.has(section.id);
   return (
-    <section className="section">
+    <section className={`section${held ? ' is-held' : ''}`} data-section-block={section?.id ?? ''}>
       {section && (
-        <header className="section-head" data-drag-row="section" data-id={section.id} data-collapsed={collapsed}>
-          <button className="twist" aria-label={collapsed ? 'Expand section' : 'Collapse section'} aria-expanded={!collapsed} onClick={() => updateSection(section.id, { collapsed: !collapsed })}>
+        <header
+          className="section-head"
+          data-drag-row="section"
+          data-id={section.id}
+          data-collapsed={collapsed}
+          style={held ? { transform: `translateY(${offset ?? 0}px)` } : undefined}
+          // Hold and drag the header to move the section.
+          onPointerDown={(e) => onGrab?.(e, section.id)}
+        >
+          <button className="twist" aria-label={collapsed ? 'Expand section' : 'Collapse section'} aria-expanded={!collapsed} onClick={() => toggleSection(section.id)}>
             {collapsed ? <ChevronRight size={16} /> : <ChevronDown size={16} />}
           </button>
           <h2>{section.name}</h2>
@@ -84,7 +102,7 @@ function SectionBlock({ project, section, opts }: { project: Project; section: S
           </button>
         </header>
       )}
-      {!collapsed && (
+      {!collapsed && !held && (
         <>
           <TaskList tasks={tasks} opts={opts} containerId={`sec:${section?.id ?? 'none'}`} place={place} />
           {!project.archivedAt && <AddTask place={place} dragRow />}
@@ -94,12 +112,71 @@ function SectionBlock({ project, section, opts }: { project: Project; section: S
   );
 }
 
+/**
+ * Dragging a section by its header. While held the section shows only its
+ * title; a line marks the gap between sections where it will land.
+ */
+function useSectionDrag(project: Project, sections: Section[], box: React.RefObject<HTMLDivElement | null>) {
+  const [drag, setDrag] = useState<{ id: string; offset: number; gap: number; line: number | null } | null>(null);
+  const grab = (e: React.PointerEvent, id: string) => {
+    if (project.archivedAt || e.button !== 0 || (e.target as Element).closest('button')) return;
+    const startY = e.clientY;
+    let started = false;
+    let gap = -1;
+    const others = sections.filter((x) => x.id !== id);
+    const move = (ev: PointerEvent) => {
+      if (!started) {
+        if (Math.abs(ev.clientY - startY) < 6) return;
+        started = true;
+        document.body.classList.add('is-dragging-section');
+      }
+      ev.preventDefault();
+      const root = box.current;
+      if (!root) return;
+      const top = root.getBoundingClientRect().top;
+      // Gap i is just before others[i]; others.length is after the last section.
+      const heads = others.map((x) => root.querySelector(`[data-section-block="${window.CSS.escape(x.id)}"]`)?.getBoundingClientRect()).filter(Boolean) as DOMRect[];
+      let next = heads.length;
+      for (let i = 0; i < heads.length; i++) {
+        const mid = heads[i]!.top + Math.min(heads[i]!.height, 40) / 2;
+        const threshold = gap < 0 ? mid : i < gap ? mid - 14 : mid + 14;
+        if (ev.clientY < threshold) { next = i; break; }
+      }
+      gap = next;
+      const held = root.querySelector(`[data-section-block="${window.CSS.escape(id)}"]`)!.getBoundingClientRect();
+      const lineAt = next < heads.length ? heads[next]!.top - 6 : (heads[heads.length - 1]?.bottom ?? held.bottom) + 4;
+      // The held title hangs just under the line, so the line never runs through it.
+      setDrag({ id, offset: lineAt + 6 - held.top, gap: next, line: lineAt - top });
+    };
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+      document.body.classList.remove('is-dragging-section');
+      setDrag(null);
+      if (!started || gap < 0) return;
+      const before = others[gap - 1];
+      const after = others[gap];
+      // Dropped where it already was: nothing to do.
+      const at = sections.findIndex((x) => x.id === id);
+      if (sections[at - 1]?.id === before?.id && sections[at + 1]?.id === after?.id) return;
+      updateSection(id, { sortOrder: orderBetween(before?.sortOrder, after?.sortOrder) });
+    };
+    window.addEventListener('pointermove', move, { passive: false });
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+  };
+  return { drag, grab };
+}
+
 function ListLayout({ project, opts }: { project: Project; opts: ListOptions }) {
   const d = useData();
   const sections = d.sections(project.id);
+  const box = useRef<HTMLDivElement>(null);
+  const { drag, grab } = useSectionDrag(project, sections, box);
   return (
     <DndArea guide>
-      <div className="list-layout">
+      <div className="list-layout" ref={box}>
         {!sections.length && !d.projectTasks(project.id).some((t) => !t.completedAt && !t.parentId) && (
           <div className="empty">
             <h2>{project.isInbox ? 'Nothing in your inbox' : 'Nothing in this project yet'}</h2>
@@ -107,7 +184,10 @@ function ListLayout({ project, opts }: { project: Project; opts: ListOptions }) 
           </div>
         )}
         <SectionBlock project={project} section={null} opts={opts} />
-        {sections.map((s) => <SectionBlock key={s.id} project={project} section={s} opts={opts} />)}
+        {sections.map((s) => (
+          <SectionBlock key={s.id} project={project} section={s} opts={opts} held={drag?.id === s.id} offset={drag?.offset} onGrab={grab} />
+        ))}
+        {drag?.line != null && <div className="drop-guide is-section" style={{ top: drag.line, left: 0 }} />}
         <AddSection projectId={project.id} />
       </div>
     </DndArea>

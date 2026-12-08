@@ -163,6 +163,14 @@ kbd { color: var(--muted); border: 1px solid var(--line); border-radius: 4px; pa
 }
 .drop-guide::before { content: ''; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
 :root[data-motion='off'] .drop-guide { transition: none; }
+.list-layout { position: relative; }
+.drop-guide.is-section { height: 4px; margin-top: -2px; z-index: 7; }
+/* The held section takes no room, so the list closes up around where it was. */
+.section.is-held { height: 0; overflow: visible; margin: 0; padding: 0; }
+.section.is-held .section-head { opacity: 0.92; }
+.section.is-held .section-head { position: relative; z-index: 6; transition: transform 0.12s ease-out; background: var(--raised); border-radius: 8px; box-shadow: var(--shadow); padding-left: 8px; padding-right: 8px; cursor: grabbing; }
+.section-head { touch-action: pan-y; }
+body.is-dragging-section { user-select: none; cursor: grabbing; }
 .comment-edit { display: grid; gap: 8px; margin-top: 4px; }
 .comment-edit textarea { width: 100%; resize: vertical; }
 .btn-danger-quiet, .btn-quiet.btn-danger-quiet, .btn-quiet.btn-danger-quiet:hover:not(:disabled) { color: var(--danger); }
