@@ -440,12 +440,18 @@ function restoreTask(tx: Tx, id: string): void {
   if (!t.deletedAt) return;
   const stamp = t.deletedAt;
   const root: AnyRow = { ...t, deletedAt: null };
-  if (root.parentId && !tx.live('tasks', root.parentId)) root.parentId = null;
+  const parent = tx.live('tasks', root.parentId);
+  if (root.parentId && !parent) root.parentId = null;
+  // The parent may have moved since (if it went to a project the user can't see, so does the subtask: it stays under it).
+  if (parent) {
+    root.projectId = parent.projectId;
+    root.sectionId = parent.sectionId;
+  }
   if (root.sectionId && !tx.live('sections', root.sectionId)) root.sectionId = null;
   tx.put('tasks', root);
   // Bring back what was deleted along with it, not subtasks deleted earlier.
   for (const d of tx.descendants(id, true)) {
-    if (d.deletedAt === stamp) tx.put('tasks', { ...d, deletedAt: null, sectionId: root.sectionId });
+    if (d.deletedAt === stamp) tx.put('tasks', { ...d, deletedAt: null, projectId: root.projectId, sectionId: root.sectionId });
     tx.result.remindTasks.add(d.id);
   }
   tx.result.remindTasks.add(id);

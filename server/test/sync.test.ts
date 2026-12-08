@@ -341,4 +341,13 @@ describe('rows a change touches but does not mention', () => {
     expect(await one('SELECT projectId, deletedAt FROM comments WHERE id = ?1', c)).toEqual({ projectId: u.inboxId, deletedAt: null });
   });
 
+  it('restores a subtask under its parent where the parent is now', async () => {
+    const u = await makeUser('ave');
+    const [p, q, t, c] = [newId(), newId(), newId(), newId()];
+    await syncOps(u, put('projects', p, { name: 'a' }), put('projects', q, { name: 'b' }), put('tasks', t, { projectId: p, title: 'parent' }), put('tasks', c, { projectId: p, parentId: t, title: 'child' }));
+    await syncOps(u, del('tasks', c));
+    await syncOps(u, put('tasks', t, { projectId: q }));
+    await syncOps(u, { op: 'restore', table: 'tasks', id: c });
+    expect(await one('SELECT projectId, parentId, deletedAt FROM tasks WHERE id = ?1', c)).toEqual({ projectId: q, parentId: t, deletedAt: null });
+  });
 });

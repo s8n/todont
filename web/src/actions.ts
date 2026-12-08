@@ -156,6 +156,8 @@ export function duplicateTasks(ids: string[], dest: Place | null, subtasksOnly =
   const now = Date.now();
   let count = 0;
   let order = dest ? endOf(dest) : 0;
+  // In-place "subtasks only" copies land at the end of each section; later copies into the same one go after earlier ones.
+  const ends = new Map<string, number>();
   for (const id of ids) {
     const t = d.task(id);
     if (!t || (t.parentId && set.has(t.parentId))) continue;
@@ -166,10 +168,13 @@ export function duplicateTasks(ids: string[], dest: Place | null, subtasksOnly =
           sectionId: t.sectionId,
           parentId: subtasksOnly ? null : t.parentId,
           // Directly below the original.
-          sortOrder: subtasksOnly ? endOf({ projectId: t.projectId, sectionId: t.sectionId, parentId: null }) : nextSiblingOrder(t),
+          sortOrder: subtasksOnly
+            ? (ends.get(`${t.projectId}/${t.sectionId}`) ?? endOf({ projectId: t.projectId, sectionId: t.sectionId, parentId: null }))
+            : nextSiblingOrder(t),
         };
     const made = duplicateOps(t, index, target, { subtasksOnly, now, userId: d.me });
     const top = made.filter((o) => o.fields.parentId === target.parentId).length;
+    if (!dest && subtasksOnly) ends.set(`${t.projectId}/${t.sectionId}`, target.sortOrder + top);
     order += top;
     count += top;
     ops.push(...made);

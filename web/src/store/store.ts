@@ -106,6 +106,9 @@ export class Store {
     }, delay);
   }
 
+  /** Set after a refused change: the next sync takes everything afresh. */
+  private resetNext = false;
+
   async sync(): Promise<void> {
     if (this.status.syncing) {
       this.again = true;
@@ -119,7 +122,10 @@ export class Store {
       do {
         this.again = false;
         const sending = this.outbox.slice(0, 500);
-        const res = await this.transport({ clientId: this.meta.clientId, since: this.meta.since, ops: sending });
+        const resetting = this.resetNext;
+        this.resetNext = false;
+        const res = await this.transport({ clientId: this.meta.clientId, since: resetting ? 0 : this.meta.since, ops: sending });
+        if (resetting) res.reset = true;
         if (sending.length && res.lastMid < sending[sending.length - 1]!.mid) {
           throw new Error('The server did not take the changes that were sent');
         }
@@ -151,6 +157,7 @@ export class Store {
       for (const table of TABLE_NAMES) for (const id of [...this.tables[table].keys()]) w.remove(table, id);
     }
     const overwritten = new Set<string>();
+    const fresh = !!res.reset;
     const lost: string[] = [];
     for (const table of TABLE_NAMES) {
       for (const row of res.changes[table] ?? []) {
@@ -166,11 +173,18 @@ export class Store {
     // Ops made while the request was in flight are newer than what came back.
     const now = this.now();
     for (const { op } of this.outbox) {
-      if (overwritten.has(`${op.table}/${op.id}`)) applyOp(w, op, this.userId, now);
+      // After a full refresh nothing local is left, so every op still queued is replayed.
+      if (fresh || overwritten.has(`${op.table}/${op.id}`)) applyOp(w, op, this.userId, now);
     }
     this.meta = { ...this.meta, since: res.seq };
     this.persist(w, true);
-    if (res.rejected.length) this.onRejected(res.rejected.map((r) => r.error));
+    if (res.rejected.length) {
+      this.onRejected(res.rejected.map((r) => r.error));
+      // A refused change was already applied here, and the server sends nothing back for it
+      // (nothing changed there). Take everything afresh so this copy matches the server again.
+      this.resetNext = true;
+      this.again = true;
+    }
     if (this.outbox.length) this.again = true;
   }
 

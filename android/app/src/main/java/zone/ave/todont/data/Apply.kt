@@ -165,6 +165,13 @@ private fun putTask(tx: Tx, id: String, raw: JsonObject?) {
         if (completedNow && d.completedAt == null) upd = upd.copy(completedAt = t.completedAt, completedBy = tx.userId)
         if (upd != d) tx.put(upd)
     }
+    // Comments go with the task (and its subtasks) to its new project, as on the server.
+    if (moved) {
+        val ids = (listOf(id) + tx.descendants(id).map { it.id }).toSet()
+        for (c in tx.t.comments.values.toList()) {
+            if (c.taskId in ids && c.projectId != t.projectId) tx.t.comments[c.id] = c.copy(projectId = t.projectId, updatedAt = tx.now)
+        }
+    }
 }
 
 private fun needTask(tx: Tx, id: String?): Task {
@@ -186,12 +193,15 @@ private fun restoreTask(tx: Tx, id: String) {
     if (t.isLive) return
     val stamp = t.deletedAt
     var root = t.copy(deletedAt = null)
-    if (!root.parentId.isNullOrEmpty() && tx.live(tx.t.tasks, root.parentId) == null) root = root.copy(parentId = null)
+    val parent = root.parentId?.let { tx.live(tx.t.tasks, it) }
+    if (!root.parentId.isNullOrEmpty() && parent == null) root = root.copy(parentId = null)
+    // The parent may have moved since: the subtask goes back under it, wherever it is now.
+    if (parent != null) root = root.copy(projectId = parent.projectId, sectionId = parent.sectionId)
     if (!root.sectionId.isNullOrEmpty() && tx.live(tx.t.sections, root.sectionId) == null) root = root.copy(sectionId = null)
     tx.put(root)
     // Bring back what was deleted along with it, not subtasks deleted earlier.
     for (d in tx.descendants(id, includeDeleted = true)) {
-        if (d.deletedAt == stamp) tx.put(d.copy(deletedAt = null, sectionId = root.sectionId))
+        if (d.deletedAt == stamp) tx.put(d.copy(deletedAt = null, projectId = root.projectId, sectionId = root.sectionId))
     }
 }
 
@@ -251,6 +261,7 @@ private fun delProject(tx: Tx, id: String) {
     tx.needProject(id)
     if (p.isInbox) throw OpError("The inbox cannot be deleted")
     if (p.ownerId != tx.userId) throw OpError("Only the owner can delete a project")
+    if (tx.t.members.values.any { it.isLive && it.projectId == id && it.userId != tx.userId }) throw OpError("Remove everyone it is shared with before deleting it")
     // The server tombstones everything inside and then this user's membership,
     // which is the signal to forget the project; do the forgetting right away.
     tx.t.purgeProject(id)

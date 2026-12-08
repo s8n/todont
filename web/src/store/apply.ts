@@ -81,6 +81,7 @@ function putTask(w: Writer, id: string, f: Record<string, any>, me: string, now:
     const parent = live(w.t.tasks.get(t.parentId ?? ''));
     if (t.parentId && (!parent || parent.projectId !== t.projectId)) t.parentId = null;
     else if (parent) t.sectionId = parent.sectionId;
+    normalize(w, t);
     if (t.completedAt) t.completedBy = me;
     if (!t.dueDate) {
       t.dueTime = null;
@@ -100,6 +101,7 @@ function putTask(w: Writer, id: string, f: Record<string, any>, me: string, now:
     if (!parent || parent.projectId !== t.projectId || parent.id === id) t.parentId = null;
     else t.sectionId = parent.sectionId;
   }
+  normalize(w, t);
   if ('completedAt' in f) t.completedBy = t.completedAt ? me : null;
   if (!t.dueDate) {
     t.dueTime = null;
@@ -116,6 +118,17 @@ function putTask(w: Writer, id: string, f: Record<string, any>, me: string, now:
     }
     w.set('tasks', upd);
   }
+  // Comments go with the task (and its subtasks) to its new project, as on the server.
+  if (moved) {
+    const ids = new Set([id, ...descendantsOf(w.t.tasks, id).map((d) => d.id)]);
+    for (const c of [...w.t.comments.values()]) if (c.taskId && ids.has(c.taskId) && c.projectId !== t.projectId) w.set('comments', { ...c, projectId: t.projectId });
+  }
+}
+
+/** The server's checks that would otherwise only show after a sync: a section from another project, an assignee who isn't a member. */
+function normalize(w: Writer, t: Task): void {
+  if (t.sectionId && live(w.t.sections.get(t.sectionId))?.projectId !== t.projectId) t.sectionId = null;
+  if (t.assigneeId && !live(w.t.members.get(memberId(t.projectId, t.assigneeId)))) t.assigneeId = null;
 }
 
 function relabel(w: Writer, from: string, to: string | null): void {
@@ -142,16 +155,27 @@ export function applyOp(w: Writer, op: Op, me: string, now: number): void {
     }
     return;
   }
+  if (op.op === 'restore' && op.table === 'sections') {
+    const s = t.sections.get(op.id);
+    if (s?.deletedAt) w.set('sections', { ...s, deletedAt: null, updatedAt: now });
+    return;
+  }
   if (op.op === 'restore') {
     const task = t.tasks.get(op.id);
     if (!task?.deletedAt) return;
     const stamp = task.deletedAt;
     const root: Task = { ...task, deletedAt: null };
-    if (root.parentId && !live(t.tasks.get(root.parentId))) root.parentId = null;
+    const parent = live(t.tasks.get(root.parentId ?? ''));
+    if (root.parentId && !parent) root.parentId = null;
+    // The parent may have moved since: the subtask goes back under it, wherever it is now.
+    if (parent) {
+      root.projectId = parent.projectId;
+      root.sectionId = parent.sectionId;
+    }
     if (root.sectionId && !live(t.sections.get(root.sectionId))) root.sectionId = null;
     w.set('tasks', root);
     for (const d of descendantsOf(t.tasks, op.id, true)) {
-      if (d.deletedAt === stamp) w.set('tasks', { ...d, deletedAt: null, sectionId: root.sectionId });
+      if (d.deletedAt === stamp) w.set('tasks', { ...d, deletedAt: null, projectId: root.projectId, sectionId: root.sectionId });
     }
     return;
   }
