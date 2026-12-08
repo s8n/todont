@@ -507,6 +507,10 @@ function delProject(tx: Tx, id: string): void {
   tx.needProject(id);
   if (p.isInbox) throw new OpError('The inbox cannot be deleted');
   if (p.ownerId !== tx.userId) throw new OpError('Only the owner can delete a project');
+  // A shared list is deleted only once nobody else is in it, so one slip can't take it from everyone.
+  for (const m of tx.table('members').values()) {
+    if (m && !m.deletedAt && m.projectId === id && m.userId !== tx.userId) throw new OpError('Remove everyone it is shared with before deleting it');
+  }
   tx.put('projects', { ...p, deletedAt: tx.now });
   // Everything inside goes with it. Member rows are tombstoned too, so the
   // other members' clients drop the project.
@@ -769,7 +773,8 @@ export async function applyOps(
   const tx = new Tx(env.DB, userId, now);
 
   const head = await env.DB.batch([
-    env.DB.prepare('SELECT * FROM members WHERE userId = ?1').bind(userId),
+    // Own memberships, and everyone's in projects the user owns (deleting one of those checks it is no longer shared).
+    env.DB.prepare("SELECT * FROM members WHERE userId = ?1 OR projectId IN (SELECT projectId FROM members WHERE userId = ?1 AND role = 'owner' AND deletedAt IS NULL)").bind(userId),
     env.DB.prepare('SELECT * FROM settings WHERE id = ?1').bind(userId),
     env.DB.prepare('SELECT lastMid, userId FROM clients WHERE id = ?1').bind(opts.clientId ?? ''),
   ]);

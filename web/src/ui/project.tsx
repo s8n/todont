@@ -449,7 +449,14 @@ function projectMenu(project: Project, me: string, favorite: boolean, shared: bo
           icon: <Trash2 size={16} />,
           danger: true,
           onSelect: async () => {
-            if (await confirm({ title: `Delete "${project.name}"?`, body: shared ? 'Every task in it is deleted, for everyone it is shared with.' : 'Every task in it is deleted.', action: 'Delete project', danger: true })) {
+            if (shared) {
+              // A shared list is only deleted once nobody else is in it, so one slip can't take it from everyone.
+              if (await confirm({ title: `"${project.name}" is shared`, body: 'Remove everyone it is shared with before deleting it.', action: 'Open sharing' })) {
+                openDialog((c) => <ShareDialog project={project} close={c} />, { label: 'Share project' });
+              }
+              return;
+            }
+            if (await confirm({ title: `Delete "${project.name}"?`, body: 'This cannot be reversed.', action: 'Delete project', danger: true })) {
               deleteProject(project.id);
               navigate('/today');
             }

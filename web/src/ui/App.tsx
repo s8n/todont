@@ -148,15 +148,29 @@ function Shell() {
   if (loc.route.name === 'authorize') return <Authorize />;
   const wide = loc.route.name === 'project' ? d.project(loc.route.id)?.view !== 'list' : false;
   const tab = TABS.find((t) => t.name === loc.route.name)?.name ?? null;
+  // The panel stays a moment after it is closed, long enough to slide out.
+  const [shownTask, setShownTask] = useState<string | null>(loc.taskId);
+  useEffect(() => {
+    if (loc.taskId) return setShownTask(loc.taskId);
+    const motion = document.documentElement.dataset.motion !== 'off';
+    const t = setTimeout(() => setShownTask(null), motion ? 160 : 0);
+    return () => clearTimeout(t);
+  }, [loc.taskId]);
   const inbox = d.inbox();
   const inboxCount = inbox ? d.openCount(inbox.id) : 0;
   const dueNow = d.openTasks().filter((t) => t.dueDate && t.dueDate <= d.today);
   const dueCount = dueNow.length;
   const overdue = dueNow.some((t) => t.dueDate! < d.today);
   return (
-    <div className={`app${loc.taskId ? ' has-detail' : ''}${tab ? ' is-tab' : ''}`}>
+    <div className={`app${shownTask ? ' has-detail' : ''}${tab ? ' is-tab' : ''}`}>
       <Sidebar />
-      <div className="main">
+      <div
+        className="main"
+        onMouseDown={(e) => {
+          // A click on the list beside an open task closes it, unless it lands on something that does its own thing.
+          if (loc.taskId && !(e.target as Element).closest('.task, .task-card, button, a, input, textarea, select, label, [role=menu], .popover, .editor')) openTask(null);
+        }}
+      >
         {/* Phones only: screens reached from Browse get a way back to it. */}
         {!tab && (
           <header className="topbar">
@@ -180,10 +194,12 @@ function Shell() {
           ))}
         </nav>
       </div>
-      {loc.taskId && (
+      {shownTask && (
         <>
-          <div className="detail-scrim" onClick={() => openTask(null)} />
-          <TaskDetail id={loc.taskId} key={loc.taskId} />
+          <div className={`detail-scrim${loc.taskId ? '' : ' is-closing'}`} onClick={() => openTask(null)} />
+          <div className={`detail-wrap${loc.taskId ? '' : ' is-closing'}`}>
+            <TaskDetail id={shownTask} key={shownTask} />
+          </div>
         </>
       )}
       <button className="fab" aria-label="Add task" onClick={() => openQuickAdd()}><Plus size={26} strokeWidth={2.5} /></button>

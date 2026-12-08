@@ -108,7 +108,7 @@ export function taskMenu(task: Task, anchor: Element, handlers: { edit?: () => v
         toast('Link copied');
       },
     },
-    { label: 'Delete', icon: <Trash2 size={16} />, danger: true, onSelect: () => deleteTasks([task.id]) },
+    { label: 'Delete', icon: <Trash2 size={16} />, danger: true, onSelect: () => void deleteTasks([task.id]) },
   ];
 }
 
@@ -358,7 +358,7 @@ export function TaskItem({ task, opts, depth = 0 }: { task: Task; opts: ListOpti
           else if (k === 'x') toggleSelected(task.id);
           else if (k === 'm') void moveTo([task.id]);
           else if (k === 'd') void duplicateTo([task.id]);
-          else if (k === 'delete' || k === 'backspace') deleteTasks([task.id]);
+          else if (k === 'delete' || k === 'backspace') void deleteTasks([task.id]);
           else if (k >= '1' && k <= '4') updateTask(task.id, { priority: +k as 1 | 2 | 3 | 4 });
           else return;
           e.preventDefault();
@@ -480,7 +480,7 @@ export function SelectionBar() {
       <button className="btn" onClick={() => void moveTo(ids).then(clearSelection)}><ArrowRightLeft size={15} /> Move to…</button>
       <button className="btn" onClick={() => void duplicateTo(ids).then(clearSelection)}><CopyPlus size={15} /> Duplicate to…</button>
       <button className="btn" onClick={done(() => completeTasks(ids))}><Check size={15} /> Complete</button>
-      <button className="btn btn-danger-quiet" onClick={done(() => deleteTasks(ids))}><Trash2 size={15} /> Delete</button>
+      <button className="btn btn-danger-quiet" onClick={async () => { if (await deleteTasks(ids)) done(() => {})(); }}><Trash2 size={15} /> Delete</button>
       <span className="grow" />
       <button className="btn" onClick={clearSelection}>Cancel</button>
     </div>

@@ -427,6 +427,14 @@ button.check:hover svg { opacity: 0.8; }
 
 /* ---- task panel ---------------------------------------------------------------- */
 
+/* The panel slides in from the right and back out; Settings can switch motion off. */
+.detail-wrap { display: contents; }
+.detail { animation: detail-in 0.18s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.detail-wrap.is-closing .detail { animation: detail-out 0.16s ease-in forwards; }
+.detail-scrim.is-closing { animation: fade-out 0.16s ease-in forwards; }
+@keyframes detail-in { from { opacity: 0; transform: translateX(28px); } }
+@keyframes detail-out { to { opacity: 0; transform: translateX(28px); } }
+@keyframes fade-out { to { opacity: 0; } }
 .detail { background: var(--surface); border-left: 1px solid var(--line-soft); display: flex; flex-direction: column; min-width: 0; height: 100%; overflow: hidden; }
 .detail-bar { display: flex; align-items: center; gap: 4px; padding: 10px 12px; border-bottom: 1px solid var(--line-soft); }
 .crumb { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 7px; color: var(--muted); font-size: 14px; max-width: 100%; }

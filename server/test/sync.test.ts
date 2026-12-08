@@ -191,6 +191,19 @@ describe('sync', () => {
     expect(gone2.changes.reminders![0]!.deletedAt).toBeTruthy();
   });
 
+  it('refuses to delete a project that is still shared', async () => {
+    const ave = await makeUser('ave');
+    const kiwi = await makeUser('kiwi');
+    const p = newId();
+    await syncOps(ave, put('projects', p, { name: 'groceries' }));
+    expect((await api(ave, 'POST', `/api/projects/${p}/members`, { name: kiwi.name })).status).toBe(200);
+    const r = await syncOps(ave, del('projects', p));
+    expect(r.rejected[0]?.error).toMatch(/Remove everyone/);
+    expect((await api(ave, 'DELETE', `/api/projects/${p}/members/${kiwi.id}`)).status).toBe(200);
+    const ok = await syncOps(ave, del('projects', p));
+    expect(ok.rejected).toHaveLength(0);
+  });
+
   it('renames and removes labels on tasks', async () => {
     const u = await makeUser('ave');
     const [l, t] = [newId(), newId()];

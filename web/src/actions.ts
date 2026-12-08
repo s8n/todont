@@ -18,6 +18,7 @@ import {
 } from '@todont/shared';
 import { data, getStore } from './session';
 import { toast } from './ui/toasts';
+import { confirm } from './ui/overlay';
 
 const mutate = (ops: Op[]) => getStore().mutate(ops);
 const put = (table: Op['table'], id: string, fields: Record<string, unknown>): Op => ({ op: 'put', table, id, fields });
@@ -99,17 +100,27 @@ export function uncompleteTask(id: string): void {
   mutate([put('tasks', id, { completedAt: null })]);
 }
 
-export function deleteTasks(ids: string[]): void {
+/** Delete tasks (with their subtasks) after asking. Resolves to whether they were deleted. */
+export async function deleteTasks(ids: string[]): Promise<boolean> {
   const d = data();
   const tasks = ids.map((id) => d.task(id)).filter((t): t is Task => !!t);
-  if (!tasks.length) return;
+  if (!tasks.length) return false;
   // A selected subtask of a selected task goes with its parent.
   const set = new Set(tasks.map((t) => t.id));
   const roots = tasks.filter((t) => !t.parentId || !set.has(t.parentId));
-  mutate(roots.map((t) => ({ op: 'del', table: 'tasks', id: t.id })));
-  toast(roots.length === 1 ? `Deleted "${short(roots[0]!.title)}"` : `Deleted ${roots.length} tasks`, {
-    action: { label: 'Undo', run: () => mutate(roots.map((t) => ({ op: 'restore', table: 'tasks', id: t.id }))) },
+  const subtasks = roots.reduce((n, t) => n + descendants(t.id, d.childrenIndex()).length, 0);
+  const ok = await confirm({
+    title: roots.length === 1 ? `Delete "${short(roots[0]!.title)}"?` : `Delete ${roots.length} tasks?`,
+    body:
+      (subtasks ? `Its ${subtasks} subtask${subtasks === 1 ? '' : 's'} and comments go with it. ` : '') +
+      `${roots.length === 1 ? 'It' : 'They'} will be permanently deleted.`,
+    action: roots.length === 1 ? 'Delete task' : 'Delete tasks',
+    danger: true,
   });
+  if (!ok) return false;
+  mutate(roots.map((t) => ({ op: 'del', table: 'tasks', id: t.id })));
+  toast(roots.length === 1 ? `Deleted "${short(roots[0]!.title)}"` : `Deleted ${roots.length} tasks`);
+  return true;
 }
 
 export function moveTasks(ids: string[], dest: Place): void {
