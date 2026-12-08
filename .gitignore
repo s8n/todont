@@ -1,0 +1,27 @@
+# personal reference material, not part of the project
+screenshots/
+
+# node
+node_modules/
+dist/
+.wrangler/
+.dev.vars
+*.tsbuildinfo
+coverage/
+
+# android
+android/.gradle/
+android/build/
+android/*/build/
+android/local.properties
+android/.kotlin/
+*.keystore
+*.jks
+
+# editors / os
+.idea/
+.vscode/
+.DS_Store
+
+# local claude settings
+.claude/settings.local.json
