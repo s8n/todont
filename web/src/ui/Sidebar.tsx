@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  Activity, CalendarDays, CalendarRange, ChevronDown, ChevronRight, CloudOff, Filter as FilterIcon, Hash, Inbox, LayoutGrid, LoaderCircle, LogOut, MoreHorizontal, Plus,
+  Activity, Archive, CalendarDays, CalendarRange, ChevronDown, ChevronRight, CloudOff, Filter as FilterIcon, Hash, Inbox, LayoutGrid, LoaderCircle, LogOut, MoreHorizontal, Plus,
   Search, Settings, Tag, TriangleAlert, Users,
 } from 'lucide-react';
 import { closestCenter, DndContext, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
@@ -127,6 +127,7 @@ export function Sidebar({ page }: { page?: boolean }) {
   const inbox = d.inbox();
   const all = d.projects();
   const projects = all.filter((p) => !p.archivedAt);
+  const archivedCount = d.projects().filter((p) => p.archivedAt).length;
   const favorites = projects.filter((p) => d.membership(p.id)?.favorite);
   const favFilters = d.filters().filter((f) => f.favorite);
   const favLabels = d.labels().filter((l) => l.favorite);
@@ -228,6 +229,7 @@ export function Sidebar({ page }: { page?: boolean }) {
       </div>
 
       <div className="sidebar-foot">
+        <NavItem href="/archived" icon={<Archive size={17} />} label="Archived" count={archivedCount || undefined} active={r.name === 'archived'} />
         <SyncNote />
       </div>
     </nav>

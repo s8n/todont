@@ -9,7 +9,7 @@ function currentPlace(): { place: Place; dueDate?: string; labels?: string[] } {
   const d = data();
   const r = getLocation().route;
   const inbox = d.inbox()?.id ?? '';
-  if (r.name === 'project' && d.project(r.id)) return { place: { projectId: r.id, sectionId: null, parentId: null } };
+  if (r.name === 'project' && d.project(r.id) && !d.project(r.id)!.archivedAt) return { place: { projectId: r.id, sectionId: null, parentId: null } };
   const place = { projectId: inbox, sectionId: null, parentId: null };
   if (r.name === 'today') return { place, dueDate: d.today };
   if (r.name === 'label') return { place, labels: [r.label] };

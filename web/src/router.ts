@@ -4,7 +4,7 @@
 import { useSyncExternalStore } from 'react';
 
 export type Route =
-  | { name: 'inbox' | 'today' | 'upcoming' | 'browse' | 'filters' | 'activity' | 'search' | 'login' | 'setup' | 'recover' | 'enroll' | 'authorize' | 'share' }
+  | { name: 'inbox' | 'today' | 'upcoming' | 'browse' | 'filters' | 'activity' | 'search' | 'archived' | 'login' | 'setup' | 'recover' | 'enroll' | 'authorize' | 'share' }
   | { name: 'project'; id: string }
   | { name: 'filter'; id: string }
   | { name: 'label'; label: string }
@@ -28,7 +28,7 @@ function parse(): Location {
     case 'label': route = seg[1] ? { name: 'label', label: seg[1] } : { name: 'filters' }; break;
     case 'settings': route = { name: 'settings', tab: seg[1] ?? 'general' }; break;
     case 'oauth': route = { name: 'authorize' }; break;
-    case 'inbox': case 'today': case 'upcoming': case 'browse': case 'filters': case 'activity': case 'search':
+    case 'inbox': case 'today': case 'upcoming': case 'browse': case 'filters': case 'activity': case 'search': case 'archived':
     case 'login': case 'setup': case 'recover': case 'enroll': case 'share':
       route = { name: seg[0] }; break;
     default: route = { name: 'today' };

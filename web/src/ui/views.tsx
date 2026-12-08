@@ -2,15 +2,16 @@
 // and the Filters & Labels page.
 
 import { useMemo, useState } from 'react';
-import { CalendarDays, CalendarRange, Filter as FilterIcon, LayoutGrid, MoreHorizontal, Pencil, Plus, Search, Star, StarOff, Tag, Trash2 } from 'lucide-react';
+import { Archive, CalendarDays, CalendarRange, Filter as FilterIcon, Hash, LayoutGrid, MoreHorizontal, Pencil, Plus, Search, Star, StarOff, Tag, Trash2 } from 'lucide-react';
 import { addDays, bySortOrder, filterError, formatDue, parseFilter, plainText, weekday, type Filter, type Label, type Task } from '@todont/shared';
 import { useData } from '../session';
-import { deleteFilter, deleteLabel, saveFilter, saveLabel, updateTasks } from '../actions';
+import { deleteFilter, deleteLabel, saveFilter, saveLabel, updateProject, updateTasks } from '../actions';
 import { navigate, onLinkClick, useLocation } from '../router';
 import { AddTask, TaskList, type ListOptions } from './tasks';
 import { CalendarLayout } from './project';
 import { openDialog, openMenu, confirm, type MenuItem } from './overlay';
 import { ColorSwatches, tint } from './pickers';
+import { toast } from './toasts';
 
 const CROSS: ListOptions = { showProject: true, flat: true };
 
@@ -384,3 +385,30 @@ export function SearchView() {
 }
 
 export { CalendarDays, formatDue };
+
+/** Archived projects: out of the sidebar, still readable, and one click from coming back. */
+export function ArchivedView() {
+  const d = useData();
+  const archived = d.projects().filter((p) => p.archivedAt).sort((a, b) => (b.archivedAt ?? 0) - (a.archivedAt ?? 0));
+  return (
+    <div className="page">
+      <header className="page-head"><div className="page-title"><Archive size={24} className="page-icon" /><h1>Archived projects</h1></div></header>
+      {archived.length ? (
+        <ul className="rows archived-list">
+          {archived.map((p) => (
+            <li key={p.id}>
+              <Hash size={17} {...tint(p.color)} />
+              <a className="grow" href={`/project/${p.id}`} onClick={onLinkClick}>
+                {p.name}
+                <small className="muted">Archived {new Date(p.archivedAt!).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</small>
+              </a>
+              <button className="btn" onClick={() => { updateProject(p.id, { archivedAt: null }); toast(`Unarchived "${p.name}"`); }}>Unarchive</button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className="empty"><h2>No archived projects</h2><p>Archive a project from its menu to tuck it away here.</p></div>
+      )}
+    </div>
+  );
+}

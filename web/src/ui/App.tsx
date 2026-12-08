@@ -10,6 +10,7 @@ import { ProjectView } from './project';
 import { FiltersLabelsView, FilterView, LabelView, SearchView, TodayView, UpcomingView } from './views';
 import { ActivityView } from './activity';
 import { SettingsView } from './Settings';
+import { ArchivedView } from './views';
 import { TaskDetail } from './TaskDetail';
 import { Authorize, SignedOut, Wordmark } from './auth';
 import { Overlays, closeAll } from './overlay';
@@ -35,6 +36,7 @@ function titleOf(r: Route, d: Data): string {
     case 'activity': return 'Activity';
     case 'search': return 'Search';
     case 'settings': return 'Settings';
+    case 'archived': return 'Archived projects';
     case 'project': return d.project(r.id)?.name ?? '';
     case 'filter': return d.filter(r.id)?.name ?? '';
     case 'label': return `@${r.label}`;
@@ -102,6 +104,7 @@ function Main() {
     case 'search': return <SearchView />;
     case 'activity': return <ActivityView />;
     case 'settings': return <SettingsView tab={r.tab} />;
+    case 'archived': return <ArchivedView />;
     default: return <TodayView />;
   }
 }

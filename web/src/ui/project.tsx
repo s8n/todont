@@ -87,7 +87,7 @@ function SectionBlock({ project, section, opts }: { project: Project; section: S
       {!collapsed && (
         <>
           <TaskList tasks={tasks} opts={opts} containerId={`sec:${section?.id ?? 'none'}`} place={place} />
-          <AddTask place={place} dragRow />
+          {!project.archivedAt && <AddTask place={place} dragRow />}
         </>
       )}
     </section>
@@ -134,7 +134,7 @@ function BoardColumn({ project, section, opts }: { project: Project; section: Se
       <div className="column-body">
         <TaskList tasks={tasks} opts={{ ...opts, card: true }} containerId={`col:${section?.id ?? 'none'}`} place={place} />
       </div>
-      <AddTask place={place} />
+      {!project.archivedAt && <AddTask place={place} />}
     </section>
   );
 }
@@ -427,7 +427,7 @@ function projectMenu(project: Project, me: string, favorite: boolean, shared: bo
       icon: <Archive size={16} />,
       onSelect: () => {
         updateProject(project.id, { archivedAt: project.archivedAt ? null : Date.now() });
-        toast(project.archivedAt ? `Unarchived "${project.name}"` : `Archived "${project.name}". Find it under Settings, Archived projects.`);
+        toast(project.archivedAt ? `Unarchived "${project.name}"` : `Archived "${project.name}". Find it under Archived, at the bottom of the sidebar.`);
       },
     },
     ...(shared && !isOwner
@@ -493,7 +493,8 @@ export function ProjectView({ id }: { id: string }) {
   // Like the layout, this is the project's own setting: every member sees the same.
   const showCompleted = !!project.showCompleted;
   const shared = d.isShared(id);
-  const opts: ListOptions = { showCompleted, sortable: true };
+  // An archived project is read-only here: no adding, no dragging.
+  const opts: ListOptions = { showCompleted, sortable: !project.archivedAt };
   const comments = d.projectComments(id).length;
   const layouts = [
     { v: 'list', label: 'List', icon: <List size={16} /> },
@@ -517,7 +518,7 @@ export function ProjectView({ id }: { id: string }) {
         <div className="page-title">
           {project.isInbox ? <Inbox size={24} className="page-icon" /> : <Hash size={24} {...tint(project.color, 'page-icon')} />}
           <h1>{project.name}</h1>
-          {project.archivedAt && <span className="badge">Archived</span>}
+
           <span className="grow" />
           {!project.isInbox && (
             <button className="btn btn-quiet" aria-label="Share" onClick={() => openDialog((c) => <ShareDialog project={project} close={c} />, { label: 'Share project' })}>
@@ -538,6 +539,13 @@ export function ProjectView({ id }: { id: string }) {
         </div>
         {project.description && <div className="page-desc"><Markdown text={project.description} /></div>}
       </header>
+      {project.archivedAt && (
+        <div className="archived-banner" role="status">
+          <Archive size={17} />
+          <span className="grow">This project is archived. Unarchive it to add tasks to it.</span>
+          <button className="btn" onClick={() => { updateProject(id, { archivedAt: null }); toast(`Unarchived "${project.name}"`); }}>Unarchive</button>
+        </div>
+      )}
       {project.view === 'board' ? (
         <BoardLayout project={project} opts={opts} />
       ) : project.view === 'calendar' ? (

@@ -502,7 +502,6 @@ function DataTab() {
     setBusy(null);
     if (ref.current) ref.current.value = '';
   };
-  const archived = d.projects().filter((p) => p.archivedAt);
   const summary = (s: Record<string, number>) => Object.entries(s).filter(([, n]) => n).map(([k, n]) => `${n} ${k}`).join(', ') || 'nothing';
   return (
     <>
@@ -534,19 +533,6 @@ function DataTab() {
       <button className="btn" onClick={() => downloadTodoistZip(d)}>Download Todoist CSVs</button>
       <p className="muted small">A single project can be exported from its menu, as JSON or as a Todoist CSV.</p>
 
-      <h2>Archived projects</h2>
-      {archived.length ? (
-        <ul className="rows">
-          {archived.map((p) => (
-            <li key={p.id}>
-              <a className="grow" href={`/project/${p.id}`} onClick={onLinkClick}>{p.name}</a>
-              <button className="btn btn-quiet" onClick={() => updateProject(p.id, { archivedAt: null })}>Unarchive</button>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="muted small">No archived projects.</p>
-      )}
     </>
   );
 }
