@@ -80,9 +80,9 @@ private class Highlighter(private val spans: List<Span>, private val colors: Tod
                 if (sp.start >= sp.end || sp.end > text.length) continue
                 val c = when (sp.kind) {
                     "priority" -> colors.p1
-                    "date", "deadline", "reminder", "duration" -> colors.done
+                    "date", "deadline", "reminder", "duration" -> colors.accentText
                     "label" -> colors.link
-                    else -> colors.accentText
+                    else -> colors.link
                 }
                 addStyle(SpanStyle(color = c, background = c.copy(alpha = 0.14f)), sp.start, sp.end)
             }

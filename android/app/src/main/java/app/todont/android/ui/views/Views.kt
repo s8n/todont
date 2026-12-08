@@ -99,7 +99,7 @@ fun TodayScreen(s: Snapshot, today: String) {
                         ui.act("Overdue tasks moved to today", clearSelection = false) {
                             ui.app.actions.updateAll(ids) { put("dueDate", today) }
                         }
-                    }) { Text("Reschedule") }
+                    }) { Text("Move to today", style = MaterialTheme.typography.bodyLarge, color = extra.muted) }
                 }
             }
             tasks(overdue, s, today)
@@ -203,7 +203,7 @@ private fun NameRow(name: String, onClick: () -> Unit, trailing: String? = null,
     }
 }
 
-/** Filters & labels: both lists, each with an add button. */
+/** Filters & Labels: both lists, each with an add button. */
 @Composable
 fun FiltersScreen(s: Snapshot) {
     val ui = LocalUi.current
@@ -320,7 +320,7 @@ fun EditFilterDialog(filter: Filter?, onDismiss: () -> Unit) {
                 ColorPicker(color) { color = it }
                 if (filter != null) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { favorite = !favorite }) {
                     Checkbox(favorite, { favorite = it })
-                    Text("Show in favorites")
+                    Text("Show in favourites")
                 }
             }
         },
@@ -363,7 +363,7 @@ fun EditLabelDialog(label: Label?, onDismiss: () -> Unit) {
                 ColorPicker(color) { color = it }
                 if (label != null) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { favorite = !favorite }) {
                     Checkbox(favorite, { favorite = it })
-                    Text("Show in favorites")
+                    Text("Show in favourites")
                 }
             }
         },

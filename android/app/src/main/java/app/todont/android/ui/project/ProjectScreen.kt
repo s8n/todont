@@ -164,6 +164,7 @@ fun ProjectScreen(projectId: String, s: Snapshot, today: String) {
                         line.task, s, today,
                         modifier = Modifier
                             .then(if (dragging) Modifier.shadow(6.dp, RoundedCornerShape(10.dp)) else Modifier),
+                        surface = if (dragging) extra.raised else androidx.compose.ui.graphics.Color.Transparent,
                         depth = line.depth,
                         collapsed = line.collapsed,
                         dragModifier = Modifier.longPressDraggableHandle(
@@ -236,12 +237,13 @@ fun EmptyState(title: String, hint: String) {
 @Composable
 private fun AddTaskRow(onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 23.dp, top = 10.dp, bottom = 10.dp),
+        // The plus sits under the checkboxes and the words under the task titles.
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 17.dp, top = 9.dp, bottom = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Outlined.Add, null, Modifier.size(18.dp), tint = extra.accentText)
-        Spacer(Modifier.width(14.dp))
-        Text("Add task", style = MaterialTheme.typography.bodyMedium, color = extra.muted)
+        Spacer(Modifier.width(11.dp))
+        Text("Add task", style = MaterialTheme.typography.bodyLarge, color = extra.muted)
     }
 }
 
@@ -267,17 +269,18 @@ private fun SectionHeader(section: Section, count: Int) {
     val ui = LocalUi.current
     var menu by remember { mutableStateOf(false) }
     val toggle = { ui.edit { ui.app.actions.updateSection(section.id) { put("collapsed", !section.collapsed) } } }
+    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(top = 16.dp)) {
     Row(
-        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)
+        Modifier.fillMaxWidth()
             .clickable(onClickLabel = if (section.collapsed) "Expand section" else "Collapse section", onClick = toggle)
-            .padding(start = 20.dp, top = 12.dp, bottom = 2.dp),
+            .padding(start = 16.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Name and count take what is left of the row, so the buttons sit at its right end.
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
             Text(section.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             Spacer(Modifier.width(8.dp))
-            Text("$count", style = MaterialTheme.typography.bodySmall, color = extra.muted)
+            Text("$count", style = MaterialTheme.typography.bodyMedium, color = extra.muted)
         }
         IconButton(toggle, Modifier.size(40.dp)) {
             Icon(if (section.collapsed) Icons.Outlined.ChevronRight else Icons.Outlined.ExpandMore, null, Modifier.size(20.dp), tint = extra.muted)
@@ -286,6 +289,9 @@ private fun SectionHeader(section: Section, count: Int) {
             IconButton({ menu = true }, Modifier.size(40.dp)) { Icon(Icons.Outlined.MoreVert, "Section actions", Modifier.size(18.dp), tint = extra.muted) }
             SectionMenu(section, menu) { menu = false }
         }
+    }
+    // The rule under a section's name, as on the web.
+    HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outline)
     }
 }
 
@@ -298,10 +304,11 @@ private fun BoardCard(task: Task, s: Snapshot, today: String) {
     val ui = LocalUi.current
     val selected = task.id in ui.selection
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 3.dp)
-            .clip(MaterialTheme.shapes.medium)
-            .background(extra.raised)
-            .background(if (selected) extra.accent.copy(alpha = 0.18f) else androidx.compose.ui.graphics.Color.Transparent)
+        Modifier.fillMaxWidth().padding(vertical = 4.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .border(1.dp, extra.lineSoft, RoundedCornerShape(10.dp))
+            .background(if (selected) extra.accent.copy(alpha = 0.14f) else androidx.compose.ui.graphics.Color.Transparent)
             .combinedClickable(
                 onClick = { if (ui.selecting) ui.toggleSelect(task.id) else ui.openTask = task.id },
                 onLongClick = { ui.toggleSelect(task.id) },
@@ -309,15 +316,15 @@ private fun BoardCard(task: Task, s: Snapshot, today: String) {
             ),
     ) {
         TaskCheckbox(task.completedAt != null, task.priority, { ui.toggleComplete(task) })
-        Column(Modifier.weight(1f).padding(top = 10.dp, bottom = 10.dp, end = 12.dp)) {
+        Column(Modifier.weight(1f).padding(top = 9.dp, bottom = 10.dp, end = 12.dp)) {
             StruckTitle(task.title, task.completedAt != null, MaterialTheme.typography.bodyLarge)
             if (task.description.isNotBlank()) {
                 Text(
                     inlineMarkdown(task.description.lineSequence().first { it.isNotBlank() }, clickableLinks = false),
-                    style = MaterialTheme.typography.bodySmall, color = extra.muted, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodyMedium, color = extra.muted, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
             }
-            TaskMeta(task, s, today, showProject = false, Modifier.padding(top = 3.dp))
+            TaskMeta(task, s, today, showProject = false, Modifier.padding(top = 2.dp))
         }
     }
 }
@@ -350,7 +357,7 @@ private fun BoardView(project: Project, s: Snapshot, today: String, showComplete
                 state = rowState,
                 flingBehavior = rememberSnapFlingBehavior(rowState, SnapPosition.Start),
                 // Room at the end so the last column can snap to the left edge like the others.
-                contentPadding = PaddingValues(start = 8.dp, end = maxOf(8.dp, maxWidth - columnWidth - 8.dp)),
+                contentPadding = PaddingValues(start = 10.dp, end = maxOf(10.dp, maxWidth - columnWidth - 10.dp)),
             ) {
                 items(columns, key = { it?.id ?: "none" }) { sec ->
                     val tasks = remember(s, sec?.id, showCompleted, lingering) {
@@ -359,33 +366,33 @@ private fun BoardView(project: Project, s: Snapshot, today: String, showComplete
                     }
                     var menu by remember { mutableStateOf(false) }
                     Column(
-                        Modifier.width(columnWidth).fillMaxHeight().padding(horizontal = 4.dp, vertical = 4.dp)
-                            .clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainer),
+                        Modifier.width(columnWidth).fillMaxHeight().padding(horizontal = 6.dp),
                     ) {
-                        Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().padding(start = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                                 Text(sec?.name ?: "No section", style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                                 Spacer(Modifier.width(8.dp))
-                                Text("${tasks.count { it.completedAt == null }}", style = MaterialTheme.typography.bodySmall, color = extra.muted)
+                                Text("${tasks.count { it.completedAt == null }}", style = MaterialTheme.typography.bodyMedium, color = extra.muted)
                             }
                             if (sec != null) Box {
                                 IconButton({ menu = true }, Modifier.size(44.dp)) { Icon(Icons.Outlined.MoreVert, "Section actions", Modifier.size(18.dp), tint = extra.muted) }
                                 SectionMenu(sec, menu) { menu = false }
                             } else Spacer(Modifier.size(44.dp))
                         }
-                        LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = 4.dp)) {
+                        // A short column keeps "Add task" right under its cards; a long one scrolls and pins it at the foot.
+                        LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth(), contentPadding = PaddingValues(bottom = 4.dp)) {
                             items(tasks, key = { it.id }) { t -> BoardCard(t, s, today) }
                         }
                         Row(
-                            Modifier.fillMaxWidth().padding(8.dp).clip(MaterialTheme.shapes.medium)
-                                .border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.medium)
+                            Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp).clip(RoundedCornerShape(10.dp))
+                                .background(extra.raised)
                                 .clickable { ui.sheet = Sheet.QuickAdd(project.id, sec?.id) }
-                                .padding(vertical = 12.dp),
+                                .padding(vertical = 11.dp),
                             horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Icon(Icons.Outlined.Add, null, Modifier.size(18.dp), tint = extra.accentText)
                             Spacer(Modifier.width(8.dp))
-                            Text("Add task", style = MaterialTheme.typography.labelLarge)
+                            Text("Add task", style = MaterialTheme.typography.bodyLarge)
                         }
                     }
                 }
@@ -440,7 +447,7 @@ fun ProjectActions(project: Project, s: Snapshot) {
             HorizontalDivider()
             if (!project.isInbox) {
                 item("Edit project") { ui.sheet = Sheet.EditProject(project.id) }
-                item(if (member?.favorite == true) "Remove from favorites" else "Add to favorites") {
+                item(if (member?.favorite == true) "Remove from favourites" else "Add to favourites") {
                     ui.edit { ui.app.actions.updateMembership(project.id) { put("favorite", member?.favorite != true) } }
                 }
             }

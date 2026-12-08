@@ -235,11 +235,29 @@ private fun CommentRow(c: Comment, s: Snapshot, today: String) {
     }
 }
 
+/** A field as the web app shows it: a quiet label, then the value, which is muted while unset. */
+@Composable
+private fun FieldRow(label: String, value: String, unset: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp).heightIn(min = 40.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, Modifier.width(100.dp), style = MaterialTheme.typography.bodyMedium, color = extra.muted)
+        Text(
+            value, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge,
+            color = if (unset) extra.muted else MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
 @Composable
 private fun SectionLabel(text: String, action: (@Composable () -> Unit)? = null) {
-    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 14.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(text, style = MaterialTheme.typography.titleSmall, color = extra.muted, modifier = Modifier.weight(1f))
-        action?.invoke()
+    Column(Modifier.fillMaxWidth().padding(top = 16.dp)) {
+        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp).heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            action?.invoke()
+        }
+        HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outline)
     }
 }
 
@@ -248,7 +266,7 @@ private fun SectionLabel(text: String, action: (@Composable () -> Unit)? = null)
 private fun Subtree(task: Task, s: Snapshot, today: String, depth: Int, modifier: Modifier = Modifier, dragModifier: Modifier? = null) {
     val kids = s.children[task.id].orEmpty()
     Column(modifier) {
-        TaskRow(task, s, today, depth = depth, collapsed = if (kids.isEmpty()) null else task.collapsed, dragModifier = dragModifier, surface = extra.raised)
+        TaskRow(task, s, today, depth = depth, collapsed = if (kids.isEmpty()) null else task.collapsed, dragModifier = dragModifier)
         if (!task.collapsed) for (k in kids) key(k.id) { Subtree(k, s, today, depth + 1) }
     }
 }
@@ -308,9 +326,10 @@ fun TaskDetailSheet(taskId: String, s: Snapshot, today: String) {
                     Text(inlineMarkdown(parent.title, clickableLinks = false), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(end = 16.dp), verticalAlignment = Alignment.Top) {
+            // 10dp in, so the box itself lines up with the fields below it.
+            Row(Modifier.fillMaxWidth().padding(start = 10.dp, end = 16.dp), verticalAlignment = Alignment.Top) {
                 TaskCheckbox(task.completedAt != null, task.priority, { ui.toggleComplete(task) })
-                Column(Modifier.weight(1f).padding(top = 8.dp)) {
+                Column(Modifier.weight(1f).padding(top = 7.dp)) {
                     key(taskId) {
                         EditableMarkdown(task.title, "Task name", MaterialTheme.typography.titleLarge, singleLine = true, done = task.completedAt != null) { v ->
                             if (v.isNotBlank()) ui.edit { actions.update(taskId) { put("title", v.trim()) } }
@@ -324,13 +343,14 @@ fun TaskDetailSheet(taskId: String, s: Snapshot, today: String) {
             }
             Spacer(Modifier.height(8.dp))
 
-            SettingRow("Date", describeDue(DueChoice(task.dueDate, task.dueTime, task.recurrence), today)) { ui.sheet = Sheet.Date(setOf(taskId)) }
-            SettingRow("Priority", "p${task.priority}") { ui.sheet = Sheet.Priority(setOf(taskId)) }
-            SettingRow("Labels", if (task.labels.isEmpty()) "None" else task.labels.joinToString(" ") { "@$it" }) { dialog = "labels" }
-            SettingRow("Deadline", task.deadline?.let { formatDue(it, today) } ?: "None") { dialog = "deadline" }
-            SettingRow("Duration", task.durationMin?.let { durationLabel(it) } ?: "None") { dialog = "duration" }
-            if (shared) SettingRow("Assignee", task.assigneeId?.let { s.user(it)?.name } ?: "Nobody") { dialog = "assignee" }
-            SettingRow("Parent task", parent?.let { app.todont.android.logic.plainText(it.title) } ?: "None") { dialog = "parent" }
+            Spacer(Modifier.height(8.dp))
+            FieldRow("Date", if (task.dueDate == null) "No date" else describeDue(DueChoice(task.dueDate, task.dueTime, task.recurrence), today), unset = task.dueDate == null) { ui.sheet = Sheet.Date(setOf(taskId)) }
+            FieldRow("Deadline", task.deadline?.let { formatDue(it, today) } ?: "None", unset = task.deadline == null) { dialog = "deadline" }
+            FieldRow("Priority", "Priority ${task.priority}", unset = task.priority == 4) { ui.sheet = Sheet.Priority(setOf(taskId)) }
+            FieldRow("Labels", if (task.labels.isEmpty()) "None" else task.labels.joinToString(", "), unset = task.labels.isEmpty()) { dialog = "labels" }
+            FieldRow("Duration", task.durationMin?.let { durationLabel(it) } ?: "None", unset = task.durationMin == null) { dialog = "duration" }
+            if (shared) FieldRow("Assignee", task.assigneeId?.let { s.user(it)?.name } ?: "Nobody", unset = task.assigneeId == null) { dialog = "assignee" }
+            FieldRow("Parent task", parent?.let { app.todont.android.logic.plainText(it.title) } ?: "None", unset = parent == null) { dialog = "parent" }
 
             SectionLabel("Reminders") { IconButton({ dialog = "reminder" }, Modifier.size(40.dp)) { Icon(Icons.Outlined.Add, "Add reminder", tint = extra.muted) } }
             val reminders = s.reminders(taskId)

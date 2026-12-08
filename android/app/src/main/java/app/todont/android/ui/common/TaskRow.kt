@@ -53,6 +53,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -73,11 +74,11 @@ import app.todont.android.ui.theme.extra
 import app.todont.android.ui.theme.projectColor
 
 /** How far one level of subtasks is indented: a checkbox plus its gap, so a subtask's box starts under its parent's title. */
-val LEVEL_INDENT = 36.dp
+val LEVEL_INDENT = 30.dp
 
 /**
- * The rounded-square checkbox, coloured by priority. The box is drawn 12dp in
- * and 24dp wide inside a 48dp touch target, so the text beside it starts
+ * The rounded-square checkbox, coloured by priority. The box is drawn 10dp in
+ * and 20dp wide inside a 40dp touch target, so the text beside it starts
  * exactly one [LEVEL_INDENT] after the box does.
  */
 @Composable
@@ -85,21 +86,21 @@ fun TaskCheckbox(done: Boolean, priority: Int, onClick: () -> Unit, modifier: Mo
     val color = if (done) extra.muted else extra.priority(priority)
     Box(
         modifier
-            .size(width = 48.dp, height = 44.dp)
+            .size(40.dp)
             .clip(RoundedCornerShape(10.dp))
             .clickable(role = Role.Checkbox, onClickLabel = if (done) "Mark as not done" else "Complete", onClick = onClick),
         contentAlignment = Alignment.CenterStart,
     ) {
         Box(
             Modifier
-                .padding(start = 12.dp)
-                .size(24.dp)
-                .clip(RoundedCornerShape(7.dp))
+                .padding(start = 10.dp)
+                .size(20.dp)
+                .clip(RoundedCornerShape(6.dp))
                 .background(if (done) color else if (priority < 4) color.copy(alpha = 0.14f) else Color.Transparent)
-                .border(2.dp, color, RoundedCornerShape(7.dp)),
+                .border(2.dp, color, RoundedCornerShape(6.dp)),
             contentAlignment = Alignment.Center,
         ) {
-            if (done) Icon(Icons.Outlined.Check, null, Modifier.size(17.dp), tint = MaterialTheme.colorScheme.background)
+            if (done) Icon(Icons.Outlined.Check, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.background)
         }
     }
 }
@@ -143,7 +144,7 @@ fun MetaItem(icon: ImageVector?, text: String, color: Color = extra.muted) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) {
             Icon(icon, null, Modifier.size(13.dp), tint = color)
-            Spacer(Modifier.width(3.dp))
+            Spacer(Modifier.width(4.dp))
         }
         Text(text, style = MaterialTheme.typography.bodySmall, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
@@ -166,7 +167,7 @@ fun TaskMeta(task: Task, s: Snapshot, today: String, showProject: Boolean, modif
     val assignee = task.assigneeId?.let { s.user(it) }
     val project = if (showProject) s.project(task.projectId) else null
     if (task.dueDate == null && task.deadline == null && task.labels.isEmpty() && kids.isEmpty() && comments == 0 && assignee == null && project == null) return
-    FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         if (kids.isNotEmpty()) MetaItem(Icons.Outlined.AccountTree, "${kids.count { it.completedAt != null }}/${kids.size}")
         task.dueDate?.let {
             MetaItem(if (task.recurrence != null) Icons.Outlined.Repeat else Icons.Outlined.CalendarToday, formatDue(it, today, task.dueTime), dueColor(task, today))
@@ -227,8 +228,7 @@ fun TaskMenu(task: Task, s: Snapshot, expanded: Boolean, onDismiss: () -> Unit) 
 }
 
 /**
- * One task in a list: a full-width rounded surface a shade lighter than the
- * background, with a hairline gap to the next row.
+ * One task in a list: a flat row with a hairline under it, as in the web app.
  *
  * Subtasks are indented so their checkbox starts under the parent's title.
  * A task with subtasks has its collapse chevron at the right end; a task
@@ -251,8 +251,8 @@ fun TaskRow(
     /** Non-null for a task with subtasks in a tree: whether they are folded away. */
     collapsed: Boolean? = null,
     dragModifier: Modifier? = null,
-    /** The row's own background; a sheet passes a lighter one so rows still stand out from it. */
-    surface: Color = MaterialTheme.colorScheme.surfaceContainer,
+    /** Set while the row is being dragged, when it needs a background of its own to float over the list. */
+    surface: Color = Color.Transparent,
 ) {
     val ui = LocalUi.current
     val selected = task.id in ui.selection
@@ -264,33 +264,37 @@ fun TaskRow(
     } else {
         Modifier.combinedClickable(onClick = { ui.openTask = task.id }, onLongClick = { ui.toggleSelect(task.id) }, onLongClickLabel = "Select")
     }
-    val shape = RoundedCornerShape(10.dp)
+    val indent = LEVEL_INDENT * depth
+    val hairline = extra.lineSoft
     Row(
         modifier
             .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 0.5.dp)
-            .clip(shape)
             .background(surface)
-            .background(if (selected) extra.accent.copy(alpha = 0.18f) else Color.Transparent)
+            .background(if (selected) extra.accent.copy(alpha = 0.14f) else Color.Transparent)
             .then(press)
-            .padding(start = LEVEL_INDENT * depth),
+            // The hairline starts under the checkbox and stops at the page margin.
+            .drawBehind {
+                val y = size.height - 0.5.dp.toPx()
+                drawLine(hairline, Offset((16.dp + indent).toPx(), y), Offset(size.width - 16.dp.toPx(), y), strokeWidth = 1.dp.toPx())
+            }
+            .padding(start = 6.dp + indent, end = 6.dp),
         verticalAlignment = Alignment.Top,
     ) {
         TaskCheckbox(done, task.priority, { ui.toggleComplete(task) })
-        Column(Modifier.weight(1f).padding(top = 10.dp, bottom = 10.dp, end = if (collapsed == null) 12.dp else 0.dp)) {
+        Column(Modifier.weight(1f).padding(top = 9.dp, bottom = 10.dp, end = if (collapsed == null) 10.dp else 0.dp)) {
             StruckTitle(task.title, done, MaterialTheme.typography.bodyLarge)
             if (task.description.isNotBlank()) {
                 Text(
                     inlineMarkdown(task.description.lineSequence().first { it.isNotBlank() }, clickableLinks = false),
-                    style = MaterialTheme.typography.bodySmall, color = extra.muted, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodyMedium, color = extra.muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 1.dp),
                 )
             }
-            TaskMeta(task, s, today, showProject, Modifier.padding(top = 3.dp))
+            TaskMeta(task, s, today, showProject, Modifier.padding(top = 2.dp))
         }
         if (collapsed != null) {
             Box(
-                Modifier.size(44.dp).clip(CircleShape).clickable(onClickLabel = if (collapsed) "Show subtasks" else "Hide subtasks") {
+                Modifier.size(40.dp).clip(CircleShape).clickable(onClickLabel = if (collapsed) "Show subtasks" else "Hide subtasks") {
                     ui.edit { ui.app.actions.update(task.id) { put("collapsed", kotlinx.serialization.json.JsonPrimitive(!collapsed)) } }
                 },
                 contentAlignment = Alignment.Center,
@@ -303,17 +307,20 @@ fun TaskRow(
 
 @Composable
 fun GroupHeader(title: String, modifier: Modifier = Modifier, count: Int? = null, action: (@Composable () -> Unit)? = null) {
-    Row(
-        // Every header is as tall as one that carries a button, so groups are evenly spaced.
-        modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp).heightIn(min = 48.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
-        if (count != null) {
-            Spacer(Modifier.width(8.dp))
-            Text("$count", style = MaterialTheme.typography.bodySmall, color = extra.muted)
+    Column(modifier.fillMaxWidth().padding(top = 14.dp)) {
+        Row(
+            // Every header is as tall as one that carries a button, so groups are evenly spaced.
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp).heightIn(min = 40.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+            if (count != null) {
+                Spacer(Modifier.width(8.dp))
+                Text("$count", style = MaterialTheme.typography.bodyMedium, color = extra.muted)
+            }
+            Spacer(Modifier.weight(1f))
+            action?.invoke()
         }
-        Spacer(Modifier.weight(1f))
-        action?.invoke()
+        HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outline)
     }
 }

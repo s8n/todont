@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -81,6 +82,7 @@ import app.todont.android.ui.theme.projectColor
 fun AccentButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     Button(
         onClick, modifier, enabled = enabled,
+        shape = RoundedCornerShape(8.dp),
         colors = ButtonDefaults.buttonColors(containerColor = extra.accent, contentColor = extra.onAccent),
     ) { Text(text) }
 }
@@ -250,17 +252,18 @@ fun DayPickerDialog(initial: String, onDismiss: () -> Unit, onPick: (String) -> 
 
 @Composable
 fun Pill(text: String, selected: Boolean = false, color: Color? = null, onClick: () -> Unit) {
-    val border = if (selected) extra.accentText else MaterialTheme.colorScheme.outline
+    // The web app's chip: a thin outline, and when set, full-strength text on a slightly raised fill.
+    val shape = RoundedCornerShape(7.dp)
     Box(
         Modifier
             .padding(vertical = 4.dp)
-            .clip(MaterialTheme.shapes.small)
-            .background(if (selected) extra.accent.copy(alpha = 0.16f) else Color.Transparent)
-            .border(1.dp, border, MaterialTheme.shapes.small)
+            .clip(shape)
+            .background(if (selected) extra.raised else Color.Transparent)
+            .border(1.dp, if (selected) extra.muted else MaterialTheme.colorScheme.outline, shape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 7.dp),
+            .padding(horizontal = 11.dp, vertical = 6.dp),
     ) {
-        Text(text, style = MaterialTheme.typography.labelLarge, color = color ?: MaterialTheme.colorScheme.onSurface, maxLines = 1)
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = color ?: if (selected) MaterialTheme.colorScheme.onSurface else extra.muted, maxLines = 1)
     }
 }
 

@@ -180,7 +180,9 @@ fun MainScreen(app: App, openTaskRequest: String?, onTaskRequestHandled: () -> U
                             else -> {}
                         }
                     },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+                    // As tall as the web app's phone header, with its quieter action icons.
+                    expandedHeight = 56.dp,
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background, actionIconContentColor = extra.muted),
                 )
             },
             bottomBar = {
@@ -279,7 +281,7 @@ private fun titleOf(screen: Screen, s: Snapshot): String = when (screen) {
     Screen.Upcoming -> "Upcoming"
     Screen.Search -> "Search"
     Screen.Browse -> s.me?.name ?: "Browse"
-    Screen.Filters -> "Filters & labels"
+    Screen.Filters -> "Filters & Labels"
     Screen.Settings -> "Settings"
     Screen.Projects -> "Projects"
     is Screen.Project -> s.project(screen.id)?.name ?: ""

@@ -43,6 +43,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.shape.RoundedCornerShape
 import app.todont.android.data.Snapshot
 import app.todont.android.ui.main.LocalUi
 import app.todont.android.ui.main.Screen
@@ -54,7 +56,7 @@ import app.todont.android.ui.theme.projectColor
 @Composable
 private fun Group(content: @Composable () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = 12.dp).clip(MaterialTheme.shapes.large)
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(14.dp))
             .background(MaterialTheme.colorScheme.surfaceContainer),
     ) { content() }
 }
@@ -71,14 +73,14 @@ private fun BrowseRow(
 ) {
     Column {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClick = onClick).padding(horizontal = 16.dp),
+            Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable(onClick = onClick).padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(icon, null, Modifier.size(22.dp), tint = tint)
-            Spacer(Modifier.width(16.dp))
+            Icon(icon, null, Modifier.size(20.dp), tint = tint)
+            Spacer(Modifier.width(14.dp))
             // Name and the shared mark share what the count leaves over; the mark follows the name directly.
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                Text(label, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                Text(label, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 if (shared) {
                     Spacer(Modifier.width(8.dp))
                     Icon(Icons.Outlined.Group, "Shared", Modifier.size(16.dp), tint = extra.muted)
@@ -89,17 +91,17 @@ private fun BrowseRow(
                 Text("$count", style = MaterialTheme.typography.bodyMedium, color = extra.muted)
             }
         }
-        if (divider) HorizontalDivider(Modifier.padding(start = 54.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
+        if (divider) HorizontalDivider(Modifier.padding(start = 48.dp), color = extra.lineSoft)
     }
 }
 
 @Composable
 private fun GroupTitle(text: String, open: Boolean, onToggle: () -> Unit, actions: @Composable () -> Unit = {}) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClickLabel = if (open) "Collapse" else "Expand", onClick = onToggle).padding(start = 24.dp, end = 12.dp, top = 12.dp, bottom = 2.dp),
+        Modifier.fillMaxWidth().clickable(onClickLabel = if (open) "Collapse" else "Expand", onClick = onToggle).padding(start = 20.dp, end = 12.dp, top = 14.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+        Text(text, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp))
         actions()
         Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
             Icon(if (open) Icons.Outlined.ExpandMore else Icons.Outlined.ChevronRight, null, Modifier.size(20.dp), tint = extra.muted)
@@ -124,12 +126,12 @@ fun BrowseScreen(s: Snapshot) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(PaddingValues(top = 4.dp, bottom = 96.dp))) {
         Group {
             BrowseRow(Icons.Outlined.Search, extra.muted, "Search", { ui.go(Screen.Search) })
-            BrowseRow(Icons.Outlined.FilterList, extra.muted, "Filters & labels", { ui.go(Screen.Filters) })
+            BrowseRow(Icons.Outlined.FilterList, extra.muted, "Filters & Labels", { ui.go(Screen.Filters) })
             BrowseRow(Icons.Outlined.History, extra.muted, "Activity", { ui.go(Screen.Activity(null)) }, divider = false)
         }
 
         if (favProjects.isNotEmpty() || favFilters.isNotEmpty() || favLabels.isNotEmpty()) {
-            GroupTitle("Favorites", favoritesOpen, { favoritesOpen = !favoritesOpen })
+            GroupTitle("Favourites", favoritesOpen, { favoritesOpen = !favoritesOpen })
             if (favoritesOpen) Group {
                 val total = favProjects.size + favFilters.size + favLabels.size
                 var i = 0

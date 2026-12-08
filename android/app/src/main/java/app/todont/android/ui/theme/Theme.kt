@@ -29,6 +29,8 @@ import app.todont.android.R
 data class TodontColors(
     val dark: Boolean,
     val raised: Color,
+    /** Hairline between rows; fainter than the outline used under section headers. */
+    val lineSoft: Color,
     val muted: Color,
     /** Lamp yellow as a fill, with [onAccent] on top. */
     val accent: Color,
@@ -50,15 +52,15 @@ private val Accent = Color(0xFFF4C14F)
 private val OnAccent = Color(0xFF2A2206)
 
 private val DarkExtra = TodontColors(
-    dark = true, raised = Color(0xFF2F2B3C), muted = Color(0xFF9D97AE), accent = Accent, onAccent = OnAccent,
+    dark = true, raised = Color(0xFF2F2B3C), lineSoft = Color(0xFF2C2938), muted = Color(0xFF9D97AE), accent = Accent, onAccent = OnAccent,
     accentText = Accent, link = Color(0xFFA9B8FF), danger = Color(0xFFFF6B6B), done = Color(0xFF7FD1AE),
-    p1 = Color(0xFFFF6B6B), p2 = Color(0xFFF59E42), p3 = Color(0xFF6EA8FE), p4 = Color(0xFF6F6A82),
+    p1 = Color(0xFFFF6B6B), p2 = Color(0xFFF59E42), p3 = Color(0xFF6EA8FE), p4 = Color(0xFF7D7890),
 )
 
 private val LightExtra = TodontColors(
-    dark = false, raised = Color(0xFFEFECF6), muted = Color(0xFF6C6680), accent = Accent, onAccent = OnAccent,
-    accentText = Color(0xFF7A5A00), link = Color(0xFF4353C9), danger = Color(0xFFC93A3A), done = Color(0xFF2E8B67),
-    p1 = Color(0xFFFF6B6B), p2 = Color(0xFFF59E42), p3 = Color(0xFF6EA8FE), p4 = Color(0xFFA09BB0),
+    dark = false, raised = Color(0xFFEFECF6), lineSoft = Color(0xFFEBE8F2), muted = Color(0xFF6C6680), accent = Accent, onAccent = OnAccent,
+    accentText = Color(0xFF7A5A00), link = Color(0xFF4353C9), danger = Color(0xFFC9302C), done = Color(0xFF2F8F68),
+    p1 = Color(0xFFD63A3A), p2 = Color(0xFFC9720A), p3 = Color(0xFF2F6FD6), p4 = Color(0xFF9A95AA),
 )
 
 private val DarkScheme: ColorScheme = darkColorScheme(
@@ -109,15 +111,17 @@ private fun face(weight: Int, italic: Boolean = false) = Font(
 /** Atkinson Hyperlegible Next, bundled as a variable font (SIL OFL). */
 val Atkinson = FontFamily(face(400), face(500), face(600), face(700), face(400, true), face(600, true), face(700, true))
 
-private fun style(size: Int, line: Int, weight: Int = 400) =
+private fun style(size: Double, line: Int, weight: Int = 400) =
     TextStyle(fontFamily = Atkinson, fontSize = size.sp, lineHeight = line.sp, fontWeight = FontWeight(weight))
 
+// The same sizes as the web app's phone layout: 15 for task text, 13.5 for
+// secondary text, 12.5 for the line of dates and labels under a title.
 private val Type = Typography(
-    displayLarge = style(40, 48, 700), displayMedium = style(34, 42, 700), displaySmall = style(28, 36, 700),
-    headlineLarge = style(26, 34, 700), headlineMedium = style(22, 30, 700), headlineSmall = style(20, 28, 700),
-    titleLarge = style(20, 28, 700), titleMedium = style(16, 24, 600), titleSmall = style(14, 20, 600),
-    bodyLarge = style(16, 24), bodyMedium = style(14, 20), bodySmall = style(12, 16),
-    labelLarge = style(14, 20, 600), labelMedium = style(12, 16, 500), labelSmall = style(11, 16, 500),
+    displayLarge = style(40.0, 48, 700), displayMedium = style(34.0, 42, 700), displaySmall = style(28.0, 36, 700),
+    headlineLarge = style(26.0, 34, 700), headlineMedium = style(22.0, 30, 700), headlineSmall = style(20.0, 26, 700),
+    titleLarge = style(20.0, 26, 700), titleMedium = style(15.0, 22, 700), titleSmall = style(15.0, 22, 700),
+    bodyLarge = style(15.0, 22), bodyMedium = style(13.5, 19), bodySmall = style(12.5, 17),
+    labelLarge = style(14.0, 20, 600), labelMedium = style(12.5, 16, 500), labelSmall = style(11.0, 16, 500),
 )
 
 private val Forms = Shapes(
