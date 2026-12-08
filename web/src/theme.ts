@@ -1,4 +1,4 @@
-import { ACCENTS, onColor } from '@todont/shared';
+import { ACCENTS, darkPalette, onColor } from '@todont/shared';
 
 const KEY = 'todont.look';
 
@@ -16,6 +16,10 @@ export function applyTheme(theme: string | undefined, accent?: string, animation
   const fill = ACCENTS[accent ?? ''] ?? ACCENTS.lamp!;
   root.style.setProperty('--accent', fill);
   root.style.setProperty('--on-accent', onColor(fill));
+  // Dark surfaces take the accent's hue; the stylesheet uses these in the dark and black themes only.
+  const dark = darkPalette(fill), black = darkPalette(fill, true);
+  for (const [k, v] of Object.entries(dark)) root.style.setProperty(`--dk-${k}`, v);
+  for (const [k, v] of Object.entries(black)) root.style.setProperty(`--bk-${k}`, v);
   // The tab icon is drawn in the accent too. (An installed app keeps the icon
   // it was installed with; the browser reads that one from the manifest.)
   const icon =
@@ -30,8 +34,8 @@ export function applyTheme(theme: string | undefined, accent?: string, animation
   } catch {
     // private browsing: the look still applies for this visit
   }
-  const dark = t ? t !== 'light' : matchMedia('(prefers-color-scheme: dark)').matches;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t === 'amoled' ? '#000000' : dark ? '#1c1a24' : '#f7f5fb');
+  const isDark = t ? t !== 'light' : matchMedia('(prefers-color-scheme: dark)').matches;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t === 'amoled' ? '#000000' : isDark ? dark.bg : '#f7f5fb');
 }
 
 export function initTheme(): void {

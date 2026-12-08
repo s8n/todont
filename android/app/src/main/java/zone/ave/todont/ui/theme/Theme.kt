@@ -16,6 +16,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -111,6 +112,40 @@ private val LightScheme: ColorScheme = lightColorScheme(
     scrim = Color(0xFF000000),
 )
 
+/** The dark or black theme's surfaces in the accent's hue, as `darkPalette` in model.ts computes them. */
+data class DarkPalette(val bg: Color, val surface: Color, val raised: Color, val line: Color, val lineSoft: Color, val muted: Color, val p4: Color)
+
+fun darkPalette(accent: Color, black: Boolean = false): DarkPalette {
+    // Work from the 8-bit value, as the web does from the hex string, so both give the same colors.
+    val argb = accent.toArgb()
+    val r = ((argb shr 16) and 255) / 255.0
+    val g = ((argb shr 8) and 255) / 255.0
+    val b = (argb and 255) / 255.0
+    val max = maxOf(r, g, b)
+    val min = minOf(r, g, b)
+    val l = (max + min) / 2
+    val d = max - min
+    val sat = if (d == 0.0) 0.0 else d / (1 - kotlin.math.abs(2 * l - 1))
+    var h = 0.0
+    if (d != 0.0) h = when (max) { r -> ((g - b) / d) % 6; g -> (b - r) / d + 2; else -> (r - g) / d + 4 }
+    h = (h * 60 + 360) % 360
+    val tint = minOf(sat, 1.0) * 0.2
+    fun hsl(sa: Double, light: Double): Color {
+        val c = (1 - kotlin.math.abs(2 * light - 1)) * sa
+        val x = c * (1 - kotlin.math.abs((h / 60) % 2 - 1))
+        val m = light - c / 2
+        val (r1, g1, b1) = when {
+            h < 60 -> Triple(c, x, 0.0); h < 120 -> Triple(x, c, 0.0); h < 180 -> Triple(0.0, c, x)
+            h < 240 -> Triple(0.0, x, c); h < 300 -> Triple(x, 0.0, c); else -> Triple(c, 0.0, x)
+        }
+        fun ch(v: Double) = Math.round((v + m) * 255).toInt()
+        return Color(ch(r1), ch(g1), ch(b1))
+    }
+    val t = if (black) tint * 0.8 else tint
+    val ls = if (black) listOf(0.0, 0.05, 0.105, 0.17, 0.095) else listOf(0.12, 0.158, 0.198, 0.25, 0.19)
+    return DarkPalette(hsl(t, ls[0]), hsl(t, ls[1]), hsl(t, ls[2]), hsl(t, ls[3]), hsl(t, ls[4]), hsl(tint * 0.7, 0.64), hsl(tint * 0.6, 0.52))
+}
+
 /** The fill of an accent by its synced name; an unknown name is the default. */
 fun accentColor(name: String?): Color = Color(0xFF000000 or (ACCENTS[name] ?: ACCENTS.getValue("lamp")).toLong())
 
@@ -189,10 +224,24 @@ fun TodontTheme(theme: String = "system", accent: String = "lamp", animations: B
         val on = onColor(fill)
         // On a light page the fill itself is too pale to read as text; the default keeps the web's hand-picked ink.
         val ink = if (dark) fill else if (fill == Lamp) LightExtra.accentText else accentInk(fill, baseScheme.background)
-        baseExtra.copy(accent = fill, onAccent = on, accentText = ink) to baseScheme.copy(
+        // Dark surfaces take the accent's hue; the light theme keeps its own.
+        val pal = if (dark) darkPalette(fill, black = theme == "amoled") else null
+        val muted = pal?.let { darkPalette(fill).muted }
+        val extraColors = baseExtra.copy(accent = fill, onAccent = on, accentText = ink).let { e ->
+            if (pal == null) e else e.copy(raised = pal.raised, lineSoft = pal.lineSoft, muted = muted!!, p4 = darkPalette(fill).p4)
+        }
+        val schemeColors = baseScheme.copy(
             primary = ink, onPrimary = if (dark) on else Color.White, primaryContainer = fill, onPrimaryContainer = on,
             secondary = ink, onSecondary = if (dark) on else Color.White, inversePrimary = if (dark) accentInk(fill, LightScheme.background) else fill,
-        )
+        ).let { c ->
+            if (pal == null) c else c.copy(
+                background = pal.bg, surface = pal.bg, surfaceContainerLowest = pal.bg,
+                surfaceContainerLow = pal.surface, surfaceContainer = pal.surface,
+                surfaceVariant = pal.raised, surfaceContainerHigh = pal.raised, surfaceContainerHighest = pal.raised,
+                secondaryContainer = pal.line, onSurfaceVariant = muted!!, outline = pal.line, outlineVariant = pal.line,
+            )
+        }
+        extraColors to schemeColors
     }
     CompositionLocalProvider(LocalTodontColors provides colors, LocalMotion provides animations) {
         MaterialTheme(colorScheme = scheme, typography = Type, shapes = Forms, content = content)

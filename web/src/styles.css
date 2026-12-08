@@ -3,13 +3,14 @@
    finished task is animated. */
 
 :root {
-  --bg: #1c1a24;
-  --surface: #25222f;
-  --raised: #2f2b3c;
-  --line: #3a3649;
-  --line-soft: #2c2938;
+  /* The dark surfaces follow the accent's hue (--dk-*, set by theme.ts); these are the fallbacks. */
+  --bg: var(--dk-bg, #1c1a24);
+  --surface: var(--dk-surface, #25222f);
+  --raised: var(--dk-raised, #2f2b3c);
+  --line: var(--dk-line, #3a3649);
+  --line-soft: var(--dk-lineSoft, #2c2938);
   --text: #ece9f2;
-  --muted: #9d97ae;
+  --muted: var(--dk-muted, #9d97ae);
   /* --accent and --on-accent are set from the account's choice (theme.ts). */
   --accent: #f4c14f;
   --on-accent: #2a2206;
@@ -21,7 +22,7 @@
   --p1: #ff6b6b;
   --p2: #f59e42;
   --p3: #6ea8fe;
-  --p4: #7d7890;
+  --p4: var(--dk-p4, #7d7890);
   --shadow: 0 12px 40px rgba(8, 6, 14, 0.55);
   --radius: 10px;
   --font: 'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible', system-ui, sans-serif;
@@ -74,10 +75,10 @@
 /* True black for OLED screens: the dark theme with its surfaces taken down. */
 :root[data-theme='amoled'] {
   --bg: #000000;
-  --surface: #0c0b10;
-  --raised: #18161f;
-  --line: #2a2733;
-  --line-soft: #17151d;
+  --surface: var(--bk-surface, #0c0b10);
+  --raised: var(--bk-raised, #18161f);
+  --line: var(--bk-line, #2a2733);
+  --line-soft: var(--bk-lineSoft, #17151d);
 }
 
 /* Project and label colors */

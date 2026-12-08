@@ -390,6 +390,47 @@ export function onColor(hex: string): string {
   return (l + 0.05) / (INK + 0.05) >= 1.05 / (l + 0.05) ? '#211e2b' : '#ffffff';
 }
 
+export interface DarkPalette {
+  bg: string;
+  surface: string;
+  raised: string;
+  line: string;
+  lineSoft: string;
+  muted: string;
+  p4: string;
+}
+
+/**
+ * The dark (or black, for OLED) theme's surfaces, tinted with the accent's
+ * hue: a vivid accent gives surfaces of about 20% saturation, a grey one
+ * gives neutral grey. Lightness is fixed per role, so contrast is the same for
+ * every accent (muted text on a raised surface is about 5:1). With grape
+ * this is the original violet-slate palette.
+ */
+export function darkPalette(accentHex: string, black = false): DarkPalette {
+  const n = parseInt(accentHex.slice(1), 16);
+  const r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, d = max - min;
+  const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+  let h = 0;
+  if (d !== 0) h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  h = (h * 60 + 360) % 360;
+  const tint = Math.min(s, 1) * 0.2;
+  const hsl = (sat: number, light: number) => {
+    const c = (1 - Math.abs(2 * light - 1)) * sat, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = light - c / 2;
+    const [r1, g1, b1] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+    return '#' + [r1, g1, b1].map((v) => Math.round((v + m) * 255).toString(16).padStart(2, '0')).join('');
+  };
+  const L = black
+    ? { bg: 0, surface: 0.05, raised: 0.105, line: 0.17, lineSoft: 0.095 }
+    : { bg: 0.12, surface: 0.158, raised: 0.198, line: 0.25, lineSoft: 0.19 };
+  const t = black ? tint * 0.8 : tint;
+  return {
+    bg: hsl(t, L.bg), surface: hsl(t, L.surface), raised: hsl(t, L.raised), line: hsl(t, L.line), lineSoft: hsl(t, L.lineSoft),
+    muted: hsl(tint * 0.7, 0.64), p4: hsl(tint * 0.6, 0.52),
+  };
+}
+
 export const PROJECT_COLORS = [
   'berry', 'red', 'orange', 'yellow', 'olive', 'green', 'teal', 'sky',
   'blue', 'grape', 'violet', 'pink', 'salmon', 'charcoal', 'grey', 'taupe',
