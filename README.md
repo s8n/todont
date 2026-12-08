@@ -1,12 +1,12 @@
 # todont
 
-A self-hosted replacement for Todoist. One Cloudflare Worker stores your tasks
-and syncs them between a web app, a native Android app and an MCP server for
-AI assistants. It is built to fit within Cloudflare's free plan.
+A self-hosted to-do app. One Cloudflare Worker stores your tasks and syncs
+them between a web app, a native Android app and an MCP server for AI
+assistants. It is built to fit within Cloudflare's free plan.
 
-It exists because Todoist's phone app cannot copy a task with its subtasks into
-another project, which is how a recipe's ingredients get onto a shopping list.
-Here that is one action on every client: "Duplicate to…" or "Copy subtasks to…".
+A task can be copied, with its subtasks, into another project in one action on
+every client ("Duplicate to…" or "Copy subtasks to…"), which is how a recipe's
+ingredients get onto a shopping list.
 
 ## What it does
 
@@ -18,10 +18,12 @@ Here that is one action on every client: "Duplicate to…" or "Copy subtasks to�
 - Pasted links are replaced by the page's title.
 - Works offline. Changes sync when the connection is back, and appear live on
   other devices and for other members of a shared project.
-- Sharing between accounts on the same instance, with assignees and comments.
+- Sharing between accounts on the same instance, with assignees, comments and
+  notifications you choose per account and per project.
 - Passkey sign-in only: no passwords. Recovery codes and reset links for when
   a device is lost.
-- Import from Todoist; single-file export and import; scheduled backups.
+- Single-file export and import, import of a CSV export from another task
+  app, and scheduled backups.
 - MCP server with OAuth, a REST API with personal tokens, webhooks, a calendar
   feed and email-to-task.
 

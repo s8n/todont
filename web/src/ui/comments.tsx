@@ -4,6 +4,7 @@ import type { Attachment, Comment } from '@todont/shared';
 import { useData, useSession } from '../session';
 import { uploadFile } from '../api';
 import { Markdown } from './markdown';
+import { Avatar } from './Avatar';
 import { toast } from './toasts';
 
 function when(ms: number): string {
@@ -40,7 +41,7 @@ export function CommentList({ comments, onDelete }: { comments: Comment[]; onDel
     <ul className="comments">
       {comments.map((c) => (
         <li key={c.id} className="comment">
-          <span className="avatar">{(d.user(c.userId)?.name ?? '?').slice(0, 1).toUpperCase()}</span>
+          <Avatar userId={c.userId} />
           <div className="comment-body">
             <div className="comment-head">
               <strong>{d.user(c.userId)?.name ?? 'Someone'}</strong>

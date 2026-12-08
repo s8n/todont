@@ -1,6 +1,7 @@
 // What happened, and how much got done.
 
 import { useEffect, useState } from 'react';
+import { Activity } from 'lucide-react';
 import { plainText } from '@todont/shared';
 import type { Data } from '../data';
 import { getStore, useData } from '../session';
@@ -126,6 +127,7 @@ export function ActivityView() {
     <div className="page">
       <header className="page-head">
         <div className="page-title">
+          <Activity size={24} className="page-icon" />
           <h1>{project ? `Activity in ${project.name}` : 'Activity'}</h1>
           <span className="grow" />
           {project && <button className="btn btn-quiet" onClick={() => navigate('/activity')}>Show all projects</button>}

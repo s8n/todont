@@ -14,6 +14,7 @@ import { openDialog, openMenu } from './overlay';
 import { ColorSwatches } from './pickers';
 import { openQuickAdd } from './QuickAdd';
 import { openPalette } from './Palette';
+import { Avatar } from './Avatar';
 
 function NewProject({ close }: { close: () => void }) {
   const [name, setName] = useState('');
@@ -120,23 +121,20 @@ export function Sidebar({ page }: { page?: boolean }) {
           className="user-btn"
           onClick={(e) =>
             openMenu(e.currentTarget, [
-              { label: 'Settings', icon: <Settings size={16} />, onSelect: () => navigate('/settings') },
               { label: 'Activity', icon: <Activity size={16} />, onSelect: () => navigate('/activity') },
               'separator',
               { label: 'Sign out', icon: <LogOut size={16} />, onSelect: () => void signOut() },
             ])
           }
         >
-          <span className="avatar">{me.user.name.slice(0, 1).toUpperCase()}</span>
+          <Avatar userId={me.user.id} />
           <span className="user-name">{me.user.name}</span>
           <ChevronDown size={14} />
         </button>
-        {page && (
-          <>
-            <span className="grow" />
-            <a className="icon-btn" href="/settings" onClick={onLinkClick} aria-label="Settings"><Settings size={20} /></a>
-          </>
-        )}
+        <span className="grow" />
+        <a className={`icon-btn${r.name === 'settings' ? ' is-active' : ''}`} href="/settings" onClick={onLinkClick} aria-label="Settings" title="Settings" aria-current={r.name === 'settings' ? 'page' : undefined}>
+          <Settings size={page ? 20 : 17} />
+        </a>
       </div>
 
       {!page && (
@@ -204,7 +202,7 @@ export function Sidebar({ page }: { page?: boolean }) {
             </SortableContext>
           </DndContext>
         )}
-        {projectsOpen && !projects.length && <p className="nav-empty">No projects yet. Add one with the plus.</p>}
+        {projectsOpen && !projects.length && <p className="nav-empty">No projects yet.</p>}
       </div>
 
       <div className="sidebar-foot">

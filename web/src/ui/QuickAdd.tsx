@@ -23,7 +23,7 @@ export function openQuickAdd(initialText = ''): void {
       <div className="quickadd">
         <TaskEditor place={place} defaults={{ dueDate: dueDate ?? null, labels: labels ?? [] }} initialText={initialText} keepOpen onDone={close} />
         <p className="quickadd-hint">
-          Type it the way you'd say it: <code>tomorrow 5pm</code>, <code>every monday</code>, <code>#project</code>, <code>/section</code>, <code>@label</code>, <code>p1</code>.
+          You can also use shortcuts: <code>tomorrow 5pm</code>, <code>every monday</code>, <code>#project</code>, <code>/section</code>, <code>@label</code>, <code>p1</code>.
         </p>
       </div>
     ),

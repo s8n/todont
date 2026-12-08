@@ -1,25 +1,40 @@
 import { useEffect, useRef, useState } from 'react';
-import { Copy, KeyRound, Trash2 } from 'lucide-react';
-import { ApiError, api, get, post } from '../api';
+import { ArrowDownUp, Bell, Copy, Settings as SettingsIcon, Keyboard, KeyRound, Plug, Server, SlidersHorizontal, Trash2, UserRound, Users } from 'lucide-react';
+import { ACCENTS, NOTIFY_EVENTS, readZipText, todoistExportToChanges, type NamedText } from '@todont/shared';
+import { api, get, post } from '../api';
 import { boot, getStore, refreshMe, useData, useSession } from '../session';
 import { saveSettings, updateProject } from '../actions';
 import { navigate, onLinkClick } from '../router';
 import { deviceName, register } from '../webauthn';
 import { RecoveryCodes } from './auth';
+import { Avatar } from './Avatar';
 import { confirm, openDialog, prompt } from './overlay';
 import { toast } from './toasts';
 import { applyTheme } from '../theme';
 
 const TABS = [
-  ['general', 'General'],
-  ['account', 'Account'],
-  ['notifications', 'Notifications'],
-  ['connections', 'Connections'],
-  ['data', 'Import & export'],
-  ['people', 'People'],
-  ['instance', 'Instance'],
-  ['shortcuts', 'Shortcuts'],
+  ['general', 'General', SlidersHorizontal],
+  ['account', 'Account', UserRound],
+  ['notifications', 'Notifications', Bell],
+  ['connections', 'Connections', Plug],
+  ['data', 'Import & export', ArrowDownUp],
+  ['people', 'People', Users],
+  ['instance', 'Instance', Server],
+  ['shortcuts', 'Shortcuts', Keyboard],
 ] as const;
+
+/** Crop to a square and scale down to 256px, as a JPEG small enough to keep in the database. */
+async function shrinkImage(file: File): Promise<Blob> {
+  const bitmap = await createImageBitmap(file).catch(() => null);
+  if (!bitmap) throw new Error("That file isn't an image this browser can read");
+  const side = Math.min(bitmap.width, bitmap.height);
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 256;
+  canvas.getContext('2d')!.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, 256, 256);
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
+  if (!blob) throw new Error('The picture could not be prepared');
+  return blob;
+}
 
 function date(ms: number | null): string {
   return ms ? new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : 'never';
@@ -71,12 +86,32 @@ function General() {
     <>
       <label className="field">
         <span>Theme</span>
-        <select value={s.theme ?? 'system'} onChange={(e) => { set({ theme: e.target.value }); applyTheme(e.target.value); }}>
+        <select value={s.theme ?? 'system'} onChange={(e) => { set({ theme: e.target.value }); applyTheme(e.target.value, s.accent); }}>
           <option value="system">Match the device</option>
           <option value="dark">Dark</option>
+          <option value="amoled">Black (for OLED screens)</option>
           <option value="light">Light</option>
         </select>
       </label>
+      <div className="field">
+        <span>Accent color</span>
+        <div className="swatches" role="radiogroup" aria-label="Accent color">
+          {Object.entries(ACCENTS).map(([name, fill]) => (
+            <button
+              key={name}
+              type="button"
+              role="radio"
+              aria-checked={(s.accent ?? 'lamp') === name}
+              aria-label={name}
+              title={name}
+              className={`swatch${(s.accent ?? 'lamp') === name ? ' is-selected' : ''}`}
+              style={{ background: fill }}
+              onClick={() => { set({ accent: name }); applyTheme(s.theme, name); }}
+            />
+          ))}
+        </div>
+        <small className="muted">Used on all your devices.</small>
+      </div>
       <label className="field">
         <span>Open todont on</span>
         <select value={s.home ?? 'today'} onChange={(e) => set({ home: e.target.value })}>
@@ -111,8 +146,25 @@ function General() {
 function Account() {
   const { me } = useSession();
   const [busy, setBusy] = useState(false);
+  const d = useData();
+  const pictureRef = useRef<HTMLInputElement>(null);
   if (!me) return null;
+  const hasPicture = !!d.user(me.user.id)?.avatarAt;
   const others = me.sessions.filter((s) => s.kind === 'web' || s.kind === 'app');
+  const setPicture = async (file: File | undefined) => {
+    if (!file) return;
+    setBusy(true);
+    try {
+      const res = await fetch('/api/me/avatar', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'image/jpeg' }, body: await shrinkImage(file) });
+      if (!res.ok) throw new Error(((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? 'The picture could not be saved');
+      getStore().requestSync();
+      toast('Picture saved');
+    } catch (e) {
+      toast((e as Error).message, { kind: 'error' });
+    }
+    setBusy(false);
+    if (pictureRef.current) pictureRef.current.value = '';
+  };
   const run = async (fn: () => Promise<unknown>, ok?: string) => {
     setBusy(true);
     if (await attempt(fn, ok)) await refreshMe().catch(() => {});
@@ -120,6 +172,15 @@ function Account() {
   };
   return (
     <>
+      <h2>Picture</h2>
+      <div className="row">
+        <Avatar userId={me.user.id} className="avatar avatar-large" />
+        <input ref={pictureRef} type="file" accept="image/*" hidden onChange={(e) => void setPicture(e.target.files?.[0])} />
+        <button className="btn" disabled={busy} onClick={() => pictureRef.current?.click()}>Choose a picture</button>
+        {hasPicture && <button className="btn btn-quiet" disabled={busy} onClick={() => run(async () => { await api('DELETE', '/api/me/avatar'); getStore().requestSync(); }, 'Picture removed')}>Remove</button>}
+      </div>
+      <p className="muted small">Other people on this instance see it next to your name.</p>
+
       <h2>Name</h2>
       <div className="row">
         <span className="grow">{me.user.name}{me.user.isAdmin ? ' (admin)' : ''}</span>
@@ -154,7 +215,7 @@ function Account() {
       <button className="btn" disabled={busy} onClick={() => run(() => register({ passkeyName: deviceName() }), 'Passkey added')}><KeyRound size={15} /> Add a passkey on this device</button>
 
       <h2>Recovery codes</h2>
-      <p className="muted">{me.recoveryCodesLeft} unused code{me.recoveryCodesLeft === 1 ? '' : 's'} left. A code gets you in if you lose every passkey.</p>
+      <p className="muted">{me.recoveryCodesLeft} unused code{me.recoveryCodesLeft === 1 ? '' : 's'} left. Recovery codes can be used to recover when you lose your passkeys.</p>
       <button
         className="btn"
         disabled={busy}
@@ -253,6 +314,23 @@ function Notifications() {
           <button className="btn" disabled={busy} onClick={disable}>Turn off</button>
         </div>
       )}
+      <h2>What to notify you about</h2>
+      <p className="muted">These apply to your account, on every device where reminders are turned on. You are never notified about your own actions.</p>
+      {NOTIFY_EVENTS.map(([key, label, hint]) => (
+        <label key={key} className="check-row">
+          <input
+            type="checkbox"
+            checked={d.settings.notify?.[key] !== false}
+            onChange={(e) => saveSettings({ notify: { ...(d.settings.notify ?? {}), [key]: e.target.checked } })}
+          />
+          <span>
+            {label}
+            {hint && <small className="muted">{hint}</small>}
+          </span>
+        </label>
+      ))}
+      <p className="muted small">To hear about every task added to or completed in one project, open that project's menu and choose Notifications.</p>
+
       <h2>Automatic reminders</h2>
       <label className="field">
         <span>For tasks that have a time</span>
@@ -401,7 +479,29 @@ function Connections() {
 function DataTab() {
   const d = useData();
   const fileRef = useRef<HTMLInputElement>(null);
+  const todoistRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const importTodoist = async (file: File | undefined) => {
+    if (!file) return;
+    setBusy('todoist');
+    try {
+      const isZip = /\.zip$/i.test(file.name) || file.type.includes('zip');
+      const files: NamedText[] = isZip
+        ? await readZipText(await file.arrayBuffer(), (n) => /\.csv$/i.test(n))
+        : [{ name: file.name, text: await file.text() }];
+      const { data: converted, unreadDates } = todoistExportToChanges(files, d.today);
+      if (!converted.projects?.length) throw new Error("That file doesn't contain a Todoist project export.");
+      const r = await post('/api/import', { format: 'todont-export', version: 1, data: converted });
+      let msg = `Imported ${summary(r.imported)}.`;
+      if (unreadDates) msg += ` ${unreadDates} date${unreadDates === 1 ? '' : 's'} couldn't be read; each is kept in its task's description.`;
+      toast(msg, { ms: 15000 });
+      getStore().requestSync();
+    } catch (e) {
+      toast((e as Error).message, { kind: 'error' });
+    }
+    setBusy(null);
+    if (todoistRef.current) todoistRef.current.value = '';
+  };
   const archived = d.projects().filter((p) => p.archivedAt);
   const summary = (s: Record<string, number>) => Object.entries(s).filter(([, n]) => n).map(([k, n]) => `${n} ${k}`).join(', ') || 'nothing';
   const importFile = async (file: File | undefined) => {
@@ -421,42 +521,12 @@ function DataTab() {
     <>
       <h2>Import from Todoist</h2>
       <p className="muted">
-        Brings over your projects, sections, tasks with subtasks, labels, filters, comments and recently completed tasks. Your Todoist account is
-        not changed. Find your API token in Todoist under Settings, Integrations, Developer. It is used for this import and not stored.
+        In Todoist, export your projects (Settings, Backups, or "Export as CSV" in a project's menu) and choose the file here: the zip with
+        all projects, or one project's CSV. Projects, sections, tasks with subtasks, descriptions, labels, dates and comments come over;
+        completed tasks and attached files are not in Todoist's export. Nothing is sent to Todoist.
       </p>
-      <form
-        className="form"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          const f = new FormData(e.currentTarget);
-          const form = e.currentTarget;
-          setBusy('todoist');
-          try {
-            const r = await post('/api/import/todoist', { token: f.get('token'), completedMonths: +(f.get('months') ?? 24) });
-            let msg = `Imported ${summary(r.imported)}.`;
-            if (r.unreadRecurrences) msg += ` ${r.unreadRecurrences} repeating task${r.unreadRecurrences === 1 ? '' : 's'} had a rule todont couldn't read; the rule is kept in the task name.`;
-            if (!r.completedHistoryComplete) msg += ' Only the most recent completed tasks were fetched.';
-            toast(msg, { ms: 15000 });
-            form.reset();
-            getStore().requestSync();
-          } catch (err) {
-            toast(err instanceof ApiError && err.code === 'todoist_auth' ? "Todoist didn't accept that token. Check it and try again." : (err as Error).message, { kind: 'error' });
-          }
-          setBusy(null);
-        }}
-      >
-        <label className="field"><span>Todoist API token</span><input name="token" type="password" required autoComplete="off" /></label>
-        <label className="field">
-          <span>Completed tasks</span>
-          <select name="months" defaultValue="24">
-            <option value="0">Don't import</option>
-            <option value="6">Last 6 months</option>
-            <option value="24">Last 2 years</option>
-            <option value="60">Last 5 years</option>
-          </select>
-        </label>
-        <button className="btn btn-primary" disabled={!!busy}>{busy === 'todoist' ? 'Importing…' : 'Import from Todoist'}</button>
-      </form>
+      <input ref={todoistRef} type="file" accept=".zip,.csv,application/zip,text/csv" hidden onChange={(e) => void importTodoist(e.target.files?.[0])} />
+      <button className="btn btn-primary" disabled={!!busy} onClick={() => todoistRef.current?.click()}>{busy === 'todoist' ? 'Importing…' : 'Choose a Todoist export'}</button>
       <p className="muted small">Importing twice gives you everything twice; projects are not merged by name.</p>
 
       <h2>Export</h2>
@@ -500,7 +570,7 @@ function People() {
       <ul className="rows">
         {list?.users.map((u) => (
           <li key={u.id}>
-            <span className="avatar">{u.name.slice(0, 1).toUpperCase()}</span>
+            <Avatar userId={u.id} />
             <span className="grow">
               {u.name}{u.isAdmin ? ' (admin)' : ''}{u.id === me.user.id ? ' (you)' : ''}
               <small className="muted">{u.passkeys} passkey{u.passkeys === 1 ? '' : 's'}, last active {date(u.lastSeenAt)}</small>
@@ -643,11 +713,13 @@ export function SettingsView({ tab }: { tab: string }) {
   const current = tabs.find(([id]) => id === tab)?.[0] ?? 'general';
   return (
     <div className="page page-settings">
-      <header className="page-head"><div className="page-title"><h1>Settings</h1></div></header>
+      <header className="page-head"><div className="page-title"><SettingsIcon size={24} className="page-icon" /><h1>Settings</h1></div></header>
       <div className="settings">
         <nav className="settings-tabs" aria-label="Settings sections">
-          {tabs.map(([id, label]) => (
-            <a key={id} href={`/settings/${id}`} onClick={onLinkClick} className={id === current ? 'is-active' : ''} aria-current={id === current ? 'page' : undefined}>{label}</a>
+          {tabs.map(([id, label, Icon]) => (
+            <a key={id} href={`/settings/${id}`} onClick={onLinkClick} className={id === current ? 'is-active' : ''} aria-current={id === current ? 'page' : undefined}>
+              <Icon size={16} /> {label}
+            </a>
           ))}
         </nav>
         <div className="settings-body">

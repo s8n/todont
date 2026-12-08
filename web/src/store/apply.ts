@@ -204,14 +204,14 @@ export function applyOp(w: Writer, op: Op, me: string, now: number): void {
         return;
       }
       w.set('projects', {
-        id: op.id, deletedAt: null, name: '', color: 'charcoal', description: '', view: 'list', archivedAt: null,
+        id: op.id, deletedAt: null, name: '', color: 'charcoal', description: '', view: 'list', showCompleted: false, archivedAt: null,
         createdAt: now, ...f, isInbox: false, ownerId: me, updatedAt: now,
       });
       let order = 0;
       for (const m of t.members.values()) if (m.userId === me && !m.deletedAt && m.sortOrder > order) order = m.sortOrder;
       w.set('members', {
         id: memberId(op.id, me), deletedAt: null, projectId: op.id, userId: me, role: 'owner',
-        sortOrder: Math.floor(order) + 1, favorite: false, showCompleted: false, joinedAt: now,
+        sortOrder: Math.floor(order) + 1, favorite: false, notifyAdded: false, notifyCompleted: false, joinedAt: now,
       });
       return;
     }

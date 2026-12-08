@@ -25,6 +25,7 @@ import { data, useData } from '../session';
 import { completeTasks, deleteTasks, duplicateTasks, moveTasks, placeTask, uncompleteTask, updateTask, updateTasks, type Place } from '../actions';
 import { openTask } from '../router';
 import { InlineText } from './markdown';
+import { Avatar } from './Avatar';
 import { TaskEditor } from './TaskEditor';
 import { openMenu, type MenuItem } from './overlay';
 import { dueOf, openDatePicker, pickDestination, priorityItems } from './pickers';
@@ -277,7 +278,7 @@ function TaskMeta({ task, opts }: { task: Task; opts: ListOptions }) {
           {comments}
         </span>
       )}
-      {assignee && <span className="meta avatar" title={`Assigned to ${assignee.name}`}>{assignee.name.slice(0, 1).toUpperCase()}</span>}
+      {assignee && <Avatar userId={assignee.id} className="meta avatar" title={`Assigned to ${assignee.name}`} />}
       {project && (
         <span className="meta project">
           {project.name}

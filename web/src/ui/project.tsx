@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { DndContext, PointerSensor, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core';
 import {
-  Archive, CalendarDays, Download, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Columns3, Copy, Eye, EyeOff, History, List, LogOut, MessageSquare,
+  Archive, BellRing, CalendarDays, Download, Hash, Inbox, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Columns3, Copy, Eye, EyeOff, History, List, LogOut, MessageSquare,
   MoreHorizontal, Pencil, Star, StarOff, Trash2, Users,
 } from 'lucide-react';
 import { addDays, addMonths, parts, startOfWeek, weekday, ymd, type Project, type Section, type Task } from '@todont/shared';
@@ -20,6 +20,7 @@ import { ColorSwatches } from './pickers';
 import { InlineText, Markdown } from './markdown';
 import { toast } from './toasts';
 import { CommentBox, CommentList } from './comments';
+import { Avatar } from './Avatar';
 
 function sectionMenu(section: Section): MenuItem[] {
   return [
@@ -98,6 +99,12 @@ function ListLayout({ project, opts }: { project: Project; opts: ListOptions }) 
   return (
     <DndArea>
       <div className="list-layout">
+        {!sections.length && !d.projectTasks(project.id).some((t) => !t.completedAt && !t.parentId) && (
+          <div className="empty">
+            <h2>{project.isInbox ? 'Nothing in your inbox' : 'Nothing in this project yet'}</h2>
+            {project.isInbox && <p>Tasks added without a project land here.</p>}
+          </div>
+        )}
         <SectionBlock project={project} section={null} opts={opts} />
         {sections.map((s) => <SectionBlock key={s.id} project={project} section={s} opts={opts} />)}
         <AddSection projectId={project.id} />
@@ -292,7 +299,7 @@ function ShareDialog({ project, close }: { project: Project; close: () => void }
       <ul className="people">
         {members.map((m) => (
           <li key={m.id}>
-            <span className="avatar">{(d.user(m.userId)?.name ?? '?').slice(0, 1).toUpperCase()}</span>
+            <Avatar userId={m.userId} />
             <span className="grow">{d.user(m.userId)?.name ?? 'Unknown'}{m.userId === d.me ? ' (you)' : ''}</span>
             {m.role === 'owner' ? (
               <span className="muted">Owner</span>
@@ -311,7 +318,7 @@ function ShareDialog({ project, close }: { project: Project; close: () => void }
           <ul className="people">
             {others.map((u) => (
               <li key={u.id}>
-                <span className="avatar">{u.name.slice(0, 1).toUpperCase()}</span>
+                <Avatar userId={u.id} />
                 <span className="grow">{u.name}</span>
                 <button className="btn btn-primary" disabled={busy} onClick={() => run(() => post(`/api/projects/${project.id}/members`, { userId: u.id }))}>Add</button>
               </li>
@@ -342,6 +349,21 @@ function ProjectComments({ project, close }: { project: Project; close: () => vo
   );
 }
 
+function ProjectNotifications({ project, close }: { project: Project; close: () => void }) {
+  const d = useData();
+  const m = d.membership(project.id);
+  return (
+    <div className="form">
+      <h2>Notifications for "{project.name}"</h2>
+      <p className="muted">Besides what your account settings already cover, notify me when someone else:</p>
+      <label className="check-row"><input type="checkbox" checked={!!m?.notifyAdded} onChange={(e) => setMembership(project.id, { notifyAdded: e.target.checked })} /> <span>adds a task</span></label>
+      <label className="check-row"><input type="checkbox" checked={!!m?.notifyCompleted} onChange={(e) => setMembership(project.id, { notifyCompleted: e.target.checked })} /> <span>completes a task</span></label>
+      <p className="muted small">Notifications arrive on devices where reminders are turned on (Settings, Notifications).</p>
+      <div className="dialog-actions"><button className="btn btn-primary" onClick={close}>Done</button></div>
+    </div>
+  );
+}
+
 function projectMenu(project: Project, me: string, favorite: boolean, shared: boolean): MenuItem[] {
   const isOwner = project.ownerId === me;
   if (project.isInbox) return [{ label: 'Activity', icon: <History size={16} />, onSelect: () => navigate(`/activity?project=${project.id}`) }];
@@ -350,6 +372,9 @@ function projectMenu(project: Project, me: string, favorite: boolean, shared: bo
     { label: favorite ? 'Remove from favorites' : 'Add to favorites', icon: favorite ? <StarOff size={16} /> : <Star size={16} />, onSelect: () => setMembership(project.id, { favorite: !favorite }) },
     { label: 'Duplicate project', icon: <Copy size={16} />, onSelect: () => { const id = duplicateProject(project.id); if (id) navigate(`/project/${id}`); } },
     { label: 'Activity', icon: <History size={16} />, onSelect: () => navigate(`/activity?project=${project.id}`) },
+    ...(shared
+      ? [{ label: 'Notifications…', icon: <BellRing size={16} />, onSelect: () => openDialog((c) => <ProjectNotifications project={project} close={c} />, { label: 'Project notifications' }) }]
+      : []),
     {
       label: 'Save as template',
       icon: <Download size={16} />,
@@ -415,7 +440,8 @@ export function ProjectView({ id }: { id: string }) {
     );
   }
   const membership = d.membership(id);
-  const showCompleted = !!membership?.showCompleted;
+  // Like the layout, this is the project's own setting: every member sees the same.
+  const showCompleted = !!project.showCompleted;
   const shared = d.isShared(id);
   const opts: ListOptions = { showCompleted, sortable: true };
   const comments = d.projectComments(id).length;
@@ -430,7 +456,7 @@ export function ProjectView({ id }: { id: string }) {
     {
       label: showCompleted ? 'Hide completed tasks' : 'Show completed tasks',
       icon: showCompleted ? <EyeOff size={16} /> : <Eye size={16} />,
-      onSelect: () => setMembership(id, { showCompleted: !showCompleted }),
+      onSelect: () => updateProject(id, { showCompleted: !showCompleted }),
     },
   ];
   const current = layouts.find((l) => l.v === project.view) ?? layouts[0];
@@ -438,6 +464,7 @@ export function ProjectView({ id }: { id: string }) {
     <div className={`page page-${project.view}`}>
       <header className="page-head">
         <div className="page-title">
+          {project.isInbox ? <Inbox size={24} className="page-icon" /> : <Hash size={24} className={`page-icon c-${project.color}`} />}
           <h1>{project.name}</h1>
           {project.archivedAt && <span className="badge">Archived</span>}
           <span className="grow" />

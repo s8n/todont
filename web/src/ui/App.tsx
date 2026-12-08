@@ -110,7 +110,7 @@ function Shell() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  useEffect(() => applyTheme(d.settings.theme), [d.settings.theme]);
+  useEffect(() => applyTheme(d.settings.theme, d.settings.accent), [d.settings.theme, d.settings.accent]);
   useEffect(() => {
     // The server needs the time zone for reminders; keep it in step with the device.
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;

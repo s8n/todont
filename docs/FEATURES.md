@@ -1,6 +1,6 @@
 # todont feature list
 
-todont is a self-hosted replacement for Todoist: a Cloudflare Workers backend
+todont is a self-hosted to-do app: a Cloudflare Workers backend
 for storage and sync, a website, a native Android app, and an MCP server with
 OAuth. This file lists what it does and what it leaves out. Everything listed is
 implemented unless marked otherwise; the tiers are priorities.
@@ -20,7 +20,8 @@ implemented unless marked otherwise; the tiers are priorities.
   their own descriptions.
 - Task fields: title, markdown description, priority p1–p4, labels, due date
   with optional time.
-- Completed tasks: shown inline and struck through, toggled per project.
+- Completed tasks: shown inline and struck through, toggled per project for
+  all its members, together with the layout.
 
 ### Duplicate and move
 
@@ -85,8 +86,9 @@ Natural-language entry in one line:
 - Deploys to the owner's own Cloudflare account.
 - No third-party services required.
 - Single-file export and import.
-- Import from Todoist through its API: projects, sections, tasks, subtasks,
-  labels, filters, comments, and tasks completed within a chosen period.
+- Import of a Todoist export file (the zip of CSVs, or one project's CSV):
+  projects, sections, tasks, subtasks, descriptions, labels, dates and
+  comments. The conversion happens in the browser.
 
 ## Tier 2
 
@@ -99,6 +101,12 @@ Natural-language entry in one line:
 - Filters: saved queries such as `p1 & today` or `@waiting & #work`.
 - Comments and attachments on tasks and projects. Files live in R2.
 - Assignees on shared projects, and an "assigned to me" filter.
+- Notifications about what other members do: comments, assignments,
+  completions, reopenings, archiving and membership changes, each switchable
+  per account; and per project, opt-in notices for every task added or
+  completed.
+- Per account: an accent color, an account picture, and a black theme for
+  OLED screens.
 - Activity log and completed archive; undo for complete and delete.
 - Deadlines (separate from the "do" date) and durations.
 - Automatic backups: scheduled snapshots to R2.

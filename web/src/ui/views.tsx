@@ -2,7 +2,7 @@
 // and the Filters & Labels page.
 
 import { useMemo, useState } from 'react';
-import { CalendarDays, Filter as FilterIcon, MoreHorizontal, Pencil, Plus, Star, StarOff, Tag, Trash2 } from 'lucide-react';
+import { CalendarDays, CalendarRange, Filter as FilterIcon, LayoutGrid, MoreHorizontal, Pencil, Plus, Search, Star, StarOff, Tag, Trash2 } from 'lucide-react';
 import { addDays, bySortOrder, filterError, formatDue, parseFilter, plainText, weekday, type Filter, type Label, type Task } from '@todont/shared';
 import { useData } from '../session';
 import { deleteFilter, deleteLabel, saveFilter, saveLabel, updateTasks } from '../actions';
@@ -45,6 +45,7 @@ export function TodayView() {
     <div className="page">
       <header className="page-head">
         <div className="page-title">
+          <CalendarDays size={24} className="page-icon" />
           <h1>Today</h1>
           <span className="page-sub">{date}</span>
         </div>
@@ -85,6 +86,7 @@ export function UpcomingView() {
     <div className={`page${mode === 'calendar' ? ' page-calendar' : ''}`}>
       <header className="page-head">
         <div className="page-title">
+          <CalendarRange size={24} className="page-icon" />
           <h1>Upcoming</h1>
           <span className="grow" />
           <div className="segmented" role="group" aria-label="Layout">
@@ -228,7 +230,7 @@ export function FiltersLabelsView() {
   const loose = d.labelNames().filter((n) => !labels.some((l) => l.name === n));
   return (
     <div className="page">
-      <header className="page-head"><div className="page-title"><h1>Filters &amp; Labels</h1></div></header>
+      <header className="page-head"><div className="page-title"><LayoutGrid size={24} className="page-icon" /><h1>Filters &amp; Labels</h1></div></header>
       <section className="section">
         <header className="section-head">
           <h2>Filters</h2>
@@ -300,6 +302,7 @@ export function FilterView({ id }: { id: string }) {
     <div className="page">
       <header className="page-head">
         <div className="page-title">
+          <FilterIcon size={24} className={`page-icon c-${f.color}`} />
           <h1>{f.name}</h1>
           <span className="grow" />
           <button className="icon-btn" aria-label="Filter actions" onClick={(e) => openMenu(e.currentTarget, filterMenu(f), 'end')}><MoreHorizontal size={18} /></button>
@@ -330,7 +333,7 @@ export function LabelView({ name }: { name: string }) {
     <div className="page">
       <header className="page-head">
         <div className="page-title">
-          <Tag size={22} className={`c-${d.labelColor(name)}`} />
+          <Tag size={24} className={`page-icon c-${d.labelColor(name)}`} />
           <h1>{name}</h1>
           <span className="grow" />
           {label && <button className="icon-btn" aria-label="Label actions" onClick={(e) => openMenu(e.currentTarget, labelMenu(label), 'end')}><MoreHorizontal size={18} /></button>}
@@ -357,7 +360,7 @@ export function SearchView() {
   return (
     <div className="page">
       <header className="page-head">
-        <div className="page-title"><h1>Search</h1></div>
+        <div className="page-title"><Search size={24} className="page-icon" /><h1>Search</h1></div>
         <input
           className="search-input"
           type="search"

@@ -1,25 +1,35 @@
-/** Apply the theme setting: 'dark', 'light', or 'system' to follow the device. */
-export function applyTheme(theme: string | undefined): void {
-  const t = theme === 'dark' || theme === 'light' ? theme : null;
-  if (t) document.documentElement.dataset.theme = t;
-  else delete document.documentElement.dataset.theme;
+import { ACCENTS, onColor } from '@todont/shared';
+
+const KEY = 'todont.look';
+
+/**
+ * Apply the look: `theme` is 'dark', 'light', 'amoled', or 'system' to follow
+ * the device; `accent` is a name from ACCENTS. Both are synced settings, and
+ * also remembered on this device so the right look shows before data loads.
+ */
+export function applyTheme(theme: string | undefined, accent?: string): void {
+  const t = theme === 'dark' || theme === 'light' || theme === 'amoled' ? theme : null;
+  const root = document.documentElement;
+  if (t) root.dataset.theme = t;
+  else delete root.dataset.theme;
+  const fill = ACCENTS[accent ?? ''] ?? ACCENTS.lamp!;
+  root.style.setProperty('--accent', fill);
+  root.style.setProperty('--on-accent', onColor(fill));
   try {
-    // Remembered outside the synced settings so the right theme shows before data loads.
-    if (t) localStorage.setItem('todont.theme', t);
-    else localStorage.removeItem('todont.theme');
+    localStorage.setItem(KEY, JSON.stringify({ theme: t, accent: accent ?? null }));
   } catch {
-    // private browsing: the setting still applies for this visit
+    // private browsing: the look still applies for this visit
   }
-  const dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#1c1a24' : '#f7f5fb');
+  const dark = t ? t !== 'light' : matchMedia('(prefers-color-scheme: dark)').matches;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t === 'amoled' ? '#000000' : dark ? '#1c1a24' : '#f7f5fb');
 }
 
 export function initTheme(): void {
-  let saved: string | null = null;
+  let saved: { theme?: string | null; accent?: string | null } = {};
   try {
-    saved = localStorage.getItem('todont.theme');
+    saved = JSON.parse(localStorage.getItem(KEY) ?? '{}');
   } catch {
-    saved = null;
+    saved = {};
   }
-  applyTheme(saved ?? undefined);
+  applyTheme(saved.theme ?? undefined, saved.accent ?? undefined);
 }
