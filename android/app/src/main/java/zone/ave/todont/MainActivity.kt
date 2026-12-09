@@ -61,6 +61,17 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStop() {
+        super.onStop()
+        // The launcher icon follows the accent. Switching it turns off the launcher entry this
+        // task was opened from, and Android then closes the task, so it only happens once the
+        // app is out of sight.
+        if (!isChangingConfigurations) {
+            val s = App.of(this).repo.state.value
+            if (s.userId.isNotEmpty()) LauncherIcon.apply(applicationContext, s.accent)
+        }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         intent.getStringExtra(Notifier.EXTRA_TASK_ID)?.let { openTask = it }

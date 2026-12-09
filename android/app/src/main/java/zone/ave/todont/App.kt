@@ -115,10 +115,6 @@ class App : Application() {
                 if (prefs.signedIn) reminders.refresh()
             }
         }
-        // The launcher icon follows the accent, whether it was picked here or arrived by sync.
-        scope.launch {
-            repo.state.filter { it.userId.isNotEmpty() }.map { it.accent }.distinctUntilChanged().collect { LauncherIcon.apply(this@App, it) }
-        }
         if (prefs.signedIn) {
             SyncWorker.schedulePeriodic(this)
             scope.launch { ensureOpen() }
