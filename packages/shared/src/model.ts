@@ -46,6 +46,7 @@ export const TABLES = {
       name: 'text',
       sortOrder: 'real',
       collapsed: 'bool',
+      showCompleted: 'bool',
       createdAt: 'int',
     },
   },
@@ -167,6 +168,8 @@ export interface Section extends Row {
   name: string;
   sortOrder: number;
   collapsed: boolean;
+  /** Completed tasks in this section are listed too, even when the project hides them. Shared by every member. */
+  showCompleted: boolean;
   createdAt: number;
 }
 

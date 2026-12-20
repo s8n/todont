@@ -24,9 +24,16 @@ import { downloadTodoistCsv, readImportFile } from '../transfer';
 import { CommentBox, CommentList } from './comments';
 import { Avatar } from './Avatar';
 
-function sectionMenu(section: Section): MenuItem[] {
+function sectionMenu(project: Project, section: Section): MenuItem[] {
+  const shown = !!section.showCompleted;
   return [
     { label: 'Rename', icon: <Pencil size={16} />, onSelect: async () => { const n = await prompt({ title: 'Rename section', initial: section.name, action: 'Rename' }); if (n) updateSection(section.id, { name: n }); } },
+    // When the whole project shows completed tasks, a section has nothing to add.
+    ...(project.showCompleted ? [] : [{
+      label: shown ? 'Hide completed tasks' : 'Show completed tasks',
+      icon: shown ? <EyeOff size={16} /> : <Eye size={16} />,
+      onSelect: () => updateSection(section.id, { showCompleted: !shown }),
+    }]),
     {
       label: 'Delete',
       icon: <Trash2 size={16} />,
@@ -36,6 +43,11 @@ function sectionMenu(section: Section): MenuItem[] {
       },
     },
   ];
+}
+
+/** A section lists its completed tasks when the project or the section itself asks for them. */
+function sectionOpts(opts: ListOptions, section: Section | null): ListOptions {
+  return section?.showCompleted ? { ...opts, showCompleted: true } : opts;
 }
 
 function AddSection({ projectId, sortOrder }: { projectId: string; sortOrder?: number }) {
@@ -97,14 +109,14 @@ function SectionBlock({ project, section, opts, held, offset, onGrab }: { projec
           <h2>{section.name}</h2>
           {open > 0 && <span className="count">{open}</span>}
           <span className="grow" />
-          <button className="icon-btn" aria-label={`Actions for ${section.name}`} onClick={(e) => openMenu(e.currentTarget, sectionMenu(section), 'end')}>
+          <button className="icon-btn" aria-label={`Actions for ${section.name}`} onClick={(e) => openMenu(e.currentTarget, sectionMenu(project, section), 'end')}>
             <MoreHorizontal size={16} />
           </button>
         </header>
       )}
       {!collapsed && !held && (
         <>
-          <TaskList tasks={tasks} opts={opts} containerId={`sec:${section?.id ?? 'none'}`} place={place} />
+          <TaskList tasks={tasks} opts={sectionOpts(opts, section)} containerId={`sec:${section?.id ?? 'none'}`} place={place} />
           {!project.archivedAt && <AddTask place={place} dragRow />}
         </>
       )}
@@ -206,13 +218,13 @@ function BoardColumn({ project, section, opts }: { project: Project; section: Se
         <span className="count">{open}</span>
         <span className="grow" />
         {section && (
-          <button className="icon-btn" aria-label={`Actions for ${section.name}`} onClick={(e) => openMenu(e.currentTarget, sectionMenu(section), 'end')}>
+          <button className="icon-btn" aria-label={`Actions for ${section.name}`} onClick={(e) => openMenu(e.currentTarget, sectionMenu(project, section), 'end')}>
             <MoreHorizontal size={16} />
           </button>
         )}
       </header>
       <div className="column-body">
-        <TaskList tasks={tasks} opts={{ ...opts, card: true }} containerId={`col:${section?.id ?? 'none'}`} place={place} />
+        <TaskList tasks={tasks} opts={{ ...sectionOpts(opts, section), card: true }} containerId={`col:${section?.id ?? 'none'}`} place={place} />
       </div>
       {!project.archivedAt && <AddTask place={place} />}
     </section>

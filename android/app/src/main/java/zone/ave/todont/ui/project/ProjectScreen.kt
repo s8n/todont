@@ -60,6 +60,8 @@ import androidx.compose.material.icons.outlined.ViewKanban
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -195,27 +197,27 @@ private fun buildLines(s: Snapshot, projectId: String, showCompleted: Boolean, l
     val all = s.tasksByProject[projectId].orEmpty()
     val top = all.filter { it.parentId == null }.groupBy { it.sectionId }
 
-    fun addTree(t: Task, depth: Int) {
+    fun addTree(t: Task, depth: Int, showCompleted: Boolean) {
         val kids = s.children[t.id].orEmpty().filter { visible(it, showCompleted, lingering) }
         out.add(Line.Item(t, depth, if (kids.isEmpty()) null else t.collapsed))
         if (!t.collapsed) {
             // Open subtasks keep their order; finished ones sink to the end.
-            for (k in kids.filter { it.completedAt == null || it.id in lingering }) addTree(k, depth + 1)
-            for (k in kids.filter { it.completedAt != null && it.id !in lingering }) addTree(k, depth + 1)
+            for (k in kids.filter { it.completedAt == null || it.id in lingering }) addTree(k, depth + 1, showCompleted)
+            for (k in kids.filter { it.completedAt != null && it.id !in lingering }) addTree(k, depth + 1, showCompleted)
         }
     }
-    fun addGroup(sectionId: String?) {
+    fun addGroup(sectionId: String?, showCompleted: Boolean) {
         val list = top[sectionId].orEmpty().filter { visible(it, showCompleted, lingering) }.sortedWith(bySortOrder)
-        for (t in list.filter { it.completedAt == null || it.id in lingering }) addTree(t, 0)
-        for (t in list.filter { it.completedAt != null && it.id !in lingering }) addTree(t, 0)
+        for (t in list.filter { it.completedAt == null || it.id in lingering }) addTree(t, 0, showCompleted)
+        for (t in list.filter { it.completedAt != null && it.id !in lingering }) addTree(t, 0, showCompleted)
     }
 
-    addGroup(null)
+    addGroup(null, showCompleted)
     for (sec in s.sections(projectId)) {
         val collapsed = sec.id in folded
         out.add(Line.Head(sec, all.count { it.sectionId == sec.id && it.completedAt == null }, collapsed))
         if (!collapsed) {
-            addGroup(sec.id)
+            addGroup(sec.id, showCompleted || sec.showCompleted)
             out.add(Line.Add(sec.id))
         }
     }
@@ -743,6 +745,14 @@ private fun SectionMenu(section: Section, expanded: Boolean, onDismiss: () -> Un
     AppMenu(expanded, onDismiss) {
         MenuItem("Add task", Icons.Outlined.Add) { onDismiss(); ui.sheet = Sheet.QuickAdd(section.projectId, section.id) }
         MenuItem("Rename", Icons.Outlined.Edit) { onDismiss(); ui.sheet = Sheet.EditSection(section.projectId, section.id) }
+        // When the whole project shows completed tasks, a section has nothing to add.
+        if (ui.app.repo.snapshot.project(section.projectId)?.showCompleted != true) {
+            val shown = section.showCompleted
+            MenuItem(if (shown) "Hide completed tasks" else "Show completed tasks", if (shown) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility) {
+                onDismiss()
+                ui.edit { ui.app.actions.updateSection(section.id) { put("showCompleted", !shown) } }
+            }
+        }
         MenuItem("Delete", Icons.Outlined.Delete, danger = true) { onDismiss(); confirm = true }
     }
     if (confirm) {
@@ -864,7 +874,8 @@ private fun BoardView(project: Project, s: Snapshot, today: String, showComplete
             ) {
                 items(columns, key = { it?.id ?: "none" }) { sec ->
                     val tasks = remember(s, sec?.id, showCompleted, lingering) {
-                        val all = s.topLevel(project.id, sec?.id).filter { visible(it, showCompleted, lingering) }
+                        val shown = showCompleted || sec?.showCompleted == true
+                        val all = s.topLevel(project.id, sec?.id).filter { visible(it, shown, lingering) }
                         all.filter { it.completedAt == null || it.id in lingering } + all.filter { it.completedAt != null && it.id !in lingering }
                     }
                     var menu by remember { mutableStateOf(false) }

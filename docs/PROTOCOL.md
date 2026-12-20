@@ -115,7 +115,9 @@ Conventions:
   `mcpAccess` (`rw`, `ro` or `none`): what that member's AI assistants may do
   in the project.
 - A project's `view` (`list`, `board`, `calendar`) and `showCompleted` belong
-  to the project, so every member sees the same layout.
+  to the project, so every member sees the same layout. A section's
+  `showCompleted` lists that section's completed tasks even when the project
+  hides them; it is shared the same way.
 - `users.avatarAt` is null, or the time the account picture last changed. The
   picture itself is at `GET /api/users/<id>/avatar`.
 - A subtask is a task with `parentId`. It always has its parent's `projectId`

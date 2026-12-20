@@ -102,6 +102,8 @@ data class Section(
     val name: String = "",
     val sortOrder: Double = 0.0,
     val collapsed: Boolean = false,
+    /** Completed tasks here are listed even when the project hides them. */
+    val showCompleted: Boolean = false,
     val createdAt: Long = 0,
 ) : Row
 

@@ -652,7 +652,7 @@ function putSection(tx: Tx, id: string, raw: Record<string, unknown>): void {
     const projectId = tx.needProject(f.projectId);
     const name = text(f.name, 'Section name', 500).trim();
     if (!name) throw new OpError('A section needs a name');
-    tx.put('sections', { id, deletedAt: null, sortOrder: 0, collapsed: false, createdAt: tx.now, ...f, name, projectId });
+    tx.put('sections', { id, deletedAt: null, sortOrder: 0, collapsed: false, showCompleted: false, createdAt: tx.now, ...f, name, projectId });
     tx.result.projects.add(projectId);
     tx.log('section.added', projectId, null, name);
     return;

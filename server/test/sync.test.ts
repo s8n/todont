@@ -41,6 +41,17 @@ describe('sync', () => {
     expect(new Set(r.changes.tasks!.map((x) => x.seq)).size).toBe(1);
   });
 
+  it('keeps a section\'s own show-completed switch', async () => {
+    const u = await makeUser('ave');
+    await syncOps(u);
+    const [p, s] = [newId(), newId()];
+    let r = await syncOps(u, put('projects', p, { name: 'shop' }), put('sections', s, { projectId: p, name: 'dairy' }));
+    expect(r.changes.sections![0]).toMatchObject({ id: s, showCompleted: false });
+    r = await syncOps(u, put('sections', s, { showCompleted: true }));
+    expect(r.rejected).toEqual([]);
+    expect(r.changes.sections![0]).toMatchObject({ id: s, name: 'dairy', showCompleted: true });
+  });
+
   it('applies a retried push only once', async () => {
     const u = await makeUser('ave');
     const t = newId();

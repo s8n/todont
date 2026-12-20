@@ -290,6 +290,15 @@ class ApplyTest {
     }
 
     @Test
+    fun aSectionHasItsOwnShowCompleted() {
+        put("sections", "s1") { put("projectId", "recipes"); put("name", "italian") }
+        assertEquals(false, t.sections["s1"]!!.showCompleted)
+        put("sections", "s1") { put("showCompleted", true) }
+        assertEquals(true, t.sections["s1"]!!.showCompleted)
+        assertEquals("italian", t.sections["s1"]!!.name)
+    }
+
+    @Test
     fun aMemberSetsTheirOwnNotificationSwitches() {
         val id = memberId("recipes", me)
         put("members", id) { put("notifyAdded", true); put("role", "member"); put("showCompleted", true) }

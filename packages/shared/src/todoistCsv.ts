@@ -94,7 +94,7 @@ export function todoistExportToChanges(files: NamedText[], today: string, now = 
         lastTask = null;
         data.sections!.push({
           id: sectionId, projectId, name: content.trim() || 'Section', sortOrder: ++sectionOrder,
-          collapsed: truthy(col(row, 'IS_COLLAPSED')), createdAt: now,
+          collapsed: truthy(col(row, 'IS_COLLAPSED')), showCompleted: false, createdAt: now,
         });
       } else if (type === 'task') {
         const indent = Math.max(1, parseInt(col(row, 'INDENT'), 10) || 1);

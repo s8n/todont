@@ -86,7 +86,7 @@ interface SyncDao {
         Project::class, Member::class, Section::class, Task::class, Label::class, Filter::class,
         Comment::class, Reminder::class, User::class, Settings::class, OutboxEntry::class, Meta::class,
     ],
-    version = 3,
+    version = 4,
     // Written to app/schemas (see build.gradle.kts) so migrations can be tested against them.
     exportSchema = true,
 )
@@ -97,7 +97,7 @@ abstract class TodontDatabase : RoomDatabase() {
     companion object {
         fun open(context: Context): TodontDatabase =
             Room.databaseBuilder(context.applicationContext, TodontDatabase::class.java, "todont.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 // A downgrade (an older build installed over a newer one) cannot be migrated:
                 // every table is dropped, the outbox and meta included, so changes not yet
                 // sent are lost and the next open starts over with a new client id and a
@@ -138,6 +138,16 @@ abstract class TodontDatabase : RoomDatabase() {
         val MIGRATION_2_3 = object : Migration(2, 3) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE members ADD COLUMN mcpAccess TEXT NOT NULL DEFAULT 'rw'")
+                // Rows pulled so far came without the field, so the next sync fetches everything
+                // again, replacing the synced tables (see MIGRATION_1_2).
+                db.execSQL("UPDATE meta SET value = '0' WHERE `key` = 'since'")
+            }
+        }
+
+        /** Version 4 follows the server's 0005 migration: sections gained showCompleted. */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE sections ADD COLUMN showCompleted INTEGER NOT NULL DEFAULT 0")
                 // Rows pulled so far came without the field, so the next sync fetches everything
                 // again, replacing the synced tables (see MIGRATION_1_2).
                 db.execSQL("UPDATE meta SET value = '0' WHERE `key` = 'since'")
