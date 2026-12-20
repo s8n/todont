@@ -8,8 +8,12 @@ export function download(name: string, content: BlobPart, type: string): void {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([content], { type }));
   a.download = name;
+  // Safari wants the link in the page. The file's address is never revoked: a
+  // browser may only fetch it once the user answers a download prompt, however
+  // late, and these files are small. It goes when the tab closes.
+  document.body.append(a);
   a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+  a.remove();
 }
 
 export interface ReadFile {

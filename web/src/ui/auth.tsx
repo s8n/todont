@@ -7,6 +7,7 @@ import { post, type InstanceInfo } from '../api';
 import { boot, useSession } from '../session';
 import { navigate, onLinkClick, useLocation } from '../router';
 import { login, passkeysAvailable, register } from '../webauthn';
+import { download } from '../transfer';
 
 export function Wordmark({ size = 34 }: { size?: number }) {
   // The name with a line through it: a list of things already dealt with.
@@ -47,6 +48,19 @@ function useAction() {
   return { busy, error, run, setError };
 }
 
+function saveCodes(text: string): void {
+  const file = new File([text], 'todont-recovery-codes.txt', { type: 'text/plain' });
+  // On a phone or tablet, hand the file to the share sheet (Save to Files, a
+  // password manager). iOS asks "View or Download?" for a download and then
+  // shows no sign of it, and a web app added to its home screen can't download at all.
+  const touch = matchMedia('(pointer: coarse)').matches || (navigator as { standalone?: boolean }).standalone;
+  if (touch && navigator.canShare?.({ files: [file] })) {
+    void navigator.share({ files: [file] }).catch(() => {});
+    return;
+  }
+  download(file.name, file, file.type);
+}
+
 export function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void }) {
   const text = codes.join('\n');
   const [saved, setSaved] = useState(false);
@@ -60,9 +74,7 @@ export function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () =
       <ol className="codes">{codes.map((c) => <li key={c}><code>{c}</code></li>)}</ol>
       <div className="row">
         <button className="btn" onClick={() => { void navigator.clipboard?.writeText(text); setSaved(true); }}><Copy size={15} /> Copy</button>
-        <a className="btn" download="todont-recovery-codes.txt" href={`data:text/plain;charset=utf-8,${encodeURIComponent(text + '\n')}`} onClick={() => setSaved(true)}>
-          <Download size={15} /> Download
-        </a>
+        <button className="btn" onClick={() => { saveCodes(text + '\n'); setSaved(true); }}><Download size={15} /> Download</button>
       </div>
       <button className="btn btn-primary btn-block" onClick={onDone}>{saved ? 'Continue' : "I've saved them, continue"}</button>
     </div>
