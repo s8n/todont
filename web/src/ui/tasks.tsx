@@ -408,7 +408,9 @@ function TaskMeta({ task, opts }: { task: Task; opts: ListOptions }) {
 export function TaskItem({ task, opts, depth = 0 }: { task: Task; opts: ListOptions; depth?: number }) {
   const d = useData();
   const sel = useSelection();
-  const dnd = useContext(DndOn) && !!opts.sortable && !task.completedAt;
+  const sortable = useContext(DndOn) && !!opts.sortable;
+  // A completed task stays put, but tasks can still be dropped around and under it.
+  const dnd = sortable && !task.completedAt;
   const guide = useContext(DndGuide);
   const place: Place = { projectId: task.projectId, sectionId: task.sectionId, parentId: task.parentId };
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
@@ -458,7 +460,7 @@ export function TaskItem({ task, opts, depth = 0 }: { task: Task; opts: ListOpti
         className={`task${opts.card ? ' task-card' : ''}${task.completedAt ? ' is-done' : ''}${completing ? ' is-completing' : ''}${isSelected ? ' is-selected' : ''}${isOpen ? ' is-open' : ''}`}
         tabIndex={0}
         data-task={task.id}
-        {...(dnd && !opts.card ? { 'data-drag-row': 'task', 'data-id': task.id, 'data-depth': depth, 'data-section': task.sectionId ?? '' } : {})}
+        {...(sortable && !opts.card ? { 'data-drag-row': 'task', 'data-id': task.id, 'data-depth': depth, 'data-section': task.sectionId ?? '' } : {})}
         // Dragged by any part of the row; the handle is still there for the keyboard.
         {...(dnd ? { ...attributes, ...listeners, role: undefined, tabIndex: 0 } : {})}
         onClick={(e) => {
@@ -563,7 +565,7 @@ export function TaskList({ tasks, opts, depth = 0, containerId, place, adding, o
         </li>
       )}
       {opts.sortable && place && <DropEnd place={place} id={containerId} />}
-      {done.map((t) => <TaskItem key={t.id} task={t} opts={{ ...opts, sortable: false }} depth={depth} />)}
+      {done.map((t) => <TaskItem key={t.id} task={t} opts={opts} depth={depth} />)}
     </ul>
   );
 }
