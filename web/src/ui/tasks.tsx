@@ -213,7 +213,11 @@ export function DndArea({ children, guide = false }: { children: ReactNode; guid
     const top = (boundary < rects.length ? rects[boundary]!.top : rects[rects.length - 1]?.bottom ?? box.top) - box.top;
     // The line starts where a checkbox of that depth starts.
     const depth = st.target.depth;
-    const checks = st.rows.filter((r) => r.row.kind === 'task').map((r) => ({ d: r.row.depth ?? 0, x: r.el.querySelector('.check')!.getBoundingClientRect().left }));
+    // A task open in its editor has no checkbox to measure.
+    const checks = st.rows.flatMap((r) => {
+      const check = r.row.kind === 'task' ? r.el.querySelector('.check') : null;
+      return check ? [{ d: r.row.depth ?? 0, x: check.getBoundingClientRect().left }] : [];
+    });
     const at0 = checks.find((c) => c.d === 0)?.x ?? checks[0]?.x ?? box.left;
     const at1 = checks.find((c) => c.d === 1)?.x;
     const indent = at1 !== undefined ? at1 - at0 : 27;
@@ -452,10 +456,16 @@ export function TaskItem({ task, opts, depth = 0 }: { task: Task; opts: ListOpti
   const more = (anchor: Element) =>
     openMenu(anchor, taskMenu(task, anchor, { edit: () => setEditing(true), addSubtask: opts.flat ? undefined : () => { setAddingSub(true); if (task.collapsed) updateTask(task.id, { collapsed: false }); } }), 'end');
 
+  // Where tasks can be dragged, a row counts for the guide line, even while it
+  // is open in its editor: without it a drop just under the editor would nest
+  // under the task above.
+  const dragRow = sortable && !opts.card ? { 'data-drag-row': 'task', 'data-id': task.id, 'data-depth': depth, 'data-section': task.sectionId ?? '' } : {};
   if (editing) {
     return (
       <li className="task-li" ref={setNodeRef}>
-        <TaskEditor task={task} onDone={() => setEditing(false)} />
+        <div {...dragRow}>
+          <TaskEditor task={task} onDone={() => setEditing(false)} />
+        </div>
       </li>
     );
   }
@@ -470,7 +480,7 @@ export function TaskItem({ task, opts, depth = 0 }: { task: Task; opts: ListOpti
         className={`task${opts.card ? ' task-card' : ''}${task.completedAt ? ' is-done' : ''}${completing ? ' is-completing' : ''}${isSelected ? ' is-selected' : ''}${isOpen ? ' is-open' : ''}`}
         tabIndex={0}
         data-task={task.id}
-        {...(sortable && !opts.card ? { 'data-drag-row': 'task', 'data-id': task.id, 'data-depth': depth, 'data-section': task.sectionId ?? '' } : {})}
+        {...dragRow}
         // Dragged by any part of the row; the handle is still there for the keyboard.
         {...(dnd ? { ...attributes, ...listeners, role: undefined, tabIndex: 0 } : {})}
         onClick={(e) => {
