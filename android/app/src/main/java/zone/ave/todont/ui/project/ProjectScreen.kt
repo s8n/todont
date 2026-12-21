@@ -135,6 +135,8 @@ import zone.ave.todont.logic.InsertRow
 import zone.ave.todont.logic.InsertRowKind
 import zone.ave.todont.logic.InsertTarget
 import zone.ave.todont.logic.bySortOrder
+import zone.ave.todont.logic.Sibling
+import zone.ave.todont.logic.dropOrder
 import zone.ave.todont.logic.insertOrder
 import zone.ave.todont.logic.insertTarget
 import zone.ave.todont.logic.parts
@@ -302,6 +304,7 @@ private fun ProjectBody(projectId: String, s: Snapshot, today: String) {
     LaunchedEffect(kind) { if (kind.isNotEmpty()) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
     val latestGuide by rememberUpdatedState(guide)
     val latest by rememberUpdatedState(s)
+    val latestLingering by rememberUpdatedState(lingering)
     DisposableEffect(projectId, readOnly) {
         if (readOnly) return@DisposableEffect onDispose {}
         ui.fabDropHandler = {
@@ -310,7 +313,7 @@ private fun ProjectBody(projectId: String, s: Snapshot, today: String) {
                 null -> {}
                 is InsertTarget.Task -> {
                     val siblings = if (t.parentId != null) s.children[t.parentId].orEmpty() else s.topLevel(projectId, t.sectionId)
-                    val order = insertOrder(siblings.firstOrNull { it.id == t.afterId }?.sortOrder, siblings.map { it.sortOrder })
+                    val order = dropOrder(t, siblings.map { it.asSibling(latestLingering) })
                     ui.sheet = Sheet.QuickAdd(projectId, t.sectionId, t.parentId, sortOrder = order)
                 }
                 is InsertTarget.Section -> {
@@ -385,7 +388,7 @@ private fun ProjectBody(projectId: String, s: Snapshot, today: String) {
         // Put back in its own place: nothing to do.
         if (target == moveTarget(rows, at, at, startShift(rows, at))) return@stop
         settling = lines.subList(at, subtreeEnd(rows, at)).map { it.key }.toSet()
-        moved(ui, s, task, target)
+        moved(ui, s, task, target, lingering)
     }
 
     // A section header held and dragged: its tasks fold away, and it lands only between sections.
@@ -537,6 +540,7 @@ private fun ProjectBody(projectId: String, s: Snapshot, today: String) {
                     is Line.Add -> AddTaskRow { ui.sheet = Sheet.QuickAdd(projectId, line.sectionId) }
                     is Line.Item -> {
                         val lifted = m != null && !m.travelled && m.id == line.key
+                        val done = line.task.completedAt != null && line.task.id !in lingering
                         val pinnable = LocalPinnableContainer.current
                         TaskRow(
                             line.task, s, today,
@@ -545,10 +549,17 @@ private fun ProjectBody(projectId: String, s: Snapshot, today: String) {
                             last = lines.getOrNull(index + 1) !is Line.Item,
                             depth = line.depth,
                             collapsed = line.collapsed,
-                            dragModifier = Modifier.pointerInput(line.key, ui.selecting, readOnly) {
+                            // A completed task always sinks below the open ones, so moving it would show no change:
+                            // holding it only selects it, as a long press on any task does.
+                            dragModifier = Modifier.pointerInput(line.key, ui.selecting, readOnly, done) {
                                 if (ui.selecting || readOnly) return@pointerInput
                                 detectDragGesturesAfterLongPress(
                                     onDragStart = {
+                                        if (done) {
+                                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            ui.toggleSelect(line.task.id)
+                                            return@detectDragGesturesAfterLongPress
+                                        }
                                         hooks.start(line.key)
                                         // Keeps the row alive while it is scrolled out of sight, or the drag would end there.
                                         moving?.takeIf { it.id == line.key }?.pin = pinnable?.pin()
@@ -645,10 +656,13 @@ private fun gapAt(items: List<LazyListItemInfo>, top: Int, y: Float, hold: Bound
     return Gap(index(last.index) + 1, top + last.offset + last.size).also { hold.current = it.index }
 }
 
+/** A just-completed task still shown in place counts as open. */
+private fun Task.asSibling(lingering: Set<String>) = Sibling(id, sortOrder, completedAt == null || id in lingering)
+
 /** Put a dragged task where the guide showed: under a new parent, in a new section, between new neighbors. */
-private fun moved(ui: Ui, s: Snapshot, task: Task, t: InsertTarget.Task) {
+private fun moved(ui: Ui, s: Snapshot, task: Task, t: InsertTarget.Task, lingering: Set<String>) {
     val siblings = (if (t.parentId != null) s.children[t.parentId].orEmpty() else s.topLevel(task.projectId, t.sectionId)).filter { it.id != task.id }
-    val order = insertOrder(siblings.firstOrNull { it.id == t.afterId }?.sortOrder, siblings.map { it.sortOrder })
+    val order = dropOrder(t, siblings.map { it.asSibling(lingering) })
     ui.act(if (task.parentId == null && t.parentId != null) "Made a subtask" else "Task moved") {
         ui.app.actions.update(task.id) {
             if (t.parentId != task.parentId) put("parentId", t.parentId)

@@ -103,6 +103,20 @@ class InsertTest {
         assertEquals(1.25, insertOrder(1.0, listOf(1.0, 1.5, 2.0)), 0.0)
     }
 
+    @Test
+    fun aDropNextToACompletedTaskGoesAfterTheOpenOnes() {
+        // B(2) and C(3) open, A(1) completed and listed last: B, C, A.
+        val sibs = listOf(Sibling("a", 1.0, false), Sibling("b", 2.0, true), Sibling("c", 3.0, true))
+        fun at(after: String?, before: String?) = dropOrder(InsertTarget.Task(null, null, 0, after, before, false), sibs)
+        assertEquals(4.0, at("c", "a"), 0.0) // between C and A
+        assertEquals(4.0, at("a", null), 0.0) // under A
+        assertEquals(0.0, at(null, "b"), 0.0) // above B: first
+        assertEquals(2.5, at("b", "c"), 0.0)
+        // Under a collapsed parent, no neighbors: after the hidden open children.
+        assertEquals(4.0, at(null, null), 0.0)
+        assertEquals(1.0, dropOrder(InsertTarget.Task(null, "p", 1, null, null, true), emptyList()), 0.0)
+    }
+
     // Dragging an existing task: rows are the list without the dragged task and its subtasks.
 
     @Test

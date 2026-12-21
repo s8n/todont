@@ -95,6 +95,26 @@ fun insertOrder(afterOrder: Double?, siblingOrders: Collection<Double>): Double 
     if (afterOrder == null) orderBetween(null, siblingOrders.minOrNull())
     else orderBetween(afterOrder, siblingOrders.filter { it > afterOrder }.minOrNull())
 
+/** A task's sibling as [dropOrder] sees it; `open` also covers a just-completed task still shown in place. */
+data class Sibling(val id: String, val order: Double, val open: Boolean)
+
+/**
+ * The sortOrder for a task put where `target` says, among `siblings` (not
+ * including the task itself). Completed tasks are listed after the open ones,
+ * so their order says nothing about where an open task goes; and with no
+ * neighbor at all (under a collapsed parent) the children are hidden. Either
+ * way the task goes after the open siblings. The web app does the same.
+ */
+fun dropOrder(target: InsertTarget.Task, siblings: List<Sibling>): Double {
+    val after = siblings.firstOrNull { it.id == target.afterId }
+    val before = siblings.firstOrNull { it.id == target.beforeId }
+    val all = siblings.map { it.order }
+    if (after?.open == false || before?.open == false || (after == null && before == null)) {
+        return insertOrder(siblings.filter { it.open }.maxOfOrNull { it.order }, all)
+    }
+    return insertOrder(after?.order, all)
+}
+
 /** The index just past `rows[from]` and the rows shown under it (its subtasks, theirs, and so on). */
 fun subtreeEnd(rows: List<InsertRow>, from: Int): Int {
     val depth = rows[from].depth
