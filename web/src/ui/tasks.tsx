@@ -229,7 +229,17 @@ export function DndArea({ children, guide = false }: { children: ReactNode; guid
     if (!task) return;
     const place: Place = { projectId: task.projectId, sectionId: t.sectionId, parentId: t.parentId };
     if (wouldLoop(id, place)) return;
-    placeTask(id, place, d.task(t.afterId), d.task(t.beforeId));
+    let after = d.task(t.afterId);
+    let before = d.task(t.beforeId);
+    // Completed rows are listed after the open ones by when they were done, so
+    // their order says nothing about where an open task goes; and a collapsed
+    // parent hides its children. Either way the task goes after the open ones.
+    if (after?.completedAt || before?.completedAt || (!after && !before)) {
+      const sibs = siblingsAt(place).filter((s) => s.id !== id);
+      after = sibs[sibs.length - 1];
+      before = undefined;
+    }
+    placeTask(id, place, after, before);
   };
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
