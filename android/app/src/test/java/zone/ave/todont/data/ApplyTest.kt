@@ -42,7 +42,9 @@ class ApplyTest {
         put("projects", "shopping") { put("name", "shopping list") }
         // lasagna > (mince, pasta > (sheets), cheese)
         task("lasagna"); task("mince", parent = "lasagna"); task("pasta", parent = "lasagna")
-        task("sheets", parent = "pasta"); task("cheese", parent = "lasagna")
+        task("sheets", parent = "lasagna"); task("cheese", parent = "lasagna")
+        // Nested deeper than subtasks now go, as from before that rule.
+        t.tasks["sheets"] = t.tasks["sheets"]!!.copy(parentId = "pasta")
     }
 
     @Test
@@ -78,6 +80,24 @@ class ApplyTest {
         put("projects", "recipes") { put("isInbox", true); put("ownerId", "someone") }
         assertFalse(t.projects["recipes"]!!.isInbox)
         assertEquals(me, t.projects["recipes"]!!.ownerId)
+    }
+
+    @Test
+    fun subtasksGoOneLevelDeep() {
+        task("curry"); task("rice", parent = "curry")
+        // A task with subtasks can't become a subtask, and a subtask can't take one.
+        assertThrows(OpError::class.java) { put("tasks", "curry") { put("parentId", "lasagna") } }
+        assertThrows(OpError::class.java) { put("tasks", "rice") { put("parentId", "mince") } }
+        // A task added under a subtask (offline, say) goes under its top-level task.
+        task("salt", parent = "mince")
+        assertEquals("lasagna", t.tasks["salt"]!!.parentId)
+        // One nested deeper from before may stay where it is, or go to the top level, but not elsewhere.
+        put("tasks", "sheets") { put("title", "lasagna sheets") }
+        assertEquals("pasta", t.tasks["sheets"]!!.parentId)
+        assertThrows(OpError::class.java) { put("tasks", "sheets") { put("parentId", "mince") } }
+        put("tasks", "rice") { put("parentId", JsonNull) }
+        put("tasks", "curry") { put("parentId", "lasagna") }
+        assertEquals("lasagna", t.tasks["curry"]!!.parentId)
     }
 
     @Test
@@ -342,12 +362,13 @@ class ApplyTest {
         val root = copies.single { it.parentId == null }
         assertEquals("lasagna", root.title)
         val idx = childrenIndex(t.tasks.values)
-        assertEquals(listOf("mince", "pasta", "cheese"), idx[root.id]!!.map { it.title })
+        // Subtasks go one level deep: the copy of sheets (under pasta, from before that rule) comes under the copied lasagna.
+        assertEquals(listOf("mince", "pasta", "sheets", "cheese"), idx[root.id]!!.map { it.title })
         val mince = idx[root.id]!!.first()
         assertEquals(2, mince.priority)
         assertEquals("500g", mince.description)
         val pasta = idx[root.id]!![1]
-        assertEquals(listOf("sheets"), idx[pasta.id]!!.map { it.title })
+        assertNull(idx[pasta.id])
         // The originals are untouched.
         assertEquals(111L, t.tasks["mince"]!!.completedAt)
         assertEquals("recipes", t.tasks["lasagna"]!!.projectId)
@@ -436,8 +457,11 @@ class ApplyTest {
     @Test fun undoOfMoveToAnotherProject() {
         put("sections", "s1") { put("projectId", "recipes"); put("name", "italian") }
         put("tasks", "lasagna") { put("sectionId", "s1") }
-        roundTrip(Op("put", "tasks", "pasta", buildJsonObject { put("projectId", "shopping") }))
+        roundTrip(Op("put", "tasks", "lasagna", buildJsonObject { put("projectId", "shopping") }))
     }
+
+    @Test fun undoOfMovingASubtaskToAnotherProject() =
+        roundTrip(Op("put", "tasks", "mince", buildJsonObject { put("projectId", "shopping") }))
 
     @Test fun undoOfDuplicate() {
         val ops = duplicateOps(t.tasks["lasagna"]!!, childrenIndex(t.tasks.values), DuplicateTarget("shopping", null, null, 1.0), now = 7000)

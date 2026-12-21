@@ -468,7 +468,19 @@ function buildTaskOps(
   // Reminder ops reference the task, so the task has to come first.
   out.push({ op: 'put', table: 'tasks', id, fields }, ...reminders);
   created.push(id);
-  (inp.subtasks ?? []).forEach((sub, i) =>
+  // Subtasks go one level deep: a subtask's own subtasks follow it as its siblings.
+  const subs: (TaskInput | string)[] = [];
+  const flatten = (list: (TaskInput | string)[]) => {
+    for (const sub of list) {
+      if (typeof sub === 'string') subs.push(sub);
+      else {
+        subs.push({ ...sub, subtasks: undefined });
+        flatten(sub.subtasks ?? []);
+      }
+    }
+  };
+  flatten(inp.subtasks ?? []);
+  subs.forEach((sub, i) =>
     buildTaskOps(
       w,
       sub,

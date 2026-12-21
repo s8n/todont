@@ -285,13 +285,14 @@ export function TaskDetail({ id }: { id: string }) {
           </div>
         </div>
 
-        <section className="detail-section">
+        {/* Subtasks go one level deep: a subtask shows this only for subtasks it had from before. */}
+        {(!task.parentId || subs.length > 0) && <section className="detail-section">
           <h2>Subtasks {subs.length > 0 && <span className="count">{subs.filter((s) => s.completedAt).length}/{subs.length}</span>}</h2>
           <DndArea>
             <TaskList tasks={subs} opts={{ sortable: true, showCompleted: true }} depth={0} containerId={`detail:${task.id}`} place={{ projectId: task.projectId, sectionId: task.sectionId, parentId: task.id }} />
           </DndArea>
-          <AddTask place={{ projectId: task.projectId, sectionId: task.sectionId, parentId: task.id }} label="Add subtask" />
-        </section>
+          {!task.parentId && <AddTask place={{ projectId: task.projectId, sectionId: task.sectionId, parentId: task.id }} label="Add subtask" />}
+        </section>}
 
         <section className="detail-section">
           <h2>Comments {comments.length > 0 && <span className="count">{comments.length}</span>}</h2>

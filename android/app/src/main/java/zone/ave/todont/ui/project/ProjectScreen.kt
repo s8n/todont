@@ -107,6 +107,8 @@ import androidx.compose.ui.layout.PinnableContainer
 import androidx.compose.ui.layout.LocalPinnableContainer
 import androidx.compose.ui.layout.layout
 import zone.ave.todont.logic.moveTarget
+import zone.ave.todont.logic.dropAllowed
+import zone.ave.todont.logic.maxDropDepth
 import zone.ave.todont.logic.nearestGap
 import zone.ave.todont.logic.sectionEnd
 import zone.ave.todont.logic.sectionGaps
@@ -295,9 +297,11 @@ private fun ProjectBody(projectId: String, s: Snapshot, today: String) {
             val gap = gapAt(items, listState.layoutInfo.beforeContentPadding, y, hold, 14.dp.toPx())
             val pastEnd = gap.index >= lines.size && y > gap.y + 36.dp.toPx()
             val shift = tracker.shift(gap.index, x, step)
-            val target = insertTarget(rows, gap.index, shift, pastEnd)
+            // A new task can go under a top-level task, no deeper (subtasks go one level deep).
+            val target = insertTarget(rows, gap.index, shift, pastEnd, maxDropDepth(0, false))
+                .takeUnless { it is InsertTarget.Task && !dropAllowed(it, null, false) }
             if (target is InsertTarget.Task) (lines.getOrNull(gap.index - 1) as? Line.Item)?.let { tracker.settle(target.depth - it.depth, x, step) }
-            InsertGuide(target, if (pastEnd) gap.y + 14.dp.toPx() else gap.y - between(lines, gap.index))
+            if (target == null) null else InsertGuide(target, if (pastEnd) gap.y + 14.dp.toPx() else gap.y - between(lines, gap.index))
         }
     }
     val kind = when (val t = guide?.target) { null -> ""; is InsertTarget.Section -> "section"; is InsertTarget.Task -> if (t.asSubtask) "subtask" else "task" }
@@ -344,7 +348,8 @@ private fun ProjectBody(projectId: String, s: Snapshot, today: String) {
         else {
             val gap = gapAt(items, listState.layoutInfo.beforeContentPadding, y, moveHold, 14.dp.toPx()) { if (it >= end) it - (end - from) else it }
             val shift = moveTracker.shift(gap.index, x, step)
-            moveTarget(rows, from, gap.index, shift)?.let { target ->
+            val limits = moveLimits(lines, s, from)
+            moveTarget(rows, from, gap.index, shift, limits.maxDepth)?.takeIf { limits.allows(it) }?.let { target ->
                 (withoutSubtree(rows, from).getOrNull(gap.index - 1))?.takeIf { it.kind == InsertRowKind.Task }?.let { moveTracker.settle(target.depth - it.depth, x, step) }
                 InsertGuide(target, gap.y - between(lines.subList(0, from) + lines.subList(end, lines.size), gap.index))
             }
@@ -386,7 +391,7 @@ private fun ProjectBody(projectId: String, s: Snapshot, today: String) {
         if (!d.travelled) { ui.toggleSelect(task.id); return@stop }
         val target = latestMove?.target as? InsertTarget.Task ?: return@stop
         // Put back in its own place: nothing to do.
-        if (target == moveTarget(rows, at, at, startShift(rows, at))) return@stop
+        if (target == moveTarget(rows, at, at, startShift(rows, at), moveLimits(lines, s, at).maxDepth)) return@stop
         settling = lines.subList(at, subtreeEnd(rows, at)).map { it.key }.toSet()
         moved(ui, s, task, target, lingering)
     }
@@ -654,6 +659,17 @@ private fun gapAt(items: List<LazyListItemInfo>, top: Int, y: Float, hold: Bound
     }
     val last = items.last()
     return Gap(index(last.index) + 1, top + last.offset + last.size).also { hold.current = it.index }
+}
+
+/** Where the task at `lines[at]` may be dragged: subtasks go one level deep. */
+private class MoveLimits(val parentId: String?, val hasSubtasks: Boolean, val maxDepth: Int) {
+    fun allows(t: InsertTarget.Task) = dropAllowed(t, parentId, hasSubtasks)
+}
+
+private fun moveLimits(lines: List<Line>, s: Snapshot, at: Int): MoveLimits {
+    val line = lines.getOrNull(at) as? Line.Item ?: return MoveLimits(null, false, Int.MAX_VALUE)
+    val has = s.children[line.task.id].orEmpty().isNotEmpty()
+    return MoveLimits(line.task.parentId, has, maxDropDepth(line.depth, has))
 }
 
 /** A just-completed task still shown in place counts as open. */

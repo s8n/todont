@@ -27,8 +27,11 @@ export type InsertTarget =
  * allows and one level under the row above. `pastEnd` means the pointer is in
  * the empty space under the last row. Below a section's "Add task" line,
  * below a folded section and past the end, the target is a new section.
+ * Moving right stops at `maxDepth` (see {@link maxDropDepth}); where the
+ * position itself needs more (right above a subtask), the target is deeper
+ * than that and {@link dropAllowed} turns it down.
  */
-export function insertTarget(rows: InsertRow[], boundary: number, depthShift = 0, pastEnd = false): InsertTarget {
+export function insertTarget(rows: InsertRow[], boundary: number, depthShift = 0, pastEnd = false, maxDepth = Infinity): InsertTarget {
   const b = Math.max(0, Math.min(rows.length, boundary));
   const above = rows[b - 1];
   const below = rows[b];
@@ -51,7 +54,7 @@ export function insertTarget(rows: InsertRow[], boundary: number, depthShift = 0
   }
   const aboveDepth = above.depth ?? 0;
   const min = below?.kind === 'task' ? (below.depth ?? 0) : 0;
-  const depth = Math.max(Math.min(min, aboveDepth + 1), Math.min(aboveDepth + 1, aboveDepth + depthShift));
+  const depth = Math.max(Math.min(min, aboveDepth + 1), Math.min(aboveDepth + 1, aboveDepth + depthShift, maxDepth));
   // Walking up from the guide: the first row at the new depth is the previous sibling, the first shallower one the parent.
   let afterId: string | null = null;
   let parentId: string | null = null;
@@ -76,4 +79,20 @@ export function insertTarget(rows: InsertRow[], boundary: number, depthShift = 0
     }
   }
   return task(above.sectionId ?? null, parentId, depth, afterId, beforeId, depth === aboveDepth + 1);
+}
+
+/**
+ * Subtasks go one level deep: a task can only go under a top-level task, and
+ * one with subtasks of its own can't go under another task at all. A task
+ * nested deeper from before this rule may stay where it is. `depth` is where
+ * the task is now (0 for a new one).
+ */
+export function maxDropDepth(depth: number, hasSubtasks: boolean): number {
+  return Math.max(hasSubtasks ? 0 : 1, depth);
+}
+
+/** Whether a task (see {@link maxDropDepth}) may be put at `target`. */
+export function dropAllowed(target: { parentId: string | null; depth: number }, task: { parentId: string | null; hasSubtasks: boolean }): boolean {
+  if (target.parentId === task.parentId || target.parentId === null) return true;
+  return !task.hasSubtasks && target.depth === 1;
 }

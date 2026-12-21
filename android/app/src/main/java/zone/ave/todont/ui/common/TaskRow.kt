@@ -220,7 +220,8 @@ fun TaskMenu(task: Task, s: Snapshot, expanded: Boolean, onDismiss: () -> Unit) 
         }
         item("Move to…", Icons.AutoMirrored.Outlined.DriveFileMove) { ui.sheet = Sheet.PickProject(ids, PickMode.Move) }
         MenuDivider()
-        item("Add subtask", Icons.Outlined.SubdirectoryArrowRight) { ui.sheet = Sheet.QuickAdd(task.projectId, task.sectionId, task.id) }
+        // Subtasks go one level deep.
+        if (task.parentId == null) item("Add subtask", Icons.Outlined.SubdirectoryArrowRight) { ui.sheet = Sheet.QuickAdd(task.projectId, task.sectionId, task.id) }
         item("Set date…", Icons.Outlined.CalendarToday) { ui.sheet = Sheet.Date(ids) }
         item("Set priority…", Icons.Outlined.Flag) { ui.sheet = Sheet.Priority(ids) }
         item("Select", Icons.Outlined.CheckBox) { ui.toggleSelect(task.id) }

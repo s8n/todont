@@ -309,12 +309,15 @@ export function mergeIntoProject(projectId: string, source: Changes, sourceProje
   // `existing` is the open tasks already at the place being filled; null when that place is new.
   const place = (tasks: typeof incoming, sectionId: string | null, parentId: string | null, existing: Task[] | null) => {
     let order = existing ? orderAfter(existing) : 1;
-    for (const t of tasks.sort(byOrder)) {
-      const kids = incoming.filter((x) => x.parentId === t.id);
+    const kidsOf = (t: (typeof incoming)[number]) => incoming.filter((x) => x.parentId === t.id).sort(byOrder);
+    // Subtasks go one level deep: deeper ones follow their own parent, as its siblings.
+    const deeper = (t: (typeof incoming)[number]): typeof incoming => kidsOf(t).flatMap((k) => [k, ...deeper(k)]);
+    const list = parentId ? tasks.sort(byOrder).flatMap((t) => [t, ...deeper(t)]) : tasks.sort(byOrder);
+    for (const t of list) {
       const match = existing?.find((x) => key(x.title) === key(t.title));
       if (match) {
         result.skipped++;
-        place(kids, sectionId, match.id, d.children(match.id).filter((x) => !x.completedAt));
+        if (!parentId) place(kidsOf(t), sectionId, match.id, d.children(match.id).filter((x) => !x.completedAt));
         continue;
       }
       const id = newId();
@@ -330,7 +333,7 @@ export function mergeIntoProject(projectId: string, source: Changes, sourceProje
       }
       for (const c of notes.filter((x) => x.taskId === t.id)) ops.push(put('comments', newId(), { taskId: id, content: c.content, attachment: null }));
       result.added++;
-      place(kids, sectionId, id, null);
+      if (!parentId) place(kidsOf(t), sectionId, id, null);
     }
   };
   for (const [from, to] of sectionIds) {

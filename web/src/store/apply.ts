@@ -70,6 +70,17 @@ export function purgeProject(w: Writer, projectId: string): void {
   }
 }
 
+/** Subtasks go one level deep: a task put under a subtask goes under its top-level task, as the server does. */
+function topLevelParent(tasks: Map<string, Task>, parentId: string | null): string | null {
+  let p = live(tasks.get(parentId ?? ''));
+  for (let i = 0; p?.parentId && i < 100; i++) {
+    const up = live(tasks.get(p.parentId));
+    if (!up) break;
+    p = up;
+  }
+  return p ? p.id : parentId;
+}
+
 function putTask(w: Writer, id: string, f: Record<string, any>, me: string, now: number): void {
   const old = w.t.tasks.get(id);
   if (old?.deletedAt) return;
@@ -79,6 +90,7 @@ function putTask(w: Writer, id: string, f: Record<string, any>, me: string, now:
       labels: [], dueDate: null, dueTime: null, recurrence: null, deadline: null, durationMin: null, assigneeId: null,
       sortOrder: 0, collapsed: false, completedAt: null, completedBy: null, createdAt: now, ...f, createdBy: me, updatedAt: now,
     };
+    if (t.parentId) t.parentId = topLevelParent(w.t.tasks, t.parentId);
     const parent = live(w.t.tasks.get(t.parentId ?? ''));
     if (t.parentId && (!parent || parent.projectId !== t.projectId)) t.parentId = null;
     else if (parent) t.sectionId = parent.sectionId;
@@ -173,6 +185,7 @@ export function applyOp(w: Writer, op: Op, me: string, now: number): void {
     if (!task?.deletedAt) return;
     const stamp = task.deletedAt;
     const root: Task = { ...task, deletedAt: null };
+    if (root.parentId) root.parentId = topLevelParent(t.tasks, root.parentId);
     const parent = live(t.tasks.get(root.parentId ?? ''));
     if (root.parentId && !parent) root.parentId = null;
     // The parent may have moved since: the subtask goes back under it, wherever it is now.

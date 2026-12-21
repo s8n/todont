@@ -49,8 +49,12 @@ sealed interface InsertTarget {
  *
  * Below a section's "Add task" line, below a folded section, and past the end
  * of the list the target is a new section.
+ *
+ * Moving right stops at `maxDepth` (see [maxDropDepth]); where the position
+ * itself needs more (right above a subtask), the target is deeper than that
+ * and [dropAllowed] turns it down.
  */
-fun insertTarget(rows: List<InsertRow>, boundary: Int, depthShift: Int = 0, pastEnd: Boolean = false): InsertTarget {
+fun insertTarget(rows: List<InsertRow>, boundary: Int, depthShift: Int = 0, pastEnd: Boolean = false, maxDepth: Int = Int.MAX_VALUE): InsertTarget {
     val b = boundary.coerceIn(0, rows.size)
     val above = rows.getOrNull(b - 1)
     val below = rows.getOrNull(b)
@@ -66,7 +70,8 @@ fun insertTarget(rows: List<InsertRow>, boundary: Int, depthShift: Int = 0, past
         below == null && pastEnd -> InsertTarget.Section(rows.lastOrNull { it.kind == InsertRowKind.Section }?.id, null)
         else -> {
             val min = if (below?.kind == InsertRowKind.Task) below.depth else 0
-            val depth = (above.depth + depthShift).coerceIn(minOf(min, above.depth + 1), above.depth + 1)
+            val lowest = minOf(min, above.depth + 1)
+            val depth = (above.depth + depthShift).coerceIn(lowest, maxOf(lowest, minOf(above.depth + 1, maxDepth)))
             // Walking up from the guide: the first row at the new depth is the previous sibling, the first one shallower is the parent.
             var afterId: String? = null
             var parentId: String? = null
@@ -132,8 +137,20 @@ fun withoutSubtree(rows: List<InsertRow>, from: Int): List<InsertRow> = rows.sub
  * put it. The depth rules are those of [insertTarget]. Null between sections,
  * where only a section could go.
  */
-fun moveTarget(rows: List<InsertRow>, from: Int, boundary: Int, depthShift: Int): InsertTarget.Task? =
-    insertTarget(withoutSubtree(rows, from), boundary, depthShift) as? InsertTarget.Task
+fun moveTarget(rows: List<InsertRow>, from: Int, boundary: Int, depthShift: Int, maxDepth: Int = Int.MAX_VALUE): InsertTarget.Task? =
+    insertTarget(withoutSubtree(rows, from), boundary, depthShift, maxDepth = maxDepth) as? InsertTarget.Task
 
 /** The shift that keeps a task dragged from `rows[from]` at its own depth while it is still in its own gap. */
 fun startShift(rows: List<InsertRow>, from: Int): Int = rows[from].depth - (rows.getOrNull(from - 1)?.takeIf { it.kind == InsertRowKind.Task }?.depth ?: 0)
+
+/**
+ * Subtasks go one level deep: a task can only go under a top-level task, and
+ * one with subtasks of its own can't go under another task at all. A task
+ * nested deeper from before this rule may stay where it is. `depth` is where
+ * the task is now (0 for a new one). The web app does the same.
+ */
+fun maxDropDepth(depth: Int, hasSubtasks: Boolean): Int = maxOf(if (hasSubtasks) 0 else 1, depth)
+
+/** Whether a task under `parentId` (null: top level) may be put at `target`; see [maxDropDepth]. */
+fun dropAllowed(target: InsertTarget.Task, parentId: String?, hasSubtasks: Boolean): Boolean =
+    target.parentId == parentId || target.parentId == null || (!hasSubtasks && target.depth == 1)

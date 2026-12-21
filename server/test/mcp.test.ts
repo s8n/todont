@@ -218,11 +218,11 @@ describe('MCP', () => {
     expect(overview.data.projects.map((p: any) => [p.name, p.openTasks])).toEqual([['Inbox', 0], ['recipes', 5], ['shopping list', 0]]);
 
     const dup = await call(t, 'duplicate_task', { id: added.data.ids[0], project: 'shopping list', subtasks_only: true });
-    expect(dup.data.copied).toBe(3);
+    // Subtasks go one level deep, so the sauce's tomatoes became a subtask of the lasagna, right after it.
+    expect(dup.data.copied).toBe(4);
     const shop = await call(t, 'get_project', { project: 'shopping list' });
-    expect(shop.data.tasks.map((x: any) => x.title)).toEqual(['450g of mozz', '1 onion', 'sauce']);
-    expect(shop.data.tasks[2].subtasks[0].title).toBe('tomatoes');
-    expect((await call(t, 'get_project', { project: 'recipes' })).data.tasks[0].subtasks).toHaveLength(3);
+    expect(shop.data.tasks.map((x: any) => x.title)).toEqual(['450g of mozz', '1 onion', 'sauce', 'tomatoes']);
+    expect((await call(t, 'get_project', { project: 'recipes' })).data.tasks[0].subtasks.map((x: any) => x.title)).toEqual(['450g of mozz', '1 onion', 'sauce', 'tomatoes']);
 
     await call(t, 'move_task', { id: shop.data.tasks[0].id, project: 'shopping list', section: 'dairy' });
     await call(t, 'update_task', { id: shop.data.tasks[1].id, due: 'tomorrow 5pm', priority: 1, labels: ['veg'] });
@@ -230,7 +230,7 @@ describe('MCP', () => {
     expect(urgent.data.tasks.map((x: any) => x.title)).toEqual(['1 onion']);
     expect(urgent.data.tasks[0].due).toMatch(/T17:00$/);
     await call(t, 'complete_tasks', { ids: [shop.data.tasks[2].id] });
-    expect((await call(t, 'list_tasks', { project: 'shopping list' })).data.count).toBe(2);
+    expect((await call(t, 'list_tasks', { project: 'shopping list' })).data.count).toBe(3);
     await call(t, 'add_comment', { task_id: shop.data.tasks[1].id, content: 'red ones' });
     expect((await call(t, 'get_task', { id: shop.data.tasks[1].id })).data.comments[0].content).toBe('red ones');
   });

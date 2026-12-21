@@ -62,7 +62,10 @@ itself is read for Quick Add markers (see [SYNTAX.md](SYNTAX.md)).
 { "project": "shopping list", "section": "dairy" }
 ```
 
-or `{ "parentId": "<task id>" }` to put it under another task. `duplicate`
+or `{ "parentId": "<task id>" }` to put it under another task. Subtasks go
+one level deep: the new parent has to be a top-level task, and a task that has
+subtasks can't be put under another task. Subtasks given inside a subtask (as
+with the sauce above) are added after it, as its siblings. `duplicate`
 with no body copies in place. With `"subtasksOnly": true` it copies the
 subtasks as top-level tasks at the destination and leaves the parent out.
 

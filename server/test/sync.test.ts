@@ -141,6 +141,51 @@ describe('sync', () => {
     expect(bad.rejected[0]!.error).toMatch(/own subtask/);
   });
 
+  it('keeps subtasks one level deep', async () => {
+    const u = await makeUser('ave');
+    const [a, a1, b, b1, c] = [newId(), newId(), newId(), newId(), newId()];
+    await syncOps(
+      u,
+      put('tasks', a, { projectId: u.inboxId, title: 'a', sortOrder: 1 }),
+      put('tasks', a1, { projectId: u.inboxId, parentId: a, title: 'a1', sortOrder: 1 }),
+      put('tasks', b, { projectId: u.inboxId, title: 'b', sortOrder: 2 }),
+      put('tasks', b1, { projectId: u.inboxId, parentId: b, title: 'b1', sortOrder: 1 }),
+      put('tasks', c, { projectId: u.inboxId, title: 'c', sortOrder: 3 }),
+    );
+    // A task with subtasks can't become a subtask, and a subtask can't take one.
+    expect((await syncOps(u, put('tasks', a, { parentId: b }))).rejected[0]!.error).toMatch(/with subtasks cannot become a subtask/);
+    expect((await syncOps(u, put('tasks', c, { parentId: b1 }))).rejected[0]!.error).toMatch(/subtask cannot have subtasks/);
+    // A task added under a subtask (offline, say) goes under its top-level task.
+    const n = newId();
+    const r = await syncOps(u, put('tasks', n, { projectId: u.inboxId, parentId: a1, title: 'n' }));
+    expect(r.rejected).toEqual([]);
+    expect(r.changes.tasks!.find((x) => x.id === n)!.parentId).toBe(a);
+    // Once a task has no subtasks left it can become one.
+    await syncOps(u, del('tasks', a1), del('tasks', n));
+    expect((await syncOps(u, put('tasks', a, { parentId: b }))).rejected).toEqual([]);
+    // Restoring a subtask whose parent has since become a subtask puts it under the top-level task.
+    await syncOps(u, { op: 'restore', table: 'tasks', id: a1 });
+    expect((await rows('SELECT parentId FROM tasks WHERE id = ?1', a1))[0]).toMatchObject({ parentId: b });
+  });
+
+  it('lets a task nested deeper before the rule stay where it is', async () => {
+    const u = await makeUser('ave');
+    const [a, a1, a2, b] = [newId(), newId(), newId(), newId()];
+    await syncOps(
+      u,
+      put('tasks', a, { projectId: u.inboxId, title: 'a' }),
+      put('tasks', a1, { projectId: u.inboxId, parentId: a, title: 'a1' }),
+      put('tasks', a2, { projectId: u.inboxId, title: 'a2' }),
+      put('tasks', b, { projectId: u.inboxId, title: 'b' }),
+    );
+    await E.DB.prepare('UPDATE tasks SET parentId = ?1 WHERE id = ?2').bind(a1, a2).run();
+    expect((await syncOps(u, put('tasks', a2, { title: 'a2!', sortOrder: 5 }))).rejected).toEqual([]);
+    expect((await syncOps(u, put('tasks', a1, { title: 'a1!', parentId: a }))).rejected).toEqual([]);
+    // But not move under another task; to the top level is fine.
+    expect((await syncOps(u, put('tasks', a1, { parentId: b }))).rejected).toHaveLength(1);
+    expect((await syncOps(u, put('tasks', a1, { parentId: null }))).rejected).toEqual([]);
+  });
+
   it('duplicates a recipe into the shopping list with one push', async () => {
     const u = await makeUser('ave');
     const [recipes, shopping, lasagna] = [newId(), newId(), newId()];

@@ -94,6 +94,21 @@ class InsertTest {
     }
 
     @Test
+    fun subtasksGoOneLevelDeep() {
+        // Under the (older, deeper) butter, a task without subtasks goes no deeper than a subtask of lasagna.
+        assertEquals(InsertTarget.Task(null, "lasagna", 1, "bechamel", null, false), insertTarget(rows, 4, 3, maxDepth = maxDropDepth(0, false)))
+        // One with subtasks stays at the top level, unless the place itself needs more (right above a subtask).
+        assertEquals(InsertTarget.Task(null, null, 0, "lasagna", "curry", false), insertTarget(rows, 4, 1, maxDepth = maxDropDepth(0, true)))
+        assertEquals(InsertTarget.Task(null, "lasagna", 1, null, "mince", true), insertTarget(rows, 1, 1, maxDepth = maxDropDepth(0, true)))
+        assertEquals(false, dropAllowed(InsertTarget.Task(null, "lasagna", 1, null, "mince", true), null, hasSubtasks = true))
+        assertEquals(true, dropAllowed(InsertTarget.Task(null, "lasagna", 1, null, "mince", true), null, hasSubtasks = false))
+        assertEquals(false, dropAllowed(InsertTarget.Task(null, "bechamel", 2, null, null, true), null, hasSubtasks = false))
+        // Nested deeper before the rule: it may stay under its parent.
+        assertEquals(true, dropAllowed(InsertTarget.Task(null, "bechamel", 2, null, null, true), "bechamel", hasSubtasks = false))
+        assertEquals(2, maxDropDepth(2, false))
+    }
+
+    @Test
     fun theOrderLandsBetweenTheNeighbors() {
         assertEquals(1.5, insertOrder(1.0, listOf(1.0, 2.0, 3.0)), 0.0)
         assertEquals(4.0, insertOrder(3.0, listOf(1.0, 2.0, 3.0)), 0.0)

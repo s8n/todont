@@ -293,6 +293,21 @@ async function preload(tx: Tx, ops: Op[]): Promise<void> {
 
 // ---- handlers --------------------------------------------------------------
 
+/**
+ * Subtasks go one level deep. A task put under a subtask (added offline, say,
+ * before its parent became one, or copied from an older, deeper tree) goes
+ * under that subtask's top-level task instead.
+ */
+function topLevelParent(tx: Tx, parentId: string | null | undefined): string | null | undefined {
+  let p = tx.live('tasks', parentId);
+  for (let i = 0; p?.parentId && i < 100; i++) {
+    const up = tx.live('tasks', p.parentId);
+    if (!up) break;
+    p = up;
+  }
+  return p ? p.id : parentId;
+}
+
 function normalizeTask(tx: Tx, t: AnyRow): void {
   if (typeof t.title !== 'string' || !t.title.trim()) throw new OpError('A task needs a title');
   text(t.title, 'Title', 4000);
@@ -374,6 +389,7 @@ function putTask(tx: Tx, id: string, raw: Record<string, unknown>): void {
     // A subtask added (perhaps offline) under a parent that has since moved goes where the parent is now.
     const parent = tx.live('tasks', t.parentId);
     if (parent && parent.projectId !== t.projectId && tx.isMember(parent.projectId) && tx.live('projects', parent.projectId)) t.projectId = parent.projectId;
+    if (t.parentId) t.parentId = topLevelParent(tx, t.parentId);
     normalizeTask(tx, t);
     tx.put('tasks', t);
     tx.result.projects.add(t.projectId);
@@ -399,6 +415,9 @@ function putTask(tx: Tx, id: string, raw: Record<string, unknown>): void {
       if (p.id === id) throw new OpError('A task cannot be moved under its own subtask');
       p = tx.get('tasks', p.parentId);
     }
+    // Subtasks go one level deep. A task already deeper (from before this rule) may stay where it is.
+    if (tx.live('tasks', t.parentId)?.parentId) throw new OpError('A subtask cannot have subtasks');
+    if (tx.descendants(id).length) throw new OpError('A task with subtasks cannot become a subtask');
   }
   if ('completedAt' in f) t.completedBy = t.completedAt ? tx.userId : null;
   normalizeTask(tx, t);
@@ -474,6 +493,8 @@ function restoreTask(tx: Tx, id: string): void {
   if (!t.deletedAt) return;
   const stamp = t.deletedAt;
   const root: AnyRow = { ...t, deletedAt: null };
+  // Its parent may have become a subtask since; subtasks go one level deep.
+  if (root.parentId) root.parentId = topLevelParent(tx, root.parentId);
   const parent = tx.live('tasks', root.parentId);
   if (root.parentId && !parent) root.parentId = null;
   // The parent may have moved since (if it went to a project the user can't see, so does the subtask: it stays under it).

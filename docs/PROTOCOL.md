@@ -122,6 +122,12 @@ Conventions:
   picture itself is at `GET /api/users/<id>/avatar`.
 - A subtask is a task with `parentId`. It always has its parent's `projectId`
   and `sectionId`; the server enforces this.
+- Subtasks go one level deep: a parent is a top-level task. A task created
+  (or restored) under a subtask goes under that subtask's top-level task
+  instead. Changing a task's `parentId` is refused if the new parent is a
+  subtask, or if the task has subtasks (completed ones count, deleted ones
+  don't). Trees deeper than that, from before this rule, are left as they
+  are: their tasks can keep their `parentId` or go to the top level.
 - Each user has one project with `isInbox: true`.
 - `settings` has one row per user, with id equal to the user id and a `data`
   object (see `SettingsData`). A put merges `data` key by key. Besides the
@@ -231,7 +237,7 @@ when it applies an op locally:
 | `del` a task | its subtasks, at any depth, are deleted |
 | `put` a task with a new `projectId` | subtasks follow; `sectionId` and `parentId` reset to null unless given |
 | `put` a task with a new `sectionId` | subtasks follow |
-| `put` a task with `parentId` | takes the parent's section; refused if it would make a loop |
+| `put` a task with `parentId` | takes the parent's section; refused if it would make a loop, or break the one-level rule above (a new task goes under the top-level task instead) |
 | `put` a task with `completedAt` set | open subtasks are completed too; `completedBy` is set |
 | rename a label | the name changes on every task the user can see |
 | `del` a label | the name is removed from every task the user can see |

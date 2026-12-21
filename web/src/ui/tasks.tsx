@@ -22,7 +22,7 @@ import {
   ArrowRightLeft, CalendarDays, Check, ChevronDown, ChevronRight, Copy, CopyPlus, Flag, GripVertical, Hash, Link2, ListPlus, ListTree,
   MessageSquare, MoreHorizontal, Pencil, Plus, Repeat, Target, Trash2,
 } from 'lucide-react';
-import { addDays, formatDue, insertTarget, startOfWeek, type InsertRow, type InsertTarget, type Task } from '@todont/shared';
+import { addDays, dropAllowed, formatDue, insertTarget, maxDropDepth, startOfWeek, type InsertRow, type InsertTarget, type Task } from '@todont/shared';
 import { data, useData } from '../session';
 import { completeTasks, deleteTasks, duplicateTasks, moveTasks, placeTask, uncompleteTask, updateTask, updateTasks, type Place } from '../actions';
 import { openTask, useLocation } from '../router';
@@ -152,6 +152,8 @@ interface GuideState {
   boundary: number;
   anchorX: number;
   target: InsertTarget | null;
+  /** The dragged task, for where subtasks may go (one level deep). */
+  moving: { parentId: string | null; hasSubtasks: boolean; maxDepth: number };
 }
 
 function readRows(area: HTMLElement, draggedId: string): GuideRow[] {
@@ -181,7 +183,14 @@ export function DndArea({ children, guide = false }: { children: ReactNode; guid
   const startGuide = (e: DragStartEvent) => {
     if (!guide || !areaRef.current) return;
     const p = e.activatorEvent as PointerEvent;
-    g.current = { rows: readRows(areaRef.current, String(e.active.id)), boundary: -1, anchorX: p.clientX ?? 0, target: null };
+    const id = String(e.active.id);
+    const d = data();
+    const task = d.task(id);
+    let depth = 0;
+    for (let q = d.task(task?.parentId); q && depth < 50; q = d.task(q.parentId)) depth++;
+    const hasSubtasks = d.children(id).length > 0;
+    const moving = { parentId: task?.parentId ?? null, hasSubtasks, maxDepth: maxDropDepth(depth, hasSubtasks) };
+    g.current = { rows: readRows(areaRef.current, id), boundary: -1, anchorX: p.clientX ?? 0, target: null, moving };
   };
   const moveGuide = (e: DragMoveEvent) => {
     const st = g.current;
@@ -200,14 +209,15 @@ export function DndArea({ children, guide = false }: { children: ReactNode; guid
     }
     if (boundary !== st.boundary) { st.boundary = boundary; st.anchorX = x; }
     const shift = Math.trunc((x - st.anchorX) / LEVEL_STEP);
-    const target = insertTarget(st.rows.map((r) => r.row), boundary, shift);
+    const target = insertTarget(st.rows.map((r) => r.row), boundary, shift, false, st.moving.maxDepth);
     // Movement beyond what the place allows is forgotten, so a small move back takes effect at once.
     const above = st.rows[boundary - 1]?.row;
     if (target.kind === 'task' && above?.kind === 'task') {
       const allowed = target.depth - (above.depth ?? 0);
       if (allowed !== shift) st.anchorX = x - allowed * LEVEL_STEP;
     }
-    st.target = target.kind === 'task' ? target : null;
+    // Subtasks go one level deep: where the task may not go, no line is shown and a drop does nothing.
+    st.target = target.kind === 'task' && dropAllowed(target, st.moving) ? target : null;
     if (!st.target || st.target.kind !== 'task') return setLine(null);
     const box = area.getBoundingClientRect();
     const top = (boundary < rects.length ? rects[boundary]!.top : rects[rects.length - 1]?.bottom ?? box.top) - box.top;
@@ -259,6 +269,10 @@ export function DndArea({ children, guide = false }: { children: ReactNode; guid
     const drop = over.data.current as DropData | undefined;
     const from = active.data.current as DropData | undefined;
     if (!drop || wouldLoop(id, drop.place)) return;
+    const moving = data().task(id);
+    const parent = data().task(drop.place.parentId);
+    // Subtasks go one level deep.
+    if (parent && parent.id !== moving?.parentId && (parent.parentId || data().children(id).length)) return;
     const sibs = siblingsAt(drop.place);
     if (drop.end) {
       const rest = sibs.filter((t) => t.id !== id);
@@ -454,7 +468,7 @@ export function TaskItem({ task, opts, depth = 0 }: { task: Task; opts: ListOpti
     }, 380);
   };
   const more = (anchor: Element) =>
-    openMenu(anchor, taskMenu(task, anchor, { edit: () => setEditing(true), addSubtask: opts.flat ? undefined : () => { setAddingSub(true); if (task.collapsed) updateTask(task.id, { collapsed: false }); } }), 'end');
+    openMenu(anchor, taskMenu(task, anchor, { edit: () => setEditing(true), addSubtask: opts.flat || task.parentId ? undefined : () => { setAddingSub(true); if (task.collapsed) updateTask(task.id, { collapsed: false }); } }), 'end');
 
   // Where tasks can be dragged, a row counts for the guide line, even while it
   // is open in its editor: without it a drop just under the editor would nest

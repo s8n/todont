@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { insertTarget, type InsertRow } from '../src/insert';
+import { dropAllowed, insertTarget, maxDropDepth, type InsertRow } from '../src/insert';
 
 // The same cases as the Android app's InsertTest.kt.
 const task = (id: string, depth = 0, sectionId: string | null = null): InsertRow => ({ kind: 'task', id, depth, sectionId });
@@ -59,5 +59,27 @@ describe('insertTarget', () => {
     expect(insertTarget(plain, 2)).toEqual(T(null, null, 0, 'b', null, false));
     expect(insertTarget(plain, 2, 0, true)).toEqual(S(null, null));
     expect(insertTarget([], 0)).toEqual(T(null, null, 0, null, null, false));
+  });
+});
+
+describe('one level of subtasks', () => {
+  it('stops moving right at the deepest a task may go', () => {
+    // Under the (older, deeper) butter, a task without subtasks goes no deeper than a subtask of lasagna.
+    expect(insertTarget(rows, 4, 3, false, maxDropDepth(0, false))).toEqual(T(null, 'lasagna', 1, 'bechamel', null, false));
+    // One with subtasks stays at the top level.
+    expect(insertTarget(rows, 1, 1, false, maxDropDepth(0, true))).toEqual(T(null, 'lasagna', 1, null, 'mince', true));
+    expect(insertTarget(rows, 4, 1, false, maxDropDepth(0, true))).toEqual(T(null, null, 0, 'lasagna', 'curry', false));
+  });
+
+  it('turns down places a task may not go', () => {
+    const leaf = { parentId: null, hasSubtasks: false };
+    const parent = { parentId: null, hasSubtasks: true };
+    expect(dropAllowed({ parentId: null, depth: 0 }, parent)).toBe(true);
+    expect(dropAllowed({ parentId: 'lasagna', depth: 1 }, leaf)).toBe(true);
+    expect(dropAllowed({ parentId: 'lasagna', depth: 1 }, parent)).toBe(false);
+    expect(dropAllowed({ parentId: 'bechamel', depth: 2 }, leaf)).toBe(false);
+    // Nested deeper before the rule: it may stay under its parent.
+    expect(dropAllowed({ parentId: 'bechamel', depth: 2 }, { parentId: 'bechamel', hasSubtasks: false })).toBe(true);
+    expect(maxDropDepth(2, false)).toBe(2);
   });
 });

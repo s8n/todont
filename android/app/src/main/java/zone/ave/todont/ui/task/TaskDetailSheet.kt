@@ -485,11 +485,16 @@ fun TaskDetailSheet(taskId: String, s: Snapshot, today: String) {
                 if (task.deadline == null) Chip("Deadline", icon = Icons.Outlined.EventBusy) { dialog = "deadline" }
                 if (task.durationMin == null) Chip("Duration", icon = Icons.Outlined.Timer) { dialog = "duration" }
                 if (shared && task.assigneeId == null) Chip("Assign", icon = Icons.Outlined.Person) { dialog = "assignee" }
-                Chip(if (parent == null) "Make subtask" else "Parent task", icon = Icons.Outlined.SubdirectoryArrowRight) { dialog = "parent" }
+                // A task with subtasks can't become a subtask (subtasks go one level deep).
+                if (parent != null || s.children[taskId].isNullOrEmpty()) {
+                    Chip(if (parent == null) "Make subtask" else "Parent task", icon = Icons.Outlined.SubdirectoryArrowRight) { dialog = "parent" }
+                }
             }
 
             // Subtasks, laid out like the project list; hold and drag to reorder.
             val kids = s.children[taskId].orEmpty()
+            // Subtasks go one level deep: a subtask shows this only for subtasks it had from before.
+            if (task.parentId == null || kids.isNotEmpty()) {
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 12.dp).heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Subtasks", style = MaterialTheme.typography.titleMedium)
                 if (kids.isNotEmpty()) {
@@ -523,7 +528,7 @@ fun TaskDetailSheet(taskId: String, s: Snapshot, today: String) {
                 }
             }
             // The + sits where the subtasks' checkboxes are centered (36dp in), and the text starts where their titles do (56dp).
-            Row(Modifier.fillMaxWidth().padding(start = 27.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (task.parentId == null) Row(Modifier.fillMaxWidth().padding(start = 27.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.Add, null, Modifier.size(18.dp), tint = extra.accentText)
                 Spacer(Modifier.width(11.dp))
                 fun add() {
@@ -544,6 +549,7 @@ fun TaskDetailSheet(taskId: String, s: Snapshot, today: String) {
                     )
                 }
                 if (newSubtask.isNotBlank()) TextButton({ add() }) { Text("Add") }
+            }
             }
 
             val comments = s.comments(taskId)
@@ -619,7 +625,12 @@ fun TaskDetailSheet(taskId: String, s: Snapshot, today: String) {
         "parent" -> {
             val below = remember(s, taskId) { s.descendantsOf(taskId).map { it.id }.toSet() + taskId }
             val candidates = remember(s, taskId) {
-                s.tasksByProject[task.projectId].orEmpty().filter { it.completedAt == null && it.id !in below }.sortedBy { it.sortOrder }
+                // Subtasks go one level deep: only a top-level task can be a parent, and a task with subtasks of its
+                // own (from before that rule) can only stay where it is.
+                val hasSubtasks = s.children[taskId].orEmpty().isNotEmpty()
+                s.tasksByProject[task.projectId].orEmpty()
+                    .filter { it.completedAt == null && it.id !in below && (it.id == task.parentId || (it.parentId == null && !hasSubtasks)) }
+                    .sortedBy { it.sortOrder }
             }
             AlertDialog(
                 onDismissRequest = { dialog = "" },

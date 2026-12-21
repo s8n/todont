@@ -144,7 +144,7 @@ const TOOLS: Tool[] = [
           type: 'object',
           properties: {
             ...taskProps,
-            subtasks: { type: 'array', description: 'Subtasks: strings, or objects with the same fields as a task.', items: {} },
+            subtasks: { type: 'array', description: 'Subtasks: strings, or objects with the same fields as a task. Subtasks go one level deep: subtasks given inside a subtask are added after it, as its siblings.', items: {} },
             quick: bool('Read Quick Add markers in the title: #project, /section, @label, p1–p4, and dates. Off by default.'),
           },
           required: ['title'],
@@ -206,7 +206,7 @@ const TOOLS: Tool[] = [
     name: 'move_task',
     title: 'Move a task',
     write: true,
-    description: 'Move a task, with all its subtasks, to another project, section, or under another task. Give parent_id as an empty string to make a subtask top-level.',
+    description: 'Move a task, with all its subtasks, to another project, section, or under another task. Give parent_id as an empty string to make a subtask top-level. Subtasks go one level deep: the new parent must be a top-level task, and a task that has subtasks cannot be put under another task.',
     input: {
       id: str('Task id.'),
       project: str('Destination project name or id.'),

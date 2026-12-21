@@ -95,6 +95,21 @@ private class Tx(val t: Tables, val userId: String, val now: Long) {
     fun put(row: Task) { t.tasks[row.id] = row.copy(updatedAt = now) }
 }
 
+/**
+ * Subtasks go one level deep. A task put under a subtask (added offline, say,
+ * before its parent became one) goes under that subtask's top-level task instead,
+ * as on the server.
+ */
+private fun topLevelParent(tx: Tx, parentId: String?): String? {
+    var p = parentId?.let { tx.live(tx.t.tasks, it) } ?: return parentId
+    var i = 0
+    while (!p.parentId.isNullOrEmpty() && i < 100) {
+        p = tx.live(tx.t.tasks, p.parentId) ?: break
+        i++
+    }
+    return p.id
+}
+
 private fun normalizeTask(tx: Tx, input: Task): Task {
     var t = input
     if (t.title.jsTrim().isEmpty()) throw OpError("A task needs a title")
@@ -137,6 +152,7 @@ private fun putTask(tx: Tx, id: String, raw: JsonObject?) {
         if (parent != null && parent.projectId != t.projectId && tx.isMember(parent.projectId) && tx.live(tx.t.projects, parent.projectId) != null) {
             t = t.copy(projectId = parent.projectId)
         }
+        if (!t.parentId.isNullOrEmpty()) t = t.copy(parentId = topLevelParent(tx, t.parentId))
         tx.put(normalizeTask(tx, t))
         return
     }
@@ -158,6 +174,9 @@ private fun putTask(tx: Tx, id: String, raw: JsonObject?) {
             p = p.parentId?.let { tx.t.tasks[it] }
             i++
         }
+        // Subtasks go one level deep. A task already deeper (from before this rule) may stay where it is.
+        if (!tx.live(tx.t.tasks, t.parentId)?.parentId.isNullOrEmpty()) throw OpError("A subtask cannot have subtasks")
+        if (tx.descendants(id).isNotEmpty()) throw OpError("A task with subtasks cannot become a subtask")
     }
     if ("completedAt" in f) t = t.copy(completedBy = if (t.completedAt != null) tx.userId else null)
     t = normalizeTask(tx, t)
@@ -199,6 +218,8 @@ private fun restoreTask(tx: Tx, id: String) {
     if (t.isLive) return
     val stamp = t.deletedAt
     var root = t.copy(deletedAt = null)
+    // Its parent may have become a subtask since; subtasks go one level deep.
+    if (!root.parentId.isNullOrEmpty()) root = root.copy(parentId = topLevelParent(tx, root.parentId))
     val parent = root.parentId?.let { tx.live(tx.t.tasks, it) }
     if (!root.parentId.isNullOrEmpty() && parent == null) root = root.copy(parentId = null)
     // The parent may have moved since: the subtask goes back under it, wherever it is now.
