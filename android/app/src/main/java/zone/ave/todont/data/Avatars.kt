@@ -75,7 +75,8 @@ class Avatars(private val dir: File, private val api: Api) {
         suspend fun shrink(context: Context, uri: Uri): ByteArray? = withContext(Dispatchers.IO) {
             val cr = context.contentResolver
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            cr.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) } ?: return@withContext null
+            // Reading only the size returns no bitmap (null) by design; the size lands in `bounds`.
+            (cr.openInputStream(uri) ?: return@withContext null).use { BitmapFactory.decodeStream(it, null, bounds) }
             if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@withContext null
             // Decode at a fraction of the size first: a camera photo is 50 MB as a bitmap.
             var sample = 1
