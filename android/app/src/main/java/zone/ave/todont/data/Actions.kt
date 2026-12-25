@@ -169,7 +169,7 @@ class Actions(private val repo: Repository, private val clock: () -> Long = Syst
         for (sec in snap.sections(id)) {
             val sid = newId()
             sectionMap[sec.id] = sid
-            ops.add(put("sections", sid) { put("projectId", copy); put("name", sec.name); put("sortOrder", sec.sortOrder) })
+            ops.add(put("sections", sid) { put("projectId", copy); put("name", sec.name); put("sortOrder", sec.sortOrder); put("hideChecks", sec.hideChecks) })
         }
         for ((from, to) in sectionMap) {
             for (t in snap.topLevel(id, from)) {

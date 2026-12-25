@@ -170,16 +170,18 @@ fun dueColor(task: Task, today: String): Color = when {
     else -> extra.muted
 }
 
-/** The line under a title: due date, labels, subtask progress, comments, assignee, and where it lives. */
+/** The line under a title: priority (where no checkbox shows it), due date, labels, subtask progress, comments, assignee, and where it lives. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun TaskMeta(task: Task, s: Snapshot, today: String, showProject: Boolean, modifier: Modifier = Modifier) {
+fun TaskMeta(task: Task, s: Snapshot, today: String, showProject: Boolean, modifier: Modifier = Modifier, showPriority: Boolean = false) {
     val kids = s.children[task.id].orEmpty()
     val comments = s.commentCounts[task.id] ?: 0
     val assignee = task.assigneeId?.let { s.user(it) }
     val project = if (showProject) s.project(task.projectId) else null
-    if (task.dueDate == null && task.deadline == null && task.labels.isEmpty() && kids.isEmpty() && comments == 0 && assignee == null && project == null) return
+    val priority = task.priority.takeIf { showPriority && it < 4 }
+    if (priority == null && task.dueDate == null && task.deadline == null && task.labels.isEmpty() && kids.isEmpty() && comments == 0 && assignee == null && project == null) return
     FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+        if (priority != null) MetaItem(Icons.Outlined.Flag, "P$priority", extra.priority(priority))
         if (kids.isNotEmpty()) MetaItem(Icons.Outlined.AccountTree, "${kids.count { it.completedAt != null }}/${kids.size}")
         task.dueDate?.let {
             MetaItem(if (task.recurrence != null) Icons.Outlined.Repeat else Icons.Outlined.CalendarToday, formatDue(it, today, task.dueTime), dueColor(task, today))
@@ -262,6 +264,8 @@ fun TaskRow(
     lifted: Boolean = false,
     first: Boolean = true,
     last: Boolean = true,
+    /** Leave out the checkbox; the title starts where it would have. */
+    hideCheck: Boolean = false,
 ) {
     val ui = LocalUi.current
     val selected = task.id in ui.selection
@@ -288,7 +292,7 @@ fun TaskRow(
             .padding(start = 4.dp + indent, end = 4.dp, top = 3.5.dp, bottom = 3.5.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        TaskCheckbox(done, task.priority, { ui.toggleComplete(task) })
+        if (hideCheck) Spacer(Modifier.width(10.dp)) else TaskCheckbox(done, task.priority, { ui.toggleComplete(task) })
         // 8.5 above a 23sp line puts the first line's middle on the checkbox's.
         Column(Modifier.weight(1f).padding(top = 8.5.dp, bottom = 10.5.dp, end = if (collapsed == null) 10.dp else 0.dp)) {
             StruckTitle(task.title, done, MaterialTheme.typography.bodyLarge)
@@ -299,7 +303,7 @@ fun TaskRow(
                     modifier = Modifier.padding(top = 1.dp),
                 )
             }
-            TaskMeta(task, s, today, showProject, Modifier.padding(top = 3.dp))
+            TaskMeta(task, s, today, showProject, Modifier.padding(top = 3.dp), showPriority = hideCheck)
         }
         if (collapsed != null) {
             Box(

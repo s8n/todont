@@ -253,7 +253,7 @@ export function duplicateProject(id: string): string | null {
   for (const s of d.sections(id)) {
     const sid = newId();
     sectionMap.set(s.id, sid);
-    ops.push(put('sections', sid, { projectId: newProject, name: s.name, sortOrder: s.sortOrder }));
+    ops.push(put('sections', sid, { projectId: newProject, name: s.name, sortOrder: s.sortOrder, hideChecks: !!s.hideChecks }));
   }
   const index = d.childrenIndex();
   const now = Date.now();
@@ -296,7 +296,7 @@ export function mergeIntoProject(projectId: string, source: Changes, sourceProje
     if (match) sectionIds.set(s.id, match.id);
     else {
       const id = newId();
-      ops.push(put('sections', id, { projectId, name: s.name, sortOrder: sectionOrder++, collapsed: !!s.collapsed }));
+      ops.push(put('sections', id, { projectId, name: s.name, sortOrder: sectionOrder++, collapsed: !!s.collapsed, hideChecks: !!s.hideChecks }));
       sectionIds.set(s.id, id);
       result.sections++;
     }

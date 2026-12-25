@@ -47,6 +47,7 @@ export const TABLES = {
       sortOrder: 'real',
       collapsed: 'bool',
       showCompleted: 'bool',
+      hideChecks: 'bool',
       createdAt: 'int',
     },
   },
@@ -170,6 +171,8 @@ export interface Section extends Row {
   collapsed: boolean;
   /** Completed tasks in this section are listed too, even when the project hides them. Shared by every member. */
   showCompleted: boolean;
+  /** Tasks in this section are listed without their checkbox in the project's list and board. Shared by every member. */
+  hideChecks: boolean;
   createdAt: number;
 }
 

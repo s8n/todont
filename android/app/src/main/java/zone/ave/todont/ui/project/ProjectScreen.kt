@@ -57,6 +57,8 @@ import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.ViewKanban
+import androidx.compose.material.icons.outlined.CheckBox
+import androidx.compose.material.icons.outlined.CheckBoxOutlineBlank
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.MoreVert
@@ -554,6 +556,7 @@ private fun ProjectBody(projectId: String, s: Snapshot, today: String) {
                             last = lines.getOrNull(index + 1) !is Line.Item,
                             depth = line.depth,
                             collapsed = line.collapsed,
+                            hideCheck = s.hidesCheck(line.task),
                             // A completed task always sinks below the open ones, so moving it would show no change:
                             // holding it only selects it, as a long press on any task does.
                             dragModifier = Modifier.pointerInput(line.key, ui.selecting, readOnly, done) {
@@ -598,6 +601,7 @@ private fun ProjectBody(projectId: String, s: Snapshot, today: String) {
             modifier = Modifier.offset { cardAt(m.finger) }.width(cardWidth),
             lifted = true,
             collapsed = item.collapsed,
+            hideCheck = s.hidesCheck(item.task),
         )
     }
     if (ms != null && ms.travelled && sFrom >= 0) {
@@ -783,6 +787,11 @@ private fun SectionMenu(section: Section, expanded: Boolean, onDismiss: () -> Un
                 ui.edit { ui.app.actions.updateSection(section.id) { put("showCompleted", !shown) } }
             }
         }
+        val hidden = section.hideChecks
+        MenuItem(if (hidden) "Show checkboxes" else "Hide checkboxes", if (hidden) Icons.Outlined.CheckBox else Icons.Outlined.CheckBoxOutlineBlank) {
+            onDismiss()
+            ui.edit { ui.app.actions.updateSection(section.id) { put("hideChecks", !hidden) } }
+        }
         MenuItem("Delete", Icons.Outlined.Delete, danger = true) { onDismiss(); confirm = true }
     }
     if (confirm) {
@@ -847,6 +856,7 @@ private fun SectionTitle(section: Section, count: Int, collapsed: Boolean, lifte
 private fun BoardCard(task: Task, s: Snapshot, today: String) {
     val ui = LocalUi.current
     val selected = task.id in ui.selection
+    val hideCheck = s.hidesCheck(task)
     Row(
         Modifier.fillMaxWidth().padding(vertical = 4.dp)
             .clip(RoundedCornerShape(12.dp))
@@ -858,7 +868,7 @@ private fun BoardCard(task: Task, s: Snapshot, today: String) {
                 onLongClickLabel = "Select",
             ),
     ) {
-        TaskCheckbox(task.completedAt != null, task.priority, { ui.toggleComplete(task) })
+        if (hideCheck) Spacer(Modifier.width(12.dp)) else TaskCheckbox(task.completedAt != null, task.priority, { ui.toggleComplete(task) })
         Column(Modifier.weight(1f).padding(top = 8.5.dp, bottom = 10.5.dp, end = 12.dp)) {
             StruckTitle(task.title, task.completedAt != null, MaterialTheme.typography.bodyLarge)
             if (task.description.isNotBlank()) {
@@ -867,7 +877,7 @@ private fun BoardCard(task: Task, s: Snapshot, today: String) {
                     style = MaterialTheme.typography.bodyMedium, color = extra.muted, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
             }
-            TaskMeta(task, s, today, showProject = false, Modifier.padding(top = 3.dp))
+            TaskMeta(task, s, today, showProject = false, Modifier.padding(top = 3.dp), showPriority = hideCheck)
         }
     }
 }

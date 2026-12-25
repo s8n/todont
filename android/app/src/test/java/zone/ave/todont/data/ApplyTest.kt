@@ -315,6 +315,10 @@ class ApplyTest {
         assertEquals(false, t.sections["s1"]!!.showCompleted)
         put("sections", "s1") { put("showCompleted", true) }
         assertEquals(true, t.sections["s1"]!!.showCompleted)
+        assertEquals(false, t.sections["s1"]!!.hideChecks)
+        put("sections", "s1") { put("hideChecks", true) }
+        assertEquals(true, t.sections["s1"]!!.hideChecks)
+        assertEquals(true, t.sections["s1"]!!.showCompleted)
         assertEquals("italian", t.sections["s1"]!!.name)
     }
 

@@ -263,7 +263,7 @@ export function applyOp(w: Writer, op: Op, me: string, now: number): void {
     case 'sections': {
       const old = t.sections.get(op.id);
       w.set('sections', {
-        ...(old ?? { id: op.id, deletedAt: null, projectId: '', name: '', sortOrder: 0, collapsed: false, showCompleted: false, createdAt: now }),
+        ...(old ?? { id: op.id, deletedAt: null, projectId: '', name: '', sortOrder: 0, collapsed: false, showCompleted: false, hideChecks: false, createdAt: now }),
         ...f,
         ...(old ? { projectId: old.projectId } : {}),
         updatedAt: now,

@@ -84,6 +84,9 @@ class Snapshot(val t: Tables, val userId: String) {
         t.sections.values.filter { it.projectId == projectId && it.isLive }
             .sortedWith(compareBy<Section> { it.sortOrder }.thenBy { it.createdAt }.thenBy { it.id })
 
+    /** Whether the section a task is in shows its tasks without checkboxes. */
+    fun hidesCheck(task: Task): Boolean = task.sectionId?.let { t.sections[it] }?.hideChecks == true
+
     val allSections: List<Section> by lazy { t.sections.values.filter { it.isLive } }
 
     private val memberCounts: Map<String, Int> by lazy { t.members.values.filter { it.isLive }.groupingBy { it.projectId }.eachCount() }

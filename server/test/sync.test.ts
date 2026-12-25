@@ -52,6 +52,17 @@ describe('sync', () => {
     expect(r.changes.sections![0]).toMatchObject({ id: s, name: 'dairy', showCompleted: true });
   });
 
+  it('keeps whether a section hides its checkboxes', async () => {
+    const u = await makeUser('ave');
+    await syncOps(u);
+    const [p, s] = [newId(), newId()];
+    let r = await syncOps(u, put('projects', p, { name: 'ideas' }), put('sections', s, { projectId: p, name: 'notes' }));
+    expect(r.changes.sections![0]).toMatchObject({ id: s, hideChecks: false });
+    r = await syncOps(u, put('sections', s, { hideChecks: true }));
+    expect(r.rejected).toEqual([]);
+    expect(r.changes.sections![0]).toMatchObject({ id: s, name: 'notes', showCompleted: false, hideChecks: true });
+  });
+
   it('applies a retried push only once', async () => {
     const u = await makeUser('ave');
     const t = newId();

@@ -80,9 +80,10 @@ export function dateItems(onPick: (date: string | null) => void): MenuItem[] {
   ];
 }
 
-export function taskMenu(task: Task, anchor: Element, handlers: { edit?: () => void; addSubtask?: () => void }): MenuItem[] {
+export function taskMenu(task: Task, anchor: Element, handlers: { edit?: () => void; addSubtask?: () => void; toggle?: () => void }): MenuItem[] {
   const hasSubtasks = data().children(task.id).length > 0;
   return [
+    ...(handlers.toggle ? [{ label: task.completedAt ? 'Mark as not done' : 'Complete', icon: <Check size={16} />, onSelect: handlers.toggle }] : []),
     ...(handlers.edit ? [{ label: 'Edit', icon: <Pencil size={16} />, hint: 'E', onSelect: handlers.edit }] : []),
     ...(handlers.addSubtask ? [{ label: 'Add subtask', icon: <ListPlus size={16} />, onSelect: handlers.addSubtask }] : []),
     'separator',
@@ -221,11 +222,11 @@ export function DndArea({ children, guide = false }: { children: ReactNode; guid
     if (!st.target || st.target.kind !== 'task') return setLine(null);
     const box = area.getBoundingClientRect();
     const top = (boundary < rects.length ? rects[boundary]!.top : rects[rects.length - 1]?.bottom ?? box.top) - box.top;
-    // The line starts where a checkbox of that depth starts.
+    // The line starts where a checkbox of that depth starts, or the title in a section without checkboxes.
     const depth = st.target.depth;
     // A task open in its editor has no checkbox to measure.
     const checks = st.rows.flatMap((r) => {
-      const check = r.row.kind === 'task' ? r.el.querySelector('.check') : null;
+      const check = r.row.kind === 'task' ? r.el.querySelector('.check, .task-body') : null;
       return check ? [{ d: r.row.depth ?? 0, x: check.getBoundingClientRect().left }] : [];
     });
     const at0 = checks.find((c) => c.d === 0)?.x ?? checks[0]?.x ?? box.left;
@@ -342,6 +343,8 @@ export interface ListOptions {
   flat?: boolean;
   /** Render as a board card. */
   card?: boolean;
+  /** Leave out the checkbox. The priority it is colored by is written under the title instead. */
+  hideChecks?: boolean;
 }
 
 /**
@@ -395,10 +398,16 @@ function TaskMeta({ task, opts }: { task: Task; opts: ListOptions }) {
   const project = opts.showProject ? d.project(task.projectId) : undefined;
   const section = opts.showProject ? d.section(task.sectionId) : undefined;
   const assignee = d.user(task.assigneeId);
-  const has = subs.length || task.dueDate || task.deadline || task.labels.length || comments || project || assignee;
+  const priority = opts.hideChecks && task.priority < 4 ? task.priority : null;
+  const has = priority || subs.length || task.dueDate || task.deadline || task.labels.length || comments || project || assignee;
   if (!has) return null;
   return (
     <div className="task-meta">
+      {priority && (
+        <span className="meta" style={{ color: `var(--p${priority})` }} title={`Priority ${priority}`}>
+          <Flag size={12} />P{priority}
+        </span>
+      )}
       {subs.length > 0 && (
         <span className="meta">
           <ListTree size={12} />
@@ -467,8 +476,10 @@ export function TaskItem({ task, opts, depth = 0 }: { task: Task; opts: ListOpti
       setCompleting(false);
     }, 380);
   };
+  // Without a checkbox, the menu is where a task is completed from the list.
+  const menuToggle = opts.hideChecks ? toggle : undefined;
   const more = (anchor: Element) =>
-    openMenu(anchor, taskMenu(task, anchor, { edit: () => setEditing(true), addSubtask: opts.flat || task.parentId ? undefined : () => { setAddingSub(true); if (task.collapsed) updateTask(task.id, { collapsed: false }); } }), 'end');
+    openMenu(anchor, taskMenu(task, anchor, { toggle: menuToggle, edit: () => setEditing(true), addSubtask: opts.flat || task.parentId ? undefined : () => { setAddingSub(true); if (task.collapsed) updateTask(task.id, { collapsed: false }); } }), 'end');
 
   // Where tasks can be dragged, a row counts for the guide line, even while it
   // is open in its editor: without it a drop just under the editor would nest
@@ -506,7 +517,7 @@ export function TaskItem({ task, opts, depth = 0 }: { task: Task; opts: ListOpti
           // On a link the browser's own menu is more useful (open in a new tab, copy the address).
           if ((e.target as Element).closest('a[href]')) return;
           e.preventDefault();
-          openMenu({ x: e.clientX, y: e.clientY }, taskMenu(task, e.currentTarget, { edit: () => setEditing(true) }));
+          openMenu({ x: e.clientX, y: e.clientY }, taskMenu(task, e.currentTarget, { toggle: menuToggle, edit: () => setEditing(true) }));
         }}
         onKeyDown={(e) => {
           if (e.target !== e.currentTarget || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -538,7 +549,7 @@ export function TaskItem({ task, opts, depth = 0 }: { task: Task; opts: ListOpti
             {task.collapsed ? <ChevronRight size={15} /> : <ChevronDown size={15} />}
           </button>
         )}
-        <Checkbox task={task} onToggle={toggle} />
+        {!opts.hideChecks && <Checkbox task={task} onToggle={toggle} />}
         <div className="task-body">
           <div className="task-title"><span className="strike"><InlineText text={task.title} /></span></div>
           {task.description && <div className="task-desc"><InlineText text={task.description.split('\n')[0]!} /></div>}

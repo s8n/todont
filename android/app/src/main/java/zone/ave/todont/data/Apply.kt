@@ -28,7 +28,7 @@ class OpError(message: String) : Exception(message)
 private val WRITABLE: Map<String, Set<String>> = mapOf(
     "projects" to setOf("name", "color", "description", "view", "showCompleted", "archivedAt", "createdAt"),
     "members" to setOf("sortOrder", "favorite", "notifyAdded", "notifyCompleted", "mcpAccess"),
-    "sections" to setOf("projectId", "name", "sortOrder", "collapsed", "showCompleted", "createdAt"),
+    "sections" to setOf("projectId", "name", "sortOrder", "collapsed", "showCompleted", "hideChecks", "createdAt"),
     "tasks" to setOf(
         "projectId", "sectionId", "parentId", "title", "description", "priority", "labels", "dueDate", "dueTime",
         "recurrence", "deadline", "durationMin", "assigneeId", "sortOrder", "collapsed", "completedAt", "completedBy", "createdAt",

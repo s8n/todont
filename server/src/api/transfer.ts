@@ -95,7 +95,7 @@ export function importOps(w: World, data: Changes, ownerId?: string): { ops: Op[
   }
   for (const s of live(data.sections)) {
     if (!map.has(s.projectId)) continue;
-    ops.push({ op: 'put', table: 'sections', id: idFor(s.id), fields: { projectId: map.get(s.projectId), name: s.name, sortOrder: s.sortOrder, collapsed: s.collapsed, showCompleted: !!s.showCompleted, createdAt: s.createdAt } });
+    ops.push({ op: 'put', table: 'sections', id: idFor(s.id), fields: { projectId: map.get(s.projectId), name: s.name, sortOrder: s.sortOrder, collapsed: s.collapsed, showCompleted: !!s.showCompleted, hideChecks: !!s.hideChecks, createdAt: s.createdAt } });
     summary.sections++;
   }
   // Parents before children, so each parent exists when its subtask arrives.

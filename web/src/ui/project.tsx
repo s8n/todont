@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { DndContext, PointerSensor, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core';
 import {
-  Archive, BellRing, CalendarDays, Download, Hash, Inbox, Upload, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Columns3, Copy, Eye, EyeOff, History, List, LogOut, MessageSquare,
-  MoreHorizontal, Pencil, Star, StarOff, Trash2, Users,
+  Archive, BellRing, CalendarDays, Download, Hash, Inbox, Upload, CheckCircle2, CheckSquare, ChevronDown, ChevronLeft, ChevronRight, Columns3, Copy, Eye, EyeOff, History, List, LogOut, MessageSquare,
+  MoreHorizontal, Pencil, Square, Star, StarOff, Trash2, Users,
 } from 'lucide-react';
 import { addDays, addMonths, parts, startOfWeek, weekday, ymd, type Project, type Section, type Task, orderBetween } from '@todont/shared';
 import { data, getMe, getStore, useData } from '../session';
@@ -26,6 +26,7 @@ import { Avatar } from './Avatar';
 
 function sectionMenu(project: Project, section: Section): MenuItem[] {
   const shown = !!section.showCompleted;
+  const hidden = !!section.hideChecks;
   return [
     { label: 'Rename', icon: <Pencil size={16} />, onSelect: async () => { const n = await prompt({ title: 'Rename section', initial: section.name, action: 'Rename' }); if (n) updateSection(section.id, { name: n }); } },
     // When the whole project shows completed tasks, a section has nothing to add.
@@ -34,6 +35,11 @@ function sectionMenu(project: Project, section: Section): MenuItem[] {
       icon: shown ? <EyeOff size={16} /> : <Eye size={16} />,
       onSelect: () => updateSection(section.id, { showCompleted: !shown }),
     }]),
+    {
+      label: hidden ? 'Show checkboxes' : 'Hide checkboxes',
+      icon: hidden ? <CheckSquare size={16} /> : <Square size={16} />,
+      onSelect: () => updateSection(section.id, { hideChecks: !hidden }),
+    },
     {
       label: 'Delete',
       icon: <Trash2 size={16} />,
@@ -45,9 +51,9 @@ function sectionMenu(project: Project, section: Section): MenuItem[] {
   ];
 }
 
-/** A section lists its completed tasks when the project or the section itself asks for them. */
+/** A section lists its completed tasks when the project or the section itself asks for them, and can leave out the checkboxes. */
 function sectionOpts(opts: ListOptions, section: Section | null): ListOptions {
-  return section?.showCompleted ? { ...opts, showCompleted: true } : opts;
+  return section ? { ...opts, showCompleted: opts.showCompleted || section.showCompleted, hideChecks: section.hideChecks } : opts;
 }
 
 function AddSection({ projectId, sortOrder }: { projectId: string; sortOrder?: number }) {
