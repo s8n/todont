@@ -6,6 +6,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.ColumnScope
@@ -35,6 +36,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -43,6 +45,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -128,7 +131,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.put
 import sh.calvin.reorderable.ReorderableColumn
-import java.io.File
 
 /**
  * Text that reads as rendered markdown (links tappable) until it is tapped,
@@ -218,9 +220,7 @@ private fun parseDuration(text: String): Int? {
 /** Fetch an attachment with the session and hand it to whatever app can show it. */
 private fun openAttachment(ui: Ui, context: Context, a: Attachment) {
     ui.online {
-        val dir = File(context.cacheDir, "attachments").apply { mkdirs() }
-        val file = File(dir, a.name.replace(Regex("[^\\w.\\- ]"), "_").ifBlank { "file" })
-        ui.app.api.download(a.key, file)
+        val file = ui.app.attachments.file(a)
         val uri = FileProvider.getUriForFile(context, context.packageName + ".files", file)
         val view = Intent(Intent.ACTION_VIEW).setDataAndType(uri, a.mime.ifBlank { "*/*" }).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         try {
@@ -271,16 +271,33 @@ private fun CommentRow(c: Comment, s: Snapshot, today: String) {
         }
         // The text starts under the name, clear of the picture.
         if (c.content.isNotBlank()) Text(inlineMarkdown(c.content), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 32.dp, top = 2.dp))
-        c.attachment?.let { a ->
-            Row(
-                Modifier.padding(start = 32.dp, top = 4.dp).clip(MaterialTheme.shapes.small).background(extra.raised).clickable { openAttachment(ui, context, a) }.padding(horizontal = 10.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Outlined.AttachFile, null, Modifier.size(14.dp), tint = extra.muted)
-                Spacer(Modifier.width(6.dp))
-                Text(a.name, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
+        c.attachment?.let { a -> AttachmentView(a, Modifier.padding(start = 32.dp, top = 4.dp)) { openAttachment(ui, context, a) } }
+    }
+}
+
+/** A picture is shown in place; any other file, and a picture that can't be loaded, by its name. Tapping opens the file. */
+@Composable
+private fun AttachmentView(a: Attachment, modifier: Modifier, onOpen: () -> Unit) {
+    val files = LocalUi.current.app.attachments
+    var image by remember(a.key) { mutableStateOf(files.cachedPreview(a)) }
+    LaunchedEffect(a.key) { if (image == null && a.mime.startsWith("image/")) image = files.preview(a) }
+    val shown = image
+    if (shown != null) {
+        Image(
+            shown, a.name,
+            // As wide as there is room for, but no taller than this and a small picture not blown up.
+            modifier.heightIn(max = 260.dp).widthIn(max = shown.width.dp).aspectRatio(shown.width.toFloat() / shown.height)
+                .clip(MaterialTheme.shapes.small).clickable(onClickLabel = "Open", onClick = onOpen),
+        )
+        return
+    }
+    Row(
+        modifier.clip(MaterialTheme.shapes.small).background(extra.raised).clickable(onClickLabel = "Open", onClick = onOpen).padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Outlined.AttachFile, null, Modifier.size(14.dp), tint = extra.muted)
+        Spacer(Modifier.width(6.dp))
+        Text(a.name, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

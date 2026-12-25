@@ -48,6 +48,7 @@ class App : Application() {
     val actions by lazy { Actions(repo) }
     val reminders by lazy { Reminders(this) }
     val avatars by lazy { zone.ave.todont.data.Avatars(java.io.File(cacheDir, "avatars"), api) }
+    val attachments by lazy { zone.ave.todont.data.AttachmentFiles(java.io.File(cacheDir, "attachments"), api) }
     private val live by lazy { LiveSocket(api.client, prefs, scope) { sync.request() } }
 
     private val _signedIn = MutableStateFlow(false)
@@ -158,7 +159,7 @@ class App : Application() {
         prefs.clearSession()
         repo.wipe()
         avatars.clear()
-        java.io.File(cacheDir, "attachments").deleteRecursively()
+        attachments.clear()
         Notifier.cancelAll(this)
         _signedIn.value = false
         updateWidgets(this)

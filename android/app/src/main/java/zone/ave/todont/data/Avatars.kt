@@ -14,6 +14,17 @@ import kotlinx.coroutines.withContext
 import zone.ave.todont.sync.Api
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.InputStream
+
+/** Degrees to turn a photo clockwise so it stands upright; cameras often store it sideways and say so. */
+internal fun exifTurn(stream: InputStream): Float = runCatching {
+    when (ExifInterface(stream).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
+        ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+        ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+        ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+        else -> 0f
+    }
+}.getOrDefault(0f)
 
 /**
  * Account pictures, kept on disk and in memory under `<user>-<avatarAt>`.
@@ -83,16 +94,7 @@ class Avatars(private val dir: File, private val api: Api) {
             while (minOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= SIDE) sample *= 2
             val raw = cr.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample }) }
                 ?: return@withContext null
-            val turn = runCatching {
-                cr.openInputStream(uri)?.use {
-                    when (ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
-                        ExifInterface.ORIENTATION_ROTATE_90 -> 90f
-                        ExifInterface.ORIENTATION_ROTATE_180 -> 180f
-                        ExifInterface.ORIENTATION_ROTATE_270 -> 270f
-                        else -> 0f
-                    }
-                }
-            }.getOrNull() ?: 0f
+            val turn = runCatching { cr.openInputStream(uri)?.use { exifTurn(it) } }.getOrNull() ?: 0f
             val side = minOf(raw.width, raw.height)
             val m = Matrix().apply {
                 postScale(SIDE.toFloat() / side, SIDE.toFloat() / side)

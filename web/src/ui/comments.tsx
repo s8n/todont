@@ -21,10 +21,12 @@ function size(n: number): string {
 
 export function AttachmentView({ a }: { a: Attachment }) {
   const url = `/api/files/${a.key.split('/').map(encodeURIComponent).join('/')}`;
-  if (a.mime.startsWith('image/')) {
+  // A picture this browser can't draw (HEIC, say) is listed like any other file.
+  const [broken, setBroken] = useState(false);
+  if (a.mime.startsWith('image/') && !broken) {
     return (
       <a href={url} target="_blank" rel="noopener noreferrer" className="attachment-image">
-        <img src={url} alt={a.name} loading="lazy" />
+        <img src={url} alt={a.name} loading="lazy" onError={() => setBroken(true)} />
       </a>
     );
   }
