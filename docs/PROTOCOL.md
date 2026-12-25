@@ -134,7 +134,10 @@ Conventions:
   time zone and display choices it holds `theme` (`system`, `dark`, `light`,
   `amoled`; the web app's) and `themeAndroid` (the same values; the Android
   app's, so the two can differ), `accent` (a name from `ACCENTS` in the shared model), `animations`
-  (false switches non-essential animation off) and `notify`,
+  (false switches non-essential animation off), `tabs` (the phone bottom bar
+  besides Browse, in order: `inbox`, `today`, `upcoming` or a project id, at
+  most four; missing means those three, and clients pass over projects they
+  cannot show) and `notify`,
   a map from event name (`NOTIFY_EVENTS`) to false for the kinds of
   notification the user has switched off. The merge is one level deep: send
   `notify` as the whole map, since a put replaces it.

@@ -128,8 +128,8 @@ function SyncNote() {
 
 /**
  * The navigation. On a desktop it is the sidebar; on a phone the same list is
- * the Browse page (`page`), where the bottom bar already covers Inbox, Today
- * and Upcoming and the button for adding a task floats over the page.
+ * the Browse page (`page`), which leaves out Inbox, Today and Upcoming where
+ * the bottom bar has them, and the button for adding a task floats over the page.
  */
 export function Sidebar({ page }: { page?: boolean }) {
   const d = useData();
@@ -148,6 +148,8 @@ export function Sidebar({ page }: { page?: boolean }) {
   const favLabels = d.labels().filter((l) => l.favorite);
   const dueNow = d.openTasks().filter((t) => t.dueDate && t.dueDate <= d.today);
   const overdue = dueNow.some((t) => t.dueDate! < d.today);
+  // On the Browse page, only what the bottom bar does not already show.
+  const listed = (tab: string) => !page || !d.tabs().includes(tab);
   const isProject = (id: string) => r.name === 'project' && r.id === id;
 
   return (
@@ -186,9 +188,9 @@ export function Sidebar({ page }: { page?: boolean }) {
           <span className="nav-label">Search</span>
           <kbd>/</kbd>
         </button>
-        {!page && inbox && <NavItem href="/inbox" icon={<Inbox size={17} />} label="Inbox" count={d.openCount(inbox.id)} active={r.name === 'inbox'} />}
-        {!page && <NavItem href="/today" icon={<CalendarDays size={17} />} label="Today" count={dueNow.length} alert={overdue} active={r.name === 'today'} />}
-        {!page && <NavItem href="/upcoming" icon={<CalendarRange size={17} />} label="Upcoming" active={r.name === 'upcoming'} />}
+        {listed('inbox') && inbox && <NavItem href="/inbox" icon={<Inbox size={17} />} label="Inbox" count={d.openCount(inbox.id)} active={r.name === 'inbox'} />}
+        {listed('today') && <NavItem href="/today" icon={<CalendarDays size={17} />} label="Today" count={dueNow.length} alert={overdue} active={r.name === 'today'} />}
+        {listed('upcoming') && <NavItem href="/upcoming" icon={<CalendarRange size={17} />} label="Upcoming" active={r.name === 'upcoming'} />}
         <NavItem href="/filters" icon={<LayoutGrid size={17} />} label="Filters & Labels" active={r.name === 'filters'} />
         {page && <NavItem href="/activity" icon={<Activity size={17} />} label="Activity" active={false} />}
       </div>

@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -37,6 +38,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -64,9 +66,11 @@ import zone.ave.todont.data.ACCENTS
 import zone.ave.todont.data.Avatars
 import zone.ave.todont.data.NOTIFY_EVENTS
 import zone.ave.todont.data.Snapshot
+import zone.ave.todont.logic.MAX_TABS
 import zone.ave.todont.logic.dayLong
 import zone.ave.todont.logic.formatDue
 import zone.ave.todont.logic.localParts
+import zone.ave.todont.logic.toggleTab
 import zone.ave.todont.notify.Notifier
 import zone.ave.todont.notify.ReminderMode
 import zone.ave.todont.sync.MeInfo
@@ -86,6 +90,7 @@ import zone.ave.todont.ui.main.Screen
 import zone.ave.todont.ui.theme.accentColor
 import zone.ave.todont.ui.theme.extra
 import zone.ave.todont.ui.theme.onColor
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
@@ -166,6 +171,37 @@ private fun SessionRow(sn: SessionInfo, current: Boolean, today: String, onSignO
         if (!current) TextButton(onSignOut) { Text("Sign out", color = extra.danger) } else Spacer(Modifier.width(12.dp))
     }
 }
+
+/** Which tabs the bottom bar has. Stays open while several are switched. */
+@Composable
+private fun TabsDialog(s: Snapshot, onDismiss: () -> Unit, onToggle: (String, Boolean) -> Unit) {
+    val options = TAB_LABELS + s.projects.filter { !it.isInbox }.map { it.id to it.name }
+    val full = s.tabs.size >= MAX_TABS
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Bottom bar") },
+        confirmButton = { TextButton(onDismiss) { Text("Done") } },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text("Up to $MAX_TABS tabs. Browse is always there.", style = MaterialTheme.typography.bodyMedium, color = extra.muted)
+                for ((tab, label) in options) {
+                    val on = tab in s.tabs
+                    val enabled = on || !full
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(on, enabled = enabled, role = Role.Checkbox) { onToggle(tab, it) },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(on, null, enabled = enabled)
+                        Spacer(Modifier.width(12.dp))
+                        Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (enabled) MaterialTheme.colorScheme.onSurface else extra.muted)
+                    }
+                }
+            }
+        },
+    )
+}
+
+private val TAB_LABELS = listOf("inbox" to "Inbox", "today" to "Today", "upcoming" to "Upcoming")
 
 private val THEMES = listOf("system" to "System", "dark" to "Dark", "light" to "Light", "amoled" to "AMOLED (true black)")
 
@@ -255,6 +291,10 @@ fun SettingsScreen(s: Snapshot) {
             "Start screen",
             when (val h = s.home) { "today" -> "Today"; "inbox" -> "Inbox"; "upcoming" -> "Upcoming"; else -> s.project(h)?.name?.let { "Project: $it" } ?: "Today" },
         ) { dialog = "home" }
+        SettingRow(
+            "Bottom bar",
+            (s.tabs.mapNotNull { t -> TAB_LABELS.firstOrNull { it.first == t }?.second ?: s.project(t)?.name } + "Browse").joinToString(),
+        ) { dialog = "tabs" }
         SettingRow("Week starts on", dayLong(s.weekStart.coerceIn(0, 6))) { dialog = "week" }
         SwitchRow("Link titles", "Replace a pasted link with the title of its page", s.unfurl) { set("unfurl", JsonPrimitive(it)) }
         SettingRow("Time zone", s.timezone ?: java.time.ZoneId.systemDefault().id)
@@ -376,6 +416,10 @@ fun SettingsScreen(s: Snapshot) {
             listOf("today" to "Today", "inbox" to "Inbox", "upcoming" to "Upcoming") + s.projects.filter { !it.isInbox && it.archivedAt == null }.map { it.id to "Project: ${it.name}" },
             s.home, { dialog = "" },
         ) { set("home", JsonPrimitive(it)) }
+        "tabs" -> TabsDialog(s, { dialog = "" }) { tab, on ->
+            // From the latest state, not this screen's: a second tap may come before the first is drawn.
+            ui.edit { app.actions.setSetting("tabs", JsonArray(toggleTab(app.repo.snapshot.tabs, tab, on).map { JsonPrimitive(it) })) }
+        }
         "week" -> Choice("Week starts on", (0..6).map { "$it" to dayLong(it) }, "${s.weekStart}", { dialog = "" }) { set("weekStart", JsonPrimitive(it.toInt())) }
         "auto" -> Choice(
             "Automatic reminder",

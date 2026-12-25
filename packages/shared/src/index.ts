@@ -8,3 +8,4 @@ export * from './links';
 export * from './tree';
 export * from './todoistCsv';
 export * from './insert';
+export * from './tabs';

@@ -25,7 +25,7 @@ sealed interface Screen {
     data object Today : Screen
     data object Upcoming : Screen
     data object Search : Screen
-    /** The fourth tab: account, search, filters, favorites and the project list. */
+    /** The last tab, always there: account, search, filters, favorites and the project list. */
     data object Browse : Screen
     data object Filters : Screen
     data object Settings : Screen
@@ -130,11 +130,11 @@ class Ui(val app: App, val scope: CoroutineScope, val snackbar: SnackbarHostStat
         if (stack.lastOrNull() != s) stack.add(s)
     }
 
-    /** Show a project. The inbox is a tab; any other project opens on top of Browse, so Back returns there. */
+    /** Show a project. One with a tab of its own opens there; any other on top of Browse, so Back returns there. */
     fun openProject(id: String) {
         selection = emptySet()
-        val isInbox = app.repo.snapshot.inbox?.id == id
-        if (stack.firstOrNull() == Screen.Project(id) || isInbox) { go(Screen.Project(id), root = true); return }
+        val isTab = snap.inbox?.id == id || id in snap.tabs
+        if (stack.firstOrNull() == Screen.Project(id) || isTab) { go(Screen.Project(id), root = true); return }
         stack.clear()
         stack.add(Screen.Browse)
         stack.add(Screen.Project(id))

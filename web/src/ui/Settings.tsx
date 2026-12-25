@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDownUp, Bell, Copy, Settings as SettingsIcon, Keyboard, KeyRound, Plug, Server, SlidersHorizontal, Trash2, UserRound, Users } from 'lucide-react';
-import { ACCENTS, NOTIFY_EVENTS } from '@todont/shared';
+import { ACCENTS, DEFAULT_TABS, MAX_TABS, NOTIFY_EVENTS, toggleTab } from '@todont/shared';
 import { downloadTodoistZip, readImportFile } from '../transfer';
 import { api, get, post } from '../api';
 import { boot, getStore, refreshMe, useData, useSession } from '../session';
@@ -76,6 +76,38 @@ function showSecret(title: string, value: string, note: string): void {
   );
 }
 
+/** Which tabs the phone layout's bottom bar has. */
+function BottomBar() {
+  const d = useData();
+  const shown = d.tabs();
+  const full = shown.length >= MAX_TABS;
+  const set = (tab: string, on: boolean) => saveSettings({ tabs: toggleTab(shown, tab, on) });
+  const projects = d.projects().filter((p) => !p.archivedAt);
+  const rows = [
+    ...DEFAULT_TABS.map((t) => [t, t[0]!.toUpperCase() + t.slice(1)] as const),
+    ...shown.flatMap((t) => projects.filter((p) => p.id === t).map((p) => [t, p.name] as const)),
+  ];
+  const others = projects.filter((p) => !shown.includes(p.id));
+  return (
+    <div className="field" role="group" aria-label="Bottom bar">
+      <span>Bottom bar</span>
+      <small className="muted">The tabs on phones, here and in the Android app. Up to {MAX_TABS}, and Browse is always there.</small>
+      {rows.map(([tab, label]) => (
+        <label key={tab} className="check-row">
+          <input type="checkbox" checked={shown.includes(tab)} disabled={full && !shown.includes(tab)} onChange={(e) => set(tab, e.target.checked)} />
+          <span>{label}</span>
+        </label>
+      ))}
+      {others.length > 0 && (
+        <select aria-label="Add a project to the bottom bar" value="" disabled={full} onChange={(e) => set(e.target.value, true)}>
+          <option value="">{full ? 'Untick one to add a project' : 'Add a project…'}</option>
+          {others.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>
+      )}
+    </div>
+  );
+}
+
 // ---- general -------------------------------------------------------------------------------
 
 function General() {
@@ -121,6 +153,7 @@ function General() {
           {d.projects().filter((p) => !p.archivedAt).map((p) => <option key={p.id} value={p.id}>Project: {p.name}</option>)}
         </select>
       </label>
+      <BottomBar />
       <label className="field">
         <span>Week starts on</span>
         <select value={s.weekStart ?? 0} onChange={(e) => set({ weekStart: +e.target.value })}>

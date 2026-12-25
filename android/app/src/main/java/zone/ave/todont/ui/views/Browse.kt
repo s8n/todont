@@ -20,13 +20,16 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Tag
+import androidx.compose.material.icons.outlined.Today
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -145,6 +148,13 @@ fun BrowseScreen(s: Snapshot) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(PaddingValues(top = 4.dp, bottom = 96.dp))) {
         Group {
             BrowseRow(Icons.Outlined.Search, extra.muted, "Search", { ui.go(Screen.Search) })
+            // What was taken off the bottom bar is still reached from here.
+            if ("inbox" !in s.tabs) s.inbox?.let { BrowseRow(Icons.Outlined.Inbox, extra.muted, "Inbox", { ui.go(Screen.Project(it.id)) }, count = s.openCounts[it.id] ?: 0) }
+            if ("today" !in s.tabs) {
+                val today = remember(s) { s.today() }
+                BrowseRow(Icons.Outlined.Today, extra.muted, "Today", { ui.go(Screen.Today) }, count = s.openTasks.count { it.dueDate != null && it.dueDate <= today })
+            }
+            if ("upcoming" !in s.tabs) BrowseRow(Icons.Outlined.CalendarMonth, extra.muted, "Upcoming", { ui.go(Screen.Upcoming) })
             BrowseRow(Icons.Outlined.FilterList, extra.muted, "Filters & Labels", { ui.go(Screen.Filters) })
             BrowseRow(Icons.Outlined.History, extra.muted, "Activity", { ui.go(Screen.Activity(null)) }, divider = false)
         }

@@ -692,11 +692,12 @@ button.check:hover svg { opacity: 0.8; }
 
   /* Bottom bar */
   .tabbar {
-    display: grid; grid-template-columns: repeat(4, 1fr); flex: none; background: var(--surface); border-top: 1px solid var(--line-soft);
+    display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); flex: none; background: var(--surface); border-top: 1px solid var(--line-soft);
     padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
   }
-  .tabbar a { display: grid; justify-items: center; gap: 2px; padding: 4px 0; color: var(--muted); text-decoration: none; font-size: 12.5px; border-radius: 10px; }
+  .tabbar a { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 2px; padding: 4px 0; color: var(--muted); text-decoration: none; font-size: 12.5px; border-radius: 10px; }
   .tabbar a.is-active { color: var(--accent-text); font-weight: 600; }
+  .tab-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tab-icon { position: relative; display: grid; place-items: center; width: 56px; height: 30px; border-radius: 15px; }
   .tabbar a.is-active .tab-icon { background: var(--accent-wash); }
   .tab-count { position: absolute; top: -3px; left: 40px; font-size: 10.5px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }

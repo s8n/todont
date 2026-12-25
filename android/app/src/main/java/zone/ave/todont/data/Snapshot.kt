@@ -2,10 +2,12 @@ package zone.ave.todont.data
 
 import zone.ave.todont.logic.DateStr
 import zone.ave.todont.logic.FilterContext
+import zone.ave.todont.logic.bottomTabs
 import zone.ave.todont.logic.bySortOrder
 import zone.ave.todont.logic.childrenIndex
 import zone.ave.todont.logic.descendants
 import zone.ave.todont.logic.todayIn
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -57,6 +59,11 @@ class Snapshot(val t: Tables, val userId: String) {
     /** Projects in sidebar order, inbox first, archived ones left out. */
     val projects: List<Project> by lazy { visibleProjects.filter { it.archivedAt == null } }
     val archivedProjects: List<Project> by lazy { visibleProjects.filter { it.archivedAt != null } }
+    /** The bottom bar's tabs, Browse left out: "inbox", "today", "upcoming" or a project id. */
+    val tabs: List<String> by lazy {
+        val stored = (settingsData?.get("tabs") as? JsonArray)?.mapNotNull { v -> (v as? JsonPrimitive)?.takeIf { it.isString }?.content }
+        bottomTabs(stored) { id -> projects.any { it.id == id && !it.isInbox } }
+    }
     val inbox: Project? by lazy { projects.firstOrNull { it.isInbox } }
     private val activeProjectIds: Set<String> by lazy { projects.map { it.id }.toSet() }
 

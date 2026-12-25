@@ -104,14 +104,16 @@ Natural-language entry in one line:
   distributor is installed and alarms set on the phone otherwise. FCM is not
   implemented but may be added later.
 - Filters: saved queries such as `p1 & today` or `@waiting & #work`.
-- Comments and attachments on tasks and projects. Files live in R2.
+- Comments and attachments on tasks and projects. Files live in R2. Pictures
+  show in the comment and open in full on a tap.
 - Assignees on shared projects, and an "assigned to me" filter.
 - Notifications about what other members do: comments, assignments,
   completions, reopenings, archiving and membership changes, each switchable
   per account; and per project, opt-in notices for every task added or
   completed.
-- Per account: an accent color, an account picture, and a black theme for
-  OLED screens.
+- Per account: an accent color, an account picture, a black theme for
+  OLED screens, and the phone bottom bar's tabs (any of Inbox, Today and
+  Upcoming, and projects; Browse always stays).
 - Activity log and completed archive; undo for complete and delete.
 - Deadlines (separate from the "do" date) and durations.
 - Automatic backups: scheduled snapshots to R2.

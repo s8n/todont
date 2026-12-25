@@ -3,6 +3,7 @@
 // computed on first use.
 
 import {
+  bottomTabs,
   bySortOrder,
   memberId,
   todayIn,
@@ -72,6 +73,8 @@ export class Data {
     const p = id ? this.t.projects.get(id) : undefined;
     return p && !p.deletedAt ? p : undefined;
   }
+  /** The phone bottom bar's tabs, Browse left out. */
+  tabs = memo((): string[] => bottomTabs(this.settings.tabs, (id) => this.projects().some((p) => p.id === id && !p.archivedAt)));
   membership(projectId: string): Member | undefined {
     return this.myMembers().get(projectId);
   }

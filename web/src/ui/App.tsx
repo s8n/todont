@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, CalendarDays, CalendarRange, Inbox, Menu as MenuIcon, Plus } from 'lucide-react';
+import { ArrowLeft, CalendarDays, CalendarRange, Hash, Inbox, Menu as MenuIcon, Plus } from 'lucide-react';
 import { useData, useSession } from '../session';
 import { getLocation, navigate, onLinkClick, openTask, useLocation, type Route } from '../router';
 import type { Data } from '../data';
@@ -18,13 +18,38 @@ import { Toasts } from './toasts';
 import { openQuickAdd } from './QuickAdd';
 import { openPalette } from './Palette';
 import { clearSelection, SelectionBar } from './tasks';
+import { tint } from './pickers';
 
-const TABS = [
-  { name: 'inbox', label: 'Inbox', icon: <Inbox size={22} /> },
-  { name: 'today', label: 'Today', icon: <CalendarDays size={22} /> },
-  { name: 'upcoming', label: 'Upcoming', icon: <CalendarRange size={22} /> },
-  { name: 'browse', label: 'Browse', icon: <MenuIcon size={22} /> },
-] as const;
+interface Tab {
+  key: string;
+  href: string;
+  label: string;
+  icon: React.ReactNode;
+  count?: number;
+  alert?: boolean;
+}
+
+/** The phone's bottom bar: the tabs chosen in settings, then Browse. */
+function tabsOf(d: Data): Tab[] {
+  const tabs = d.tabs().map((key): Tab => {
+    switch (key) {
+      case 'inbox': {
+        const inbox = d.inbox();
+        return { key, href: '/inbox', label: 'Inbox', icon: <Inbox size={22} />, count: inbox ? d.openCount(inbox.id) : 0 };
+      }
+      case 'today': {
+        const due = d.openTasks().filter((t) => t.dueDate && t.dueDate <= d.today);
+        return { key, href: '/today', label: 'Today', icon: <CalendarDays size={22} />, count: due.length, alert: due.some((t) => t.dueDate! < d.today) };
+      }
+      case 'upcoming': return { key, href: '/upcoming', label: 'Upcoming', icon: <CalendarRange size={22} /> };
+      default: {
+        const p = d.project(key)!;
+        return { key, href: `/project/${key}`, label: p.name, icon: <Hash size={22} {...tint(p.color)} />, count: d.openCount(key) };
+      }
+    }
+  });
+  return [...tabs, { key: 'browse', href: '/browse', label: 'Browse', icon: <MenuIcon size={22} /> }];
+}
 
 function titleOf(r: Route, d: Data): string {
   switch (r.name) {
@@ -155,7 +180,9 @@ function Shell() {
 
   if (loc.route.name === 'authorize') return <Authorize />;
   const wide = loc.route.name === 'project' ? d.project(loc.route.id)?.view !== 'list' : false;
-  const tab = TABS.find((t) => t.name === loc.route.name)?.name ?? null;
+  const tabs = tabsOf(d);
+  const routeKey = loc.route.name === 'project' ? loc.route.id : loc.route.name;
+  const tab = tabs.find((t) => t.key === routeKey)?.key ?? null;
   // The panel stays a moment after it is closed, long enough to slide out.
   const [shownTask, setShownTask] = useState<string | null>(loc.taskId);
   useEffect(() => {
@@ -164,11 +191,6 @@ function Shell() {
     const t = setTimeout(() => setShownTask(null), motion ? 160 : 0);
     return () => clearTimeout(t);
   }, [loc.taskId]);
-  const inbox = d.inbox();
-  const inboxCount = inbox ? d.openCount(inbox.id) : 0;
-  const dueNow = d.openTasks().filter((t) => t.dueDate && t.dueDate <= d.today);
-  const dueCount = dueNow.length;
-  const overdue = dueNow.some((t) => t.dueDate! < d.today);
   return (
     <div className={`app${shownTask ? ' has-detail' : ''}${tab ? ' is-tab' : ''}`}>
       <Sidebar />
@@ -190,14 +212,13 @@ function Shell() {
         </div>
         <SelectionBar />
         <nav className="tabbar" aria-label="Main">
-          {TABS.map((t) => (
-            <a key={t.name} href={`/${t.name}`} onClick={onLinkClick} className={tab === t.name ? 'is-active' : ''} aria-current={tab === t.name ? 'page' : undefined}>
+          {tabs.map((t) => (
+            <a key={t.key} href={t.href} onClick={onLinkClick} className={tab === t.key ? 'is-active' : ''} aria-current={tab === t.key ? 'page' : undefined}>
               <span className="tab-icon">
                 {t.icon}
-                {t.name === 'inbox' && inboxCount > 0 && <span className="tab-count">{inboxCount}</span>}
-                {t.name === 'today' && dueCount > 0 && <span className={`tab-count${overdue ? ' is-alert' : ''}`}>{dueCount}</span>}
+                {!!t.count && <span className={`tab-count${t.alert ? ' is-alert' : ''}`}>{t.count}</span>}
               </span>
-              {t.label}
+              <span className="tab-label">{t.label}</span>
             </a>
           ))}
         </nav>

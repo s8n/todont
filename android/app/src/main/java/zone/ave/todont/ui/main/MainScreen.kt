@@ -44,6 +44,7 @@ import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Tag
 import androidx.compose.material.icons.outlined.Today
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Badge
@@ -55,6 +56,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -81,6 +83,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -113,6 +116,7 @@ import zone.ave.todont.ui.settings.PasskeysScreen
 import zone.ave.todont.ui.settings.SettingsScreen
 import zone.ave.todont.ui.task.TaskDetailSheet
 import zone.ave.todont.ui.theme.extra
+import zone.ave.todont.ui.theme.projectColor
 import zone.ave.todont.ui.views.BrowseScreen
 import zone.ave.todont.ui.views.EditFilterDialog
 import zone.ave.todont.ui.views.EditLabelDialog
@@ -130,20 +134,21 @@ private fun homeScreen(s: Snapshot): Screen = when (val h = s.home) {
     else -> if (s.project(h) != null) Screen.Project(h) else Screen.Today
 }
 
-/** The four tabs of the bottom bar. A screen opened from Browse keeps Browse lit. */
-private enum class Tab(val label: String, val icon: ImageVector) {
-    Inbox("Inbox", Icons.Outlined.Inbox),
-    Today("Today", Icons.Outlined.Today),
-    Upcoming("Upcoming", Icons.Outlined.CalendarMonth),
-    Browse("Browse", Icons.Outlined.Menu),
-}
+/** One tab of the bottom bar. `tint` is a project's own color; null follows the bar's. */
+private class Tab(val screen: Screen, val label: String, val icon: ImageVector, val count: Int = 0, val alert: Boolean = false, val tint: Color? = null)
 
-private fun tabOf(root: Screen?, s: Snapshot): Tab = when {
-    root is Screen.Project && root.id == s.inbox?.id -> Tab.Inbox
-    root == Screen.Today -> Tab.Today
-    root == Screen.Upcoming -> Tab.Upcoming
-    else -> Tab.Browse
-}
+/** The tabs chosen in settings, then Browse. */
+private fun tabsOf(s: Snapshot, today: String): List<Tab> = s.tabs.mapNotNull { key ->
+    when (key) {
+        "inbox" -> s.inbox?.let { Tab(Screen.Project(it.id), "Inbox", Icons.Outlined.Inbox, s.openCounts[it.id] ?: 0) }
+        "today" -> {
+            val due = s.openTasks.filter { it.dueDate != null && it.dueDate <= today }
+            Tab(Screen.Today, "Today", Icons.Outlined.Today, due.size, alert = due.any { it.dueDate!! < today })
+        }
+        "upcoming" -> Tab(Screen.Upcoming, "Upcoming", Icons.Outlined.CalendarMonth)
+        else -> s.project(key)?.let { Tab(Screen.Project(key), it.name, Icons.Outlined.Tag, s.openCounts[key] ?: 0, tint = projectColor(it.color)) }
+    }
+} + Tab(Screen.Browse, "Browse", Icons.Outlined.Menu)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -227,34 +232,26 @@ fun MainScreen(app: App, openTaskRequest: String?, openProjectRequest: String?, 
                 )
             },
             bottomBar = {
-                val current = tabOf(ui.stack.firstOrNull(), s)
-                val dueCount = remember(s, today) { s.openTasks.count { it.dueDate != null && it.dueDate <= today } }
-                val overdue = remember(s, today) { s.openTasks.any { it.dueDate != null && it.dueDate < today } }
+                val tabs = remember(s, today) { tabsOf(s, today) }
+                // Whatever has no tab of its own, or was opened from Browse, keeps Browse lit.
+                val current = tabs.firstOrNull { it.screen == ui.stack.firstOrNull() } ?: tabs.last()
                 NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-                    for (tab in Tab.entries) {
-                        val count = when (tab) { Tab.Inbox -> s.inbox?.let { s.openCounts[it.id] } ?: 0; Tab.Today -> dueCount; else -> 0 }
+                    for (tab in tabs) {
                         NavigationBarItem(
                             selected = tab == current,
-                            onClick = {
-                                when (tab) {
-                                    Tab.Inbox -> s.inbox?.let { ui.go(Screen.Project(it.id), root = true) }
-                                    Tab.Today -> ui.go(Screen.Today, root = true)
-                                    Tab.Upcoming -> ui.go(Screen.Upcoming, root = true)
-                                    Tab.Browse -> ui.go(Screen.Browse, root = true)
-                                }
-                            },
+                            onClick = { ui.go(tab.screen, root = true) },
                             icon = {
                                 BadgedBox(badge = {
                                     // A plain number beside the icon; red only when something is overdue.
-                                    if (count > 0) Badge(
+                                    if (tab.count > 0) Badge(
                                         modifier = Modifier.offset(x = 8.dp, y = (-3).dp),
-                                        containerColor = androidx.compose.ui.graphics.Color.Transparent,
-                                        // Red when something is overdue; otherwise the same color as the tab's icon.
-                                        contentColor = if (tab == Tab.Today && overdue) extra.danger else if (tab == current) extra.accentText else extra.muted,
-                                    ) { Text("$count") }
-                                }) { Icon(tab.icon, null) }
+                                        containerColor = Color.Transparent,
+                                        // Red when something is overdue; otherwise the same color as the tab's label.
+                                        contentColor = if (tab.alert) extra.danger else if (tab == current) extra.accentText else extra.muted,
+                                    ) { Text("${tab.count}") }
+                                }) { Icon(tab.icon, null, tint = tab.tint ?: LocalContentColor.current) }
                             },
-                            label = { Text(tab.label) },
+                            label = { Text(tab.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = extra.accentText, indicatorColor = extra.accent.copy(alpha = 0.16f),
                                 selectedTextColor = extra.accentText,

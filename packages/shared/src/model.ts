@@ -288,6 +288,11 @@ export interface SettingsData {
   notify?: Partial<Record<NotifyEvent, boolean>>;
   /** Where the app opens: 'today', 'inbox', 'upcoming' or a project id. */
   home?: string;
+  /**
+   * The bottom bar's tabs on phones, besides Browse, which is always there: 'inbox', 'today',
+   * 'upcoming' or a project id, at most MAX_TABS. Missing means DEFAULT_TABS. See bottomTabs().
+   */
+  tabs?: string[];
 }
 
 export interface Settings extends Row {
