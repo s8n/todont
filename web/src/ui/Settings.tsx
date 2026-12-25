@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowDownUp, Bell, Copy, Settings as SettingsIcon, Keyboard, KeyRound, Plug, Server, SlidersHorizontal, Trash2, UserRound, Users } from 'lucide-react';
+import { ArrowDownUp, Bell, Copy, Settings as SettingsIcon, Keyboard, KeyRound, Plug, Server, SlidersHorizontal, Smartphone, Trash2, UserRound, Users } from 'lucide-react';
 import { ACCENTS, DEFAULT_TABS, MAX_TABS, NOTIFY_EVENTS, toggleTab } from '@todont/shared';
 import { downloadTodoistZip, readImportFile } from '../transfer';
 import { api, get, post } from '../api';
@@ -12,6 +12,7 @@ import { Avatar } from './Avatar';
 import { confirm, openDialog, prompt } from './overlay';
 import { toast } from './toasts';
 import { applyTheme } from '../theme';
+import { OBTAINIUM_URL } from '../obtainium';
 
 const TABS = [
   ['general', 'General', SlidersHorizontal],
@@ -174,6 +175,13 @@ function General() {
         </span>
       </label>
       <p className="muted small">Time zone for reminders: {s.timezone ?? 'not set yet'} (taken from this device).</p>
+      {/Android/.test(navigator.userAgent) && (
+        <div className="field">
+          <span>Android app</span>
+          <div className="row"><a className="btn" href={OBTAINIUM_URL} target="_blank" rel="noreferrer"><Smartphone size={15} /> Get it with Obtainium</a></div>
+          <small className="muted">Obtainium installs the app and keeps it up to date. You need to have Obtainium installed first.</small>
+        </div>
+      )}
     </>
   );
 }
