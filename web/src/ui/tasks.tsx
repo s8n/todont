@@ -33,6 +33,7 @@ import { TaskEditor } from './TaskEditor';
 import { openMenu, type MenuItem } from './overlay';
 import { dueOf, openDatePicker, pickDestination, priorityItems, tint } from './pickers';
 import { toast } from './toasts';
+import { watchDrag, type DragWatch } from './drag';
 
 // ---- selection -----------------------------------------------------------------
 
@@ -208,16 +209,15 @@ const PAGE_COOLDOWN = 1100;
  * pointer rests at its side. The drag library's own scrolling speeds past
  * columns and works against their snapping, so it is off for the board.
  */
-function pageBoard(board: HTMLElement, start: Event): () => void {
-  let x = (start as PointerEvent).clientX ?? null;
+function pageBoard(board: HTMLElement, pointer: DragWatch): () => void {
   // A side only counts once the pointer has been away from it, so picking up a card there moves nothing.
   let leftArmed = false;
   let rightArmed = false;
   let dir = 0;
   let due = 0;
-  const onMove = (e: PointerEvent) => { x = e.clientX; };
   const tick = () => {
-    if (x === null) return;
+    const x = pointer.point()?.x;
+    if (x === undefined) return;
     const box = board.getBoundingClientRect();
     if (x >= box.left + PAGE_EDGE) leftArmed = true;
     if (x <= box.right - PAGE_EDGE) rightArmed = true;
@@ -236,9 +236,8 @@ function pageBoard(board: HTMLElement, start: Event): () => void {
     const still = document.documentElement.dataset.motion === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches;
     board.scrollTo({ left: Math.max(0, to * step), behavior: still ? 'auto' : 'smooth' });
   };
-  window.addEventListener('pointermove', onMove);
   const timer = setInterval(tick, 50);
-  return () => { window.removeEventListener('pointermove', onMove); clearInterval(timer); };
+  return () => clearInterval(timer);
 }
 
 /** Wrap lists or columns whose tasks can be dragged between each other. */
@@ -246,14 +245,18 @@ export function DndArea({ children, guide = false }: { children: ReactNode; guid
   const [dragging, setDragging] = useState<string | null>(null);
   const areaRef = useRef<HTMLDivElement>(null);
   const g = useRef<GuideState | null>(null);
+  const pointer = useRef<DragWatch | null>(null);
   const stopPaging = useRef<(() => void) | null>(null);
-  const endPaging = () => { stopPaging.current?.(); stopPaging.current = null; };
-  useEffect(() => endPaging, []);
+  const endWatch = () => {
+    stopPaging.current?.();
+    pointer.current?.stop();
+    stopPaging.current = pointer.current = null;
+  };
+  useEffect(() => endWatch, []);
   const [line, setLine] = useState<{ top: number; left: number; subtask: boolean } | null>(null);
 
   const startGuide = (e: DragStartEvent) => {
     if (!guide || !areaRef.current) return;
-    const p = e.activatorEvent as PointerEvent;
     const id = String(e.active.id);
     const d = data();
     const task = d.task(id);
@@ -261,15 +264,14 @@ export function DndArea({ children, guide = false }: { children: ReactNode; guid
     for (let q = d.task(task?.parentId); q && depth < 50; q = d.task(q.parentId)) depth++;
     const hasSubtasks = d.children(id).length > 0;
     const moving = { parentId: task?.parentId ?? null, hasSubtasks, maxDepth: maxDropDepth(depth, hasSubtasks) };
-    g.current = { rows: readRows(areaRef.current, id), boundary: -1, anchorX: p.clientX ?? 0, target: null, moving };
+    g.current = { rows: readRows(areaRef.current, id), boundary: -1, anchorX: pointer.current?.point()?.x ?? 0, target: null, moving };
   };
   const moveGuide = (e: DragMoveEvent) => {
     const st = g.current;
     const area = areaRef.current;
     if (!guide || !st || !area) return;
-    const p = e.activatorEvent as PointerEvent;
-    const x = (p.clientX ?? 0) + e.delta.x;
-    const y = (p.clientY ?? 0) + e.delta.y;
+    // Not the start plus e.delta: that counts what the list has scrolled since, and the rows below are measured where they are now.
+    const { x, y } = pointer.current?.point() ?? { x: e.delta.x, y: e.delta.y };
     const rects = st.rows.map((r) => r.el.getBoundingClientRect());
     // Hysteresis: the guide leaves its gap only once the pointer is well past the middle of the neighboring row.
     let boundary = rects.length;
@@ -333,7 +335,7 @@ export function DndArea({ children, guide = false }: { children: ReactNode; guid
   );
   const onDragEnd = (e: DragEndEvent) => {
     setDragging(null);
-    endPaging();
+    endWatch();
     if (guide) return endGuide(String(e.active.id));
     const { active, over } = e;
     if (!over || active.id === over.id) return;
@@ -370,13 +372,14 @@ export function DndArea({ children, guide = false }: { children: ReactNode; guid
         autoScroll={{ canScroll: (el) => !el.classList.contains('board') }}
         onDragStart={(e) => {
           setDragging(String(e.active.id));
+          endWatch();
+          pointer.current = watchDrag(e.activatorEvent);
           startGuide(e);
           const board = areaRef.current?.querySelector<HTMLElement>('.board');
-          endPaging();
-          if (board) stopPaging.current = pageBoard(board, e.activatorEvent);
+          if (board) stopPaging.current = pageBoard(board, pointer.current);
         }}
         onDragMove={moveGuide}
-        onDragCancel={() => { setDragging(null); endPaging(); g.current = null; setLine(null); }}
+        onDragCancel={() => { setDragging(null); endWatch(); g.current = null; setLine(null); }}
         onDragEnd={onDragEnd}
       >
         <div className="dnd-area" ref={areaRef}>
