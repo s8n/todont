@@ -30,3 +30,14 @@ export function watchDrag(start: Event): DragWatch {
     },
   };
 }
+
+/**
+ * Browsers send a click after the drag of a link or button. The drag library
+ * hides it from the page but not from the browser, which would follow the
+ * link. Call when the drag ends.
+ */
+export function swallowClick(): void {
+  const stop = (e: Event) => { e.preventDefault(); e.stopPropagation(); };
+  window.addEventListener('click', stop, true);
+  setTimeout(() => window.removeEventListener('click', stop, true), 50);
+}

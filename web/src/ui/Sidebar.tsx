@@ -11,6 +11,7 @@ import { getMe, signOut, unsentChanges, useData, useSyncStatus } from '../sessio
 import { addProject, setMembership } from '../actions';
 import { navigate, onLinkClick, useLocation } from '../router';
 import { confirm, openDialog, openMenu } from './overlay';
+import { swallowClick } from './drag';
 import { ColorSwatches, tint } from './pickers';
 import { openQuickAdd } from './QuickAdd';
 import { openPalette } from './Palette';
@@ -227,7 +228,9 @@ export function Sidebar({ page }: { page?: boolean }) {
           <DndContext
             sensors={sensors}
             collisionDetection={closestCenter}
+            onDragCancel={swallowClick}
             onDragEnd={({ active, over }) => {
+              swallowClick();
               if (!over || active.id === over.id) return;
               const from = projects.findIndex((p) => p.id === active.id);
               const to = projects.findIndex((p) => p.id === over.id);
