@@ -7,8 +7,6 @@ import {
   DndContext,
   DragOverlay,
   KeyboardSensor,
-  PointerSensor,
-  TouchSensor,
   useDroppable,
   useSensor,
   useSensors,
@@ -33,7 +31,7 @@ import { TaskEditor } from './TaskEditor';
 import { openMenu, type MenuItem } from './overlay';
 import { dueOf, openDatePicker, pickDestination, priorityItems, tint } from './pickers';
 import { toast } from './toasts';
-import { watchDrag, type DragWatch } from './drag';
+import { isDragging as dragActive, useDragSensors, watchDrag, type DragWatch } from './drag';
 
 // ---- selection -----------------------------------------------------------------
 
@@ -329,8 +327,7 @@ export function DndArea({ children, guide = false }: { children: ReactNode; guid
     placeTask(id, place, after, before);
   };
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 8 } }),
+    ...useDragSensors(),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
   const onDragEnd = (e: DragEndEvent) => {
@@ -598,6 +595,7 @@ export function TaskItem({ task, opts, depth = 0 }: { task: Task; opts: ListOpti
           // On a link the browser's own menu is more useful (open in a new tab, copy the address).
           if ((e.target as Element).closest('a[href]')) return;
           e.preventDefault();
+          if (dragActive()) return;
           openMenu({ x: e.clientX, y: e.clientY }, taskMenu(task, e.currentTarget, { toggle: menuToggle, edit: () => setEditing(true) }));
         }}
         onKeyDown={(e) => {

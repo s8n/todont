@@ -3,7 +3,7 @@ import {
   Activity, Archive, CalendarDays, CalendarRange, ChevronDown, ChevronRight, CloudOff, Filter as FilterIcon, Hash, Inbox, LayoutGrid, LoaderCircle, LogOut, MoreHorizontal, Plus,
   Search, Settings, Tag, TriangleAlert, Users,
 } from 'lucide-react';
-import { closestCenter, DndContext, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
+import { closestCenter, DndContext, useSensors } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { orderBetween, type Project } from '@todont/shared';
@@ -11,7 +11,7 @@ import { getMe, signOut, unsentChanges, useData, useSyncStatus } from '../sessio
 import { addProject, setMembership } from '../actions';
 import { navigate, onLinkClick, useLocation } from '../router';
 import { confirm, openDialog, openMenu } from './overlay';
-import { swallowClick, watchDrag, type DragWatch } from './drag';
+import { isDragging as dragActive, swallowClick, useDragSensors, watchDrag, type DragWatch } from './drag';
 import { ColorSwatches, tint } from './pickers';
 import { openQuickAdd } from './QuickAdd';
 import { openPalette } from './Palette';
@@ -76,8 +76,11 @@ function ProjectItem({ project, active, sortable }: { project: Project; active: 
       {...attributes}
       {...listeners}
       role="link"
+      // The browser's own dragging of links would take over from ours on touch.
+      draggable={sortable ? false : undefined}
       onContextMenu={(e) => {
         e.preventDefault();
+        if (dragActive()) return;
         openMenu({ x: e.clientX, y: e.clientY }, projectContextMenu(project));
       }}
     >
@@ -91,7 +94,8 @@ function ProjectItem({ project, active, sortable }: { project: Project; active: 
         className="nav-more"
         aria-label={`Actions for ${project.name}`}
         title="More actions"
-        onPointerDown={(e) => e.stopPropagation()}
+        onMouseDown={(e) => e.stopPropagation()}
+        onTouchStart={(e) => e.stopPropagation()}
         onClick={(e) => {
           e.preventDefault();
           e.stopPropagation();
@@ -138,7 +142,7 @@ export function Sidebar({ page }: { page?: boolean }) {
   const me = getMe();
   const [projectsOpen, setProjectsOpen] = useState(true);
   const [favoritesOpen, setFavoritesOpen] = useState(true);
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+  const sensors = useSensors(...useDragSensors());
   const navRef = useRef<HTMLElement>(null);
   const watch = useRef<DragWatch | null>(null);
   useEffect(() => () => watch.current?.stop(), []);

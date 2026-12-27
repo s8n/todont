@@ -1,7 +1,7 @@
 // A project: header, then its tasks as a list, a board or a calendar.
 
 import { useEffect, useRef, useState } from 'react';
-import { DndContext, PointerSensor, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core';
+import { DndContext, useDraggable, useDroppable, useSensors } from '@dnd-kit/core';
 import {
   Archive, BellRing, CalendarDays, Download, Hash, Inbox, Upload, CheckCircle2, CheckSquare, ChevronDown, ChevronLeft, ChevronRight, Columns3, Copy, Eye, EyeOff, History, List, LogOut, MessageSquare,
   MoreHorizontal, Pencil, Square, Star, StarOff, Trash2, Users,
@@ -20,7 +20,7 @@ import { confirm, openDialog, openMenu, prompt, type MenuItem } from './overlay'
 import { ColorSwatches, tint } from './pickers';
 import { InlineText, Markdown } from './markdown';
 import { toast } from './toasts';
-import { watchDrag, type DragWatch } from './drag';
+import { useDragSensors, watchDrag, type DragWatch } from './drag';
 import { downloadTodoistCsv, readImportFile } from '../transfer';
 import { CommentBox, CommentList } from './comments';
 import { Avatar } from './Avatar';
@@ -295,7 +295,7 @@ function CalendarTask({ task }: { task: Task }) {
 export function CalendarLayout({ tasks, place }: { tasks: Task[]; place?: { projectId: string; sectionId: null; parentId: null } }) {
   const d = useData();
   const [month, setMonth] = useState(d.today.slice(0, 7) + '-01');
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+  const sensors = useSensors(...useDragSensors());
   const box = useRef<HTMLDivElement>(null);
   const watch = useRef<DragWatch | null>(null);
   useEffect(() => () => watch.current?.stop(), []);

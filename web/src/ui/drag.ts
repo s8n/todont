@@ -1,5 +1,7 @@
 // What drags have in common, whichever library or handler runs them.
 
+import { MouseSensor, TouchSensor, useSensor } from '@dnd-kit/core';
+
 export interface Point { x: number; y: number }
 
 /** Where a mouse or touch event happened; null for the keyboard. */
@@ -7,6 +9,24 @@ export function pointOf(e: Event): Point | null {
   const touch = (e as TouchEvent).touches?.[0] ?? (e as TouchEvent).changedTouches?.[0];
   const at = touch ?? (e as MouseEvent);
   return typeof at.clientX === 'number' ? { x: at.clientX, y: at.clientY } : null;
+}
+
+/** How long a finger holds still before it drags instead of scrolling, and how far it may stray meanwhile. */
+export const HOLD = { delay: 220, tolerance: 8 };
+
+/**
+ * A mouse drags at once, a finger after holding still. Not the library's
+ * PointerSensor: it also answers to touch, gets in first, and then loses the
+ * drag as the browser starts to scroll.
+ */
+export function useDragSensors() {
+  return [useSensor(MouseSensor, { activationConstraint: { distance: 6 } }), useSensor(TouchSensor, { activationConstraint: HOLD })] as const;
+}
+
+let watching = 0;
+/** Whether something is being dragged. Android browsers send `contextmenu` on a long press, also while it drags: menus stay closed then. */
+export function isDragging(): boolean {
+  return watching > 0;
 }
 
 export interface DragWatch {
@@ -85,9 +105,14 @@ export function watchDrag(start: Event, from: Element | null, onScroll?: () => v
   // Capturing on the window: the position is up to date before the drag library's own listeners run.
   window.addEventListener('pointermove', move, true);
   window.addEventListener('touchmove', move, true);
+  watching++;
+  let stopped = false;
   return {
     point: () => at,
     stop: () => {
+      if (stopped) return;
+      stopped = true;
+      watching--;
       cancelAnimationFrame(frame);
       window.removeEventListener('pointermove', move, true);
       window.removeEventListener('touchmove', move, true);
