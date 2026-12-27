@@ -80,6 +80,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -100,6 +101,7 @@ import androidx.compose.ui.unit.IntSize
 import kotlin.math.roundToInt
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.lazy.LazyListItemInfo
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -108,6 +110,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.PinnableContainer
 import androidx.compose.ui.layout.LocalPinnableContainer
 import androidx.compose.ui.layout.layout
+import zone.ave.todont.logic.boardTarget
 import zone.ave.todont.logic.moveTarget
 import zone.ave.todont.logic.dropAllowed
 import zone.ave.todont.logic.maxDropDepth
@@ -850,22 +853,27 @@ private fun SectionTitle(section: Section, count: Int, collapsed: Boolean, lifte
 
 // ---- board -------------------------------------------------------------------
 
-/** A task on the board: a full-width rounded card. Tap opens it, long press selects. */
+/** A task on the board: a full-width rounded card. Tap opens it, long press selects, and `dragModifier` lets it be held and dragged. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun BoardCard(task: Task, s: Snapshot, today: String) {
+private fun BoardCard(task: Task, s: Snapshot, today: String, modifier: Modifier = Modifier, lifted: Boolean = false, dragModifier: Modifier? = null) {
     val ui = LocalUi.current
     val selected = task.id in ui.selection
     val hideCheck = s.hidesCheck(task)
+    val shape = RoundedCornerShape(12.dp)
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 4.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainer)
+        modifier.fillMaxWidth().padding(vertical = 4.dp)
+            .then(if (lifted) Modifier.shadow(6.dp, shape) else Modifier)
+            .clip(shape)
+            .background(if (lifted) extra.raised else MaterialTheme.colorScheme.surfaceContainer)
             .background(if (selected) extra.accent.copy(alpha = 0.14f) else androidx.compose.ui.graphics.Color.Transparent)
-            .combinedClickable(
-                onClick = { if (ui.selecting) ui.toggleSelect(task.id) else ui.openTask = task.id },
-                onLongClick = { ui.toggleSelect(task.id) },
-                onLongClickLabel = "Select",
+            .then(
+                if (dragModifier != null && !ui.selecting) Modifier.clickable { ui.openTask = task.id }.then(dragModifier)
+                else Modifier.combinedClickable(
+                    onClick = { if (ui.selecting) ui.toggleSelect(task.id) else ui.openTask = task.id },
+                    onLongClick = { ui.toggleSelect(task.id) },
+                    onLongClickLabel = "Select",
+                ),
             ),
     ) {
         if (hideCheck) Spacer(Modifier.width(12.dp)) else TaskCheckbox(task.completedAt != null, task.priority, { ui.toggleComplete(task) })
@@ -888,6 +896,9 @@ private fun BoardCard(task: Task, s: Snapshot, today: String) {
  * dots underneath say where you are. On a wide screen columns are capped so
  * two or more show at once. Each column scrolls on its own, with "Add task"
  * fixed at its foot.
+ *
+ * A card held and dragged goes anywhere in its own column or another one; at
+ * the board's sides the next column comes in after a moment.
  */
 @Composable
 private fun BoardView(project: Project, s: Snapshot, today: String, showCompleted: Boolean) {
@@ -900,9 +911,129 @@ private fun BoardView(project: Project, s: Snapshot, today: String, showComplete
     val columns: List<Section?> = if (loose.isNotEmpty() || sections.isEmpty()) listOf<Section?>(null) + sections else sections
     val rowState = rememberLazyListState()
     val current by remember { derivedStateOf { rowState.firstVisibleItemIndex + if (rowState.firstVisibleItemScrollOffset > 200) 1 else 0 } }
+    val readOnly = LocalReadOnly.current
+    val haptics = LocalHapticFeedback.current
+    val density = LocalDensity.current
+    val cards = remember(s, project.id, showCompleted, lingering) {
+        columns.associate { sec ->
+            val shown = showCompleted || sec?.showCompleted == true
+            val (open, done) = s.topLevel(project.id, sec?.id).filter { visible(it, shown, lingering) }.partition { it.completedAt == null || it.id in lingering }
+            columnKey(sec) to ColumnCards(sec?.id, open, done)
+        }
+    }
+    val spots = remember(project.id) { mutableMapOf<String, ColumnSpot>() }
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    var extent by remember { mutableStateOf(IntSize.Zero) }
+    val pointer = remember { PointerSpot() }
+    val hold = remember { BoundaryHold() }
+    val holdColumn = remember { arrayOf("") }
+    var moving by remember { mutableStateOf<TaskDrag?>(null) }
+    val m = moving
+    val held = if (m == null) null else cards.values.firstNotNullOfOrNull { c -> c.open.firstOrNull { it.id == m.id } }
+
+    /** The column on screen the finger is over, or the nearest one. */
+    fun columnUnder(x: Float): ColumnSpot? = rowState.layoutInfo.visibleItemsInfo.mapNotNull { spots[it.key] }.minByOrNull {
+        val left = it.at.x - origin.x
+        maxOf(left - x, x - (left + it.size.width), 0f)
+    }
+    val guide: BoardGuide? = if (m == null || held == null || !m.travelled) null else columnUnder(m.finger.x)?.let { spot ->
+        val col = cards[spot.key] ?: return@let null
+        if (holdColumn[0] != spot.key) { holdColumn[0] = spot.key; hold.current = -1 }
+        val top = spot.at.y - origin.y
+        val items = spot.list.layoutInfo.visibleItemsInfo.filter { it.index < col.open.size }
+        // With no open card in sight the card goes above the completed ones, or first in an empty column.
+        val gap = if (items.isEmpty()) Gap(col.open.size, 0) else gapAt(items, spot.list.layoutInfo.beforeContentPadding, m.finger.y - top, hold, with(density) { 14.dp.toPx() })
+        boardTarget(col.open.map { it.id }, m.id, gap.index, col.sectionId)
+            // Under a card partly scrolled out of sight, the line stays at the list's edge.
+            ?.let { BoardGuide(it, spot.at.x - origin.x, spot.size.width.toFloat(), top + gap.y.coerceIn(0, spot.size.height)) }
+    }
+    LaunchedEffect(guide?.target) { if (guide != null) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+    val latestGuide by rememberUpdatedState(guide)
+    val hooks = remember { DragHooks() }
+    hooks.start = { id ->
+        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        holdColumn[0] = ""
+        moving = TaskDrag(id, pointer.at, 0f)
+    }
+    hooks.stop = stop@{ cancelled ->
+        val d = moving ?: return@stop
+        moving = null
+        d.pin?.release()
+        if (cancelled) return@stop
+        // Held without moving: that was a long press, which selects.
+        if (!d.travelled) { ui.toggleSelect(d.id); return@stop }
+        val task = cards.values.firstNotNullOfOrNull { c -> c.open.firstOrNull { it.id == d.id } } ?: return@stop
+        val target = latestGuide?.target ?: return@stop
+        moved(ui, s, task, target, lingering)
+    }
+
+    LaunchedEffect(m?.travelled == true) {
+        if (moving?.travelled != true) return@LaunchedEffect
+        val side = with(density) { 40.dp.toPx() }
+        val edge = with(density) { 64.dp.toPx() }
+        val below = with(density) { 40.dp.toPx() }
+        val fastest = with(density) { 18.dp.toPx() }
+        // As in the list: an edge acts only once the finger has been away from it during this drag.
+        var leftArmed = false
+        var rightArmed = false
+        var upArmed = false
+        var downArmed = false
+        var since = 0L
+        // The first column comes in soon; the one after it only if the finger stays, so there is time to move off the edge.
+        var wait = 450_000_000L
+        while (true) {
+            val now = withFrameNanos { it }
+            val finger = moving?.finger ?: break
+            if (finger.x >= side) leftArmed = true
+            if (finger.x <= extent.width - side) rightArmed = true
+            val dir = if (leftArmed && finger.x < side && rowState.canScrollBackward) -1 else if (rightArmed && finger.x > extent.width - side && rowState.canScrollForward) 1 else 0
+            if (dir == 0) { since = 0L; wait = 450_000_000L }
+            else if (since == 0L) since = now
+            else if (now - since > wait) {
+                rowState.animateScrollToItem((current + dir).coerceIn(0, columns.size - 1))
+                since = 0L
+                wait = 1_100_000_000L
+                continue
+            }
+            val spot = columnUnder(finger.x) ?: continue
+            val y = finger.y - (spot.at.y - origin.y)
+            val low = y + below
+            val h = spot.size.height.toFloat()
+            if (y >= edge) upArmed = true
+            if (low <= h - edge) downArmed = true
+            if (upArmed && y < edge) {
+                val f = 1 - y.coerceAtLeast(0f) / edge
+                spot.list.scrollBy(-fastest * f * f)
+            } else if (downArmed && low > h - edge) {
+                val f = ((low - (h - edge)) / edge).coerceAtMost(1f)
+                spot.list.scrollBy(fastest * f * f)
+            }
+        }
+    }
 
     Column(Modifier.fillMaxSize()) {
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+        BoxWithConstraints(
+            Modifier.weight(1f).fillMaxWidth()
+                .onGloballyPositioned { origin = it.positionInRoot(); extent = it.size }
+                // Watches the finger before the cards and the scrolling see it, as in the list: the held
+                // card's own handler doesn't outlive its column being scrolled away.
+                .pointerInput(Unit) {
+                    val slop = 8.dp.toPx()
+                    awaitPointerEventScope {
+                        while (true) {
+                            val c = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull() ?: continue
+                            pointer.at = c.position
+                            pointer.down = c.pressed
+                            val d = moving ?: continue
+                            if (c.changedToDownIgnoreConsumed()) { hooks.stop(true); continue }
+                            d.finger = c.position
+                            if (!d.travelled && (c.position - d.start).getDistance() > slop) d.travelled = true
+                            if (!c.pressed) { hooks.stop(false); continue }
+                            if (d.travelled) c.consume()
+                        }
+                    }
+                },
+        ) {
             val peek = 44.dp
             val columnWidth = minOf(maxWidth - peek, 360.dp)
             LazyRow(
@@ -912,11 +1043,14 @@ private fun BoardView(project: Project, s: Snapshot, today: String, showComplete
                 // Room at the end so the last column can snap to the left edge like the others.
                 contentPadding = PaddingValues(start = 10.dp, end = maxOf(10.dp, maxWidth - columnWidth - 10.dp)),
             ) {
-                items(columns, key = { it?.id ?: "none" }) { sec ->
-                    val tasks = remember(s, sec?.id, showCompleted, lingering) {
-                        val shown = showCompleted || sec?.showCompleted == true
-                        val all = s.topLevel(project.id, sec?.id).filter { visible(it, shown, lingering) }
-                        all.filter { it.completedAt == null || it.id in lingering } + all.filter { it.completedAt != null && it.id !in lingering }
+                items(columns, key = { columnKey(it) }) { sec ->
+                    val col = cards.getValue(columnKey(sec))
+                    val tasks = remember(col) { col.open + col.done }
+                    val list = rememberLazyListState()
+                    val spot = remember(list) { ColumnSpot(columnKey(sec), list) }
+                    DisposableEffect(spot) {
+                        spots[spot.key] = spot
+                        onDispose { if (spots[spot.key] === spot) spots.remove(spot.key) }
                     }
                     var menu by remember { mutableStateOf(false) }
                     Column(
@@ -934,8 +1068,35 @@ private fun BoardView(project: Project, s: Snapshot, today: String, showComplete
                             } else Spacer(Modifier.size(44.dp))
                         }
                         // A short column keeps "Add task" right under its cards; a long one scrolls and pins it at the foot.
-                        LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth(), contentPadding = PaddingValues(bottom = 4.dp)) {
-                            items(tasks, key = { it.id }) { t -> Box(itemMotion()) { BoardCard(t, s, today) } }
+                        LazyColumn(
+                            Modifier.weight(1f, fill = false).fillMaxWidth().onGloballyPositioned { spot.at = it.positionInRoot(); spot.size = it.size },
+                            state = list, contentPadding = PaddingValues(bottom = 4.dp),
+                        ) {
+                            items(tasks, key = { it.id }) { t ->
+                                val pinnable = LocalPinnableContainer.current
+                                val mine = m?.id == t.id
+                                // A completed card always sinks below the open ones, so holding it only selects it.
+                                val draggable = !readOnly && (t.completedAt == null || t.id in lingering)
+                                Box(itemMotion()) {
+                                    BoardCard(
+                                        t, s, today,
+                                        // Dragged, the card stays in its place, faded, so nothing moves under the finger.
+                                        modifier = if (mine && m.travelled) Modifier.alpha(0.35f) else Modifier,
+                                        lifted = mine && !m.travelled,
+                                        dragModifier = if (!draggable) null else Modifier.pointerInput(t.id) {
+                                            detectDragGesturesAfterLongPress(
+                                                onDragStart = {
+                                                    hooks.start(t.id)
+                                                    moving?.takeIf { it.id == t.id }?.pin = pinnable?.pin()
+                                                },
+                                                onDragEnd = { hooks.stop(false) },
+                                                onDragCancel = { if (!pointer.down) hooks.stop(true) },
+                                                onDrag = { change, _ -> change.consume() },
+                                            )
+                                        },
+                                    )
+                                }
+                            }
                         }
                         Row(
                             Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp).clip(RoundedCornerShape(10.dp))
@@ -950,6 +1111,18 @@ private fun BoardView(project: Project, s: Snapshot, today: String, showComplete
                         }
                     }
                 }
+            }
+            if (guide != null) BoardGuideLine(guide)
+            if (m != null && m.travelled && held != null) {
+                // Narrower than a column and hanging from the finger, so the cards around it and the line stay visible.
+                val cardWidth = columnWidth * 0.72f
+                BoardCard(
+                    held, s, today, lifted = true,
+                    modifier = Modifier.offset {
+                        val left = (m.finger.x - 24.dp.toPx()).coerceIn(0f, (extent.width - cardWidth.toPx()).coerceAtLeast(0f))
+                        IntOffset(left.roundToInt(), (m.finger.y + 4.dp.toPx()).roundToInt())
+                    }.width(cardWidth),
+                )
             }
         }
         // One dot per column, and a plus to add a section.
@@ -966,6 +1139,39 @@ private fun BoardView(project: Project, s: Snapshot, today: String, showComplete
                 Icon(Icons.Outlined.Add, "Add section", Modifier.size(18.dp), tint = extra.muted)
             }
         }
+    }
+}
+
+private fun columnKey(section: Section?): String = section?.id ?: "none"
+
+/** A column's cards as listed: the open ones, then the completed ones. */
+private class ColumnCards(val sectionId: String?, val open: List<Task>, val done: List<Task>)
+
+/** Where a column's list of cards is on screen. */
+private class ColumnSpot(val key: String, val list: LazyListState) {
+    var at by mutableStateOf(Offset.Zero)
+    var size by mutableStateOf(IntSize.Zero)
+}
+
+/** Where a dragged card would land, and its line in the board's box. */
+private class BoardGuide(val target: InsertTarget.Task, val x: Float, val width: Float, val y: Float)
+
+/** The line between two cards; it glides within a column and jumps to another. */
+@Composable
+private fun BoardGuideLine(guide: BoardGuide) {
+    val accent = extra.accent
+    val spec = if (LocalMotion.current) spring<Float>(dampingRatio = 0.85f, stiffness = 900f) else snap()
+    key(guide.target.sectionId) {
+        val y by animateFloatAsState(guide.y, spec, label = "board guide y")
+        Box(
+            Modifier.fillMaxSize().drawBehind {
+                val r = 4.dp.toPx()
+                // Above the first card there is no room between the cards: keep the whole line inside the board.
+                val at = Offset(guide.x + r, y.coerceAtLeast(r))
+                drawCircle(accent, r, at)
+                drawLine(accent, at, Offset(guide.x + guide.width - 2.dp.toPx(), at.y), strokeWidth = 2.5.dp.toPx(), cap = StrokeCap.Round)
+            },
+        )
     }
 }
 

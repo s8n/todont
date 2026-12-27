@@ -154,3 +154,16 @@ fun maxDropDepth(depth: Int, hasSubtasks: Boolean): Int = maxOf(if (hasSubtasks)
 /** Whether a task under `parentId` (null: top level) may be put at `target`; see [maxDropDepth]. */
 fun dropAllowed(target: InsertTarget.Task, parentId: String?, hasSubtasks: Boolean): Boolean =
     target.parentId == parentId || target.parentId == null || (!hasSubtasks && target.depth == 1)
+
+/**
+ * Where a card dragged on the board lands: at `gap` among the column's open
+ * cards (`open`, which includes the card itself while it is over its own
+ * column). Always a top-level task: a card only counts its subtasks, so one
+ * dropped into another would seem to vanish. Null where it already is.
+ */
+fun boardTarget(open: List<String>, cardId: String, gap: Int, sectionId: String?): InsertTarget.Task? {
+    val g = gap.coerceIn(0, open.size)
+    val at = open.indexOf(cardId)
+    if (at >= 0 && (g == at || g == at + 1)) return null
+    return InsertTarget.Task(sectionId, null, 0, open.getOrNull(g - 1), open.getOrNull(g), false)
+}

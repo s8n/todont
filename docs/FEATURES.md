@@ -10,7 +10,8 @@ implemented unless marked otherwise; the tiers are priorities.
 ### Tasks and structure
 
 - Tasks: create, edit, complete, uncomplete, delete, reorder by drag, move
-  between sections and projects.
+  between sections and projects. On the board, cards are dragged within and
+  between columns, always as top-level tasks.
 - Projects: flat list with colors, open-task counts, a description, favorites
   pinned at the top, and archiving.
 - Inbox: a per-user project that new tasks land in by default.

@@ -176,4 +176,23 @@ class InsertTest {
         assertEquals(null, moveTarget(rows, 0, 4, 0))
         assertEquals(null, moveTarget(rows, 0, 5, 0))
     }
+
+    @Test
+    fun aCardLandsBetweenTheCardsAroundTheGap() {
+        val open = listOf("a", "b", "c")
+        assertEquals(InsertTarget.Task("s", null, 0, null, "a", false), boardTarget(open, "x", 0, "s"))
+        assertEquals(InsertTarget.Task("s", null, 0, "a", "b", false), boardTarget(open, "x", 1, "s"))
+        // Among the completed cards, which are listed last: after the open ones.
+        assertEquals(InsertTarget.Task("s", null, 0, "c", null, false), boardTarget(open, "x", 7, "s"))
+        assertEquals(InsertTarget.Task(null, null, 0, null, null, false), boardTarget(emptyList(), "x", 0, null))
+    }
+
+    @Test
+    fun aCardDroppedOnEitherSideOfItselfStaysPut() {
+        val open = listOf("a", "b", "c")
+        assertEquals(null, boardTarget(open, "b", 1, "s"))
+        assertEquals(null, boardTarget(open, "b", 2, "s"))
+        assertEquals(InsertTarget.Task("s", null, 0, null, "a", false), boardTarget(open, "b", 0, "s"))
+        assertEquals(InsertTarget.Task("s", null, 0, "c", null, false), boardTarget(open, "b", 3, "s"))
+    }
 }

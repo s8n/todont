@@ -1,7 +1,7 @@
 // Task rows and lists: the row itself, nested subtasks, drag and drop, the
 // per-task menu and multi-selection.
 
-import { createContext, useContext, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import {
   closestCenter,
   DndContext,
@@ -174,11 +174,58 @@ function CSS_escape(s: string): string {
   return window.CSS?.escape ? window.CSS.escape(s) : s.replace(/["\\]/g, '\\$&');
 }
 
+/** How close to the board's side a dragged card brings in the next column. */
+const PAGE_EDGE = 56;
+/** How long it must stay there first, and how long until yet another column comes in. */
+const PAGE_DELAY = 350;
+const PAGE_COOLDOWN = 1100;
+
+/**
+ * While a card is dragged, moves the board one column at a time when the
+ * pointer rests at its side. The drag library's own scrolling speeds past
+ * columns and works against their snapping, so it is off for the board.
+ */
+function pageBoard(board: HTMLElement, start: Event): () => void {
+  let x = (start as PointerEvent).clientX ?? null;
+  // A side only counts once the pointer has been away from it, so picking up a card there moves nothing.
+  let leftArmed = false;
+  let rightArmed = false;
+  let dir = 0;
+  let due = 0;
+  const onMove = (e: PointerEvent) => { x = e.clientX; };
+  const tick = () => {
+    if (x === null) return;
+    const box = board.getBoundingClientRect();
+    if (x >= box.left + PAGE_EDGE) leftArmed = true;
+    if (x <= box.right - PAGE_EDGE) rightArmed = true;
+    const room = board.scrollWidth - board.clientWidth;
+    const next = leftArmed && x < box.left + PAGE_EDGE && board.scrollLeft > 1 ? -1
+      : rightArmed && x > box.right - PAGE_EDGE && board.scrollLeft < room - 1 ? 1 : 0;
+    const now = performance.now();
+    if (next !== dir) { dir = next; due = now + PAGE_DELAY; }
+    if (!dir || now < due) return;
+    due = now + PAGE_COOLDOWN;
+    const cols = board.querySelectorAll<HTMLElement>('.column');
+    const step = cols.length > 1 ? cols[1]!.offsetLeft - cols[0]!.offsetLeft : board.clientWidth;
+    // From the end of the board, which may be partway through a column, back to the start of that column.
+    const at = board.scrollLeft / step;
+    const to = dir > 0 ? Math.floor(at + 0.05) + 1 : Math.ceil(at - 0.05) - 1;
+    const still = document.documentElement.dataset.motion === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    board.scrollTo({ left: Math.max(0, to * step), behavior: still ? 'auto' : 'smooth' });
+  };
+  window.addEventListener('pointermove', onMove);
+  const timer = setInterval(tick, 50);
+  return () => { window.removeEventListener('pointermove', onMove); clearInterval(timer); };
+}
+
 /** Wrap lists or columns whose tasks can be dragged between each other. */
 export function DndArea({ children, guide = false }: { children: ReactNode; guide?: boolean }) {
   const [dragging, setDragging] = useState<string | null>(null);
   const areaRef = useRef<HTMLDivElement>(null);
   const g = useRef<GuideState | null>(null);
+  const stopPaging = useRef<(() => void) | null>(null);
+  const endPaging = () => { stopPaging.current?.(); stopPaging.current = null; };
+  useEffect(() => endPaging, []);
   const [line, setLine] = useState<{ top: number; left: number; subtask: boolean } | null>(null);
 
   const startGuide = (e: DragStartEvent) => {
@@ -263,6 +310,7 @@ export function DndArea({ children, guide = false }: { children: ReactNode; guid
   );
   const onDragEnd = (e: DragEndEvent) => {
     setDragging(null);
+    endPaging();
     if (guide) return endGuide(String(e.active.id));
     const { active, over } = e;
     if (!over || active.id === over.id) return;
@@ -296,9 +344,16 @@ export function DndArea({ children, guide = false }: { children: ReactNode; guid
       <DndContext
         sensors={sensors}
         collisionDetection={closestCenter}
-        onDragStart={(e) => { setDragging(String(e.active.id)); startGuide(e); }}
+        autoScroll={{ canScroll: (el) => !el.classList.contains('board') }}
+        onDragStart={(e) => {
+          setDragging(String(e.active.id));
+          startGuide(e);
+          const board = areaRef.current?.querySelector<HTMLElement>('.board');
+          endPaging();
+          if (board) stopPaging.current = pageBoard(board, e.activatorEvent);
+        }}
         onDragMove={moveGuide}
-        onDragCancel={() => { setDragging(null); g.current = null; setLine(null); }}
+        onDragCancel={() => { setDragging(null); endPaging(); g.current = null; setLine(null); }}
         onDragEnd={onDragEnd}
       >
         <div className="dnd-area" ref={areaRef}>
