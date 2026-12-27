@@ -381,7 +381,17 @@ button.check:hover svg { opacity: 0.8; }
   box-shadow: var(--shadow); max-width: 520px; cursor: grabbing;
 }
 .drop-end { height: 6px; margin: -3px 0; border-radius: 3px; }
-.drop-end.is-over { background: var(--accent); }
+.drop-end { position: relative; }
+/* Where a card dropped now would land: the same line as in the list. It sits in the gap above a card, or after the last. */
+.task-li.drops-above { position: relative; }
+.task-li.drops-above::before, .drop-end.is-over::before {
+  content: ''; position: absolute; left: 4px; right: 0; top: -5.25px; height: 2.5px; border-radius: 2px; background: var(--accent); pointer-events: none; z-index: 5;
+}
+.task-li.drops-above::after, .drop-end.is-over::after {
+  content: ''; position: absolute; left: 0; top: -8px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); pointer-events: none; z-index: 5;
+}
+.drop-end.is-over::before { top: 1.75px; }
+.drop-end.is-over::after { top: -1px; }
 .add-task { display: flex; align-items: center; gap: 8px; color: var(--muted); padding: 8px 0; width: 100%; border-radius: 6px; }
 .add-task svg { color: var(--accent-text); }
 .add-task:hover { color: var(--accent-text); }
@@ -731,7 +741,8 @@ button.check:hover svg { opacity: 0.8; }
   /* One column at a time, with the next one peeking in; the list scrolls inside its column. */
   .board { scroll-snap-type: x mandatory; min-height: 0; gap: 12px; padding-bottom: 4px; }
   .column { flex-basis: min(calc(100vw - 52px), 360px); max-height: calc(100dvh - 190px); }
-  .column-body { overflow-y: auto; min-height: 0; flex: 0 1 auto; overscroll-behavior-y: contain; }
+  /* The padding leaves room for the landing line above the first card. */
+  .column-body { overflow-y: auto; min-height: 0; flex: 0 1 auto; overscroll-behavior-y: contain; padding-top: 8px; margin-top: -8px; }
   .column > .add-task { justify-content: center; background: var(--raised); border-radius: var(--radius); padding: 11px; color: var(--text); flex: none; }
   .column-add { max-height: none; }
   .board-dots { display: flex; justify-content: center; gap: 8px; padding: 10px 0 0; }

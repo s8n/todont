@@ -573,11 +573,13 @@ export function TaskItem({ task, opts, depth = 0 }: { task: Task; opts: ListOpti
   const dnd = sortable && !task.completedAt;
   const guide = useContext(DndGuide);
   const place: Place = { projectId: task.projectId, sectionId: task.sectionId, parentId: task.parentId };
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging, isOver, activeIndex } = useSortable({
     id: task.id,
     data: { place } satisfies DropData,
     disabled: !dnd,
   });
+  // Within a list the rows make room for the dragged one; one from another column goes above this card, which a line shows.
+  const dropsAbove = isOver && activeIndex < 0 && !guide;
   const [editing, setEditing] = useState(false);
   const [addingSub, setAddingSub] = useState(false);
   const [completing, setCompleting] = useState(false);
@@ -610,7 +612,7 @@ export function TaskItem({ task, opts, depth = 0 }: { task: Task; opts: ListOpti
   const dragRow = sortable && !opts.card ? { 'data-drag-row': 'task', 'data-id': task.id, 'data-depth': depth, 'data-section': task.sectionId ?? '' } : {};
   if (editing) {
     return (
-      <li className="task-li" ref={setNodeRef}>
+      <li className={`task-li${dropsAbove ? ' drops-above' : ''}`} ref={setNodeRef}>
         <div {...dragRow}>
           <TaskEditor task={task} onDone={() => setEditing(false)} />
         </div>
@@ -620,7 +622,7 @@ export function TaskItem({ task, opts, depth = 0 }: { task: Task; opts: ListOpti
   return (
     <li
       ref={setNodeRef}
-      className={`task-li${isDragging ? ' is-dragging' : ''}`}
+      className={`task-li${isDragging ? ' is-dragging' : ''}${dropsAbove ? ' drops-above' : ''}`}
       // With a guide line the rows stay put while one is dragged.
       style={guide ? undefined : { transform: CSS.Translate.toString(transform), transition }}
     >
