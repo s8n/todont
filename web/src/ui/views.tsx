@@ -2,10 +2,10 @@
 // and the Filters & Labels page.
 
 import { useMemo, useState } from 'react';
-import { Archive, CalendarDays, CalendarRange, Filter as FilterIcon, Hash, LayoutGrid, MoreHorizontal, Pencil, Plus, Search, Star, StarOff, Tag, Trash2 } from 'lucide-react';
+import { Archive, ArrowDown, ArrowUp, CalendarDays, CalendarRange, Filter as FilterIcon, Hash, LayoutGrid, MoreHorizontal, Pencil, Plus, Search, Star, StarOff, Tag, Trash2 } from 'lucide-react';
 import { addDays, bySortOrder, filterError, formatDue, parseFilter, plainText, weekday, type Filter, type Label, type Task } from '@todont/shared';
 import { data, useData } from '../session';
-import { deleteFilter, deleteLabel, saveFilter, saveLabel, updateProject, updateTasks } from '../actions';
+import { deleteFilter, deleteLabel, placeOwned, saveFilter, saveLabel, updateProject, updateTasks } from '../actions';
 import { navigate, onLinkClick, useLocation } from '../router';
 import { AddTask, TaskList, type ListOptions } from './tasks';
 import { CalendarLayout } from './project';
@@ -204,8 +204,19 @@ function LabelForm({ label, close }: { label?: Label; close: () => void }) {
 export const openFilterForm = (filter?: Filter) => openDialog((c) => <FilterForm filter={filter} close={c} />, { label: filter ? 'Edit filter' : 'New filter' });
 export const openLabelForm = (label?: Label) => openDialog((c) => <LabelForm label={label} close={c} />, { label: label ? 'Edit label' : 'New label' });
 
+/** Move up and Move down, for the order in lists and among the favorites. */
+function orderItems(table: 'labels' | 'filters', all: { id: string; sortOrder: number }[], id: string): MenuItem[] {
+  const at = all.findIndex((x) => x.id === id);
+  const others = all.filter((x) => x.id !== id);
+  return [
+    ...(at > 0 ? [{ label: 'Move up', icon: <ArrowUp size={16} />, onSelect: () => placeOwned(table, id, others, at - 1) }] : []),
+    ...(at >= 0 && at < all.length - 1 ? [{ label: 'Move down', icon: <ArrowDown size={16} />, onSelect: () => placeOwned(table, id, others, at + 1) }] : []),
+  ];
+}
+
 function filterMenu(f: Filter): MenuItem[] {
   return [
+    ...orderItems('filters', data().filters(), f.id),
     { label: 'Edit', icon: <Pencil size={16} />, onSelect: () => openFilterForm(f) },
     { label: f.favorite ? 'Remove from favorites' : 'Add to favorites', icon: f.favorite ? <StarOff size={16} /> : <Star size={16} />, onSelect: () => saveFilter(f.id, { favorite: !f.favorite }) },
     { label: 'Delete', icon: <Trash2 size={16} />, danger: true, onSelect: async () => { if (await confirm({ title: `Delete the filter "${f.name}"?`, body: 'Tasks are not affected.', action: 'Delete filter', danger: true })) { deleteFilter(f.id); navigate('/filters'); } } },
@@ -214,6 +225,7 @@ function filterMenu(f: Filter): MenuItem[] {
 
 function labelMenu(l: Label): MenuItem[] {
   return [
+    ...orderItems('labels', data().labels(), l.id),
     { label: 'Edit', icon: <Pencil size={16} />, onSelect: () => openLabelForm(l) },
     { label: l.favorite ? 'Remove from favorites' : 'Add to favorites', icon: l.favorite ? <StarOff size={16} /> : <Star size={16} />, onSelect: () => saveLabel(l.id, { favorite: !l.favorite }) },
     { label: 'Delete', icon: <Trash2 size={16} />, danger: true, onSelect: async () => { if (await confirm({ title: `Delete the label "${l.name}"?`, body: 'It is removed from every task that has it.', action: 'Delete label', danger: true })) { deleteLabel(l.id); navigate('/filters'); } } },

@@ -413,6 +413,11 @@ export function deleteLabel(id: string): void {
   mutate([{ op: 'del', table: 'labels', id }]);
 }
 
+/** Put a label or filter at index `at` among the others (`others`, in order, without it). */
+export function placeOwned(table: 'labels' | 'filters', id: string, others: { id: string; sortOrder: number }[], at: number): void {
+  mutate([...placeOrders(others, id, at)].map(([row, sortOrder]) => put(table, row, { sortOrder })));
+}
+
 export function saveFilter(id: string | null, fields: Record<string, unknown>): string {
   const fid = id ?? newId();
   mutate([put('filters', fid, id ? fields : { sortOrder: orderAfter(data().filters()), ...fields })]);
