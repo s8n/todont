@@ -1,5 +1,9 @@
 package zone.ave.todont.ui.common
 
+import zone.ave.todont.App
+import androidx.compose.ui.platform.LocalContext
+import java.util.Locale
+import androidx.compose.material3.DatePickerState
 import zone.ave.todont.ui.theme.LocalMotion
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.foundation.background
@@ -267,7 +271,14 @@ fun DateSheet(initial: DueChoice, today: String, onDismiss: () -> Unit, several:
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DayPickerDialog(initial: String, onDismiss: () -> Unit, onPick: (String) -> Unit) {
-    val state = rememberDatePickerState(initialSelectedDateMillis = toDayNum(initial) * 86_400_000L)
+    val at = toDayNum(initial) * 86_400_000L
+    val weekStart = App.of(LocalContext.current).repo.snapshot.weekStart.coerceIn(0, 6)
+    // The picker takes its first day of the week from the locale, so it gets this one's with the day set.
+    val state = remember {
+        val locale = Locale.Builder().setLocale(Locale.getDefault())
+            .setUnicodeLocaleKeyword("fw", listOf("mon", "tue", "wed", "thu", "fri", "sat", "sun")[weekStart]).build()
+        DatePickerState(locale, initialSelectedDateMillis = at, initialDisplayedMonthMillis = at)
+    }
     DatePickerDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
