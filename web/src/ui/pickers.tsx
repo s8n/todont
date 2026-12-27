@@ -4,6 +4,8 @@
 import { useMemo, useRef, useState } from 'react';
 import { CalendarDays, CalendarX, ChevronLeft, ChevronRight, Flag, Hash, Inbox, Palette, Repeat, Sofa, Sun, Sunrise, X } from 'lucide-react';
 import {
+  bySortOrder,
+  plainText,
   addDays,
   addMonths,
   formatDue,
@@ -18,7 +20,7 @@ import {
 } from '@todont/shared';
 import { data, useData } from '../session';
 import { openDialog, openMenu, openPopover, type MenuItem } from './overlay';
-import type { Place } from '../actions';
+import { moveTasks, type Place } from '../actions';
 
 export interface DueValue {
   dueDate: string | null;
@@ -251,6 +253,47 @@ export function pickDestination(title: string): Promise<Place | null> {
       { label: title, onClose: () => !done && resolve(null) },
     );
   });
+}
+
+function ParentList({ task, close }: { task: Task; close: () => void }) {
+  const d = useData();
+  const [q, setQ] = useState('');
+  const needle = q.trim().toLowerCase();
+  const rows = d.projectTasks(task.projectId)
+    .filter((t) => !t.completedAt && !t.parentId && t.id !== task.id && plainText(t.title).toLowerCase().includes(needle))
+    .sort(bySortOrder);
+  const choose = (parent: Task | null) => {
+    close();
+    if ((parent?.id ?? null) !== task.parentId) moveTasks([task.id], { projectId: task.projectId, sectionId: parent ? parent.sectionId : task.sectionId, parentId: parent?.id ?? null });
+  };
+  return (
+    <div className="dest">
+      <h2>{task.parentId ? 'Parent task' : 'Make subtask of'}</h2>
+      <input
+        autoFocus
+        placeholder="Type a task name"
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter') return;
+          e.preventDefault();
+          if (needle && rows[0]) choose(rows[0]);
+        }}
+      />
+      <div className="dest-list">
+        {task.parentId && !needle && <button className="dest-row" onClick={() => choose(null)}><span>No parent task</span></button>}
+        {rows.map((t) => (
+          <button key={t.id} className={`dest-row${t.id === task.parentId ? ' is-active' : ''}`} onClick={() => choose(t)}><span>{plainText(t.title)}</span></button>
+        ))}
+        {!rows.length && <p className="muted pad">{needle ? `No task matches "${q}".` : 'No other tasks in this project.'}</p>}
+      </div>
+    </div>
+  );
+}
+
+/** Put a task under another one of its project, or back at the top level. */
+export function pickParent(task: Task): void {
+  openDialog((close) => <ParentList task={task} close={close} />, { label: task.parentId ? 'Parent task' : 'Make subtask of' });
 }
 
 // ---- labels, priority, color ---------------------------------------------------

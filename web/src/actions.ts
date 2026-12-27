@@ -154,7 +154,7 @@ export function moveTasks(ids: string[], dest: Place): void {
   const back = putBack(ops.map((o) => o.id), PLACE);
   mutate(ops);
   const p = d.project(dest.projectId);
-  if (ops.length) toast(`Moved ${ops.length === 1 ? 'task' : `${ops.length} tasks`} to ${p?.name ?? 'project'}`, undo(back));
+  if (ops.length) toast(`Moved ${ops.length === 1 ? 'task' : `${ops.length} tasks`} to ${dest.parentId ? short(d.task(dest.parentId)?.title ?? 'task') : (p?.name ?? 'project')}`, undo(back));
 }
 
 /** Drop a task at a position among siblings: used by drag and drop. */

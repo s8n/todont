@@ -17,7 +17,7 @@ import {
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import {
-  ArrowRightLeft, CalendarDays, Check, ChevronDown, ChevronRight, Copy, CopyPlus, Flag, GripVertical, Hash, Link2, ListPlus, ListTree,
+  ArrowRightLeft, CalendarDays, Check, CheckSquare, ChevronDown, ChevronRight, Copy, CopyPlus, CornerDownRight, Flag, GripVertical, Hash, Link2, ListPlus, ListTree,
   MessageSquare, MoreHorizontal, Pencil, Plus, Repeat, Target, Trash2,
 } from 'lucide-react';
 import { addDays, dropAllowed, formatDue, insertTarget, maxDropDepth, startOfWeek, type InsertRow, type InsertTarget, type Task } from '@todont/shared';
@@ -28,7 +28,7 @@ import { InlineText } from './markdown';
 import { Avatar } from './Avatar';
 import { TaskEditor } from './TaskEditor';
 import { openMenu, type MenuItem } from './overlay';
-import { dueOf, openDatePicker, pickDestination, priorityItems, tint } from './pickers';
+import { dueOf, openDatePicker, pickDestination, pickParent, priorityItems, tint } from './pickers';
 import { toast } from './toasts';
 import { isDragging as dragActive, useDragSensors, watchDrag, type DragWatch } from './drag';
 
@@ -79,12 +79,13 @@ export function dateItems(onPick: (date: string | null) => void): MenuItem[] {
   ];
 }
 
-export function taskMenu(task: Task, anchor: Element, handlers: { edit?: () => void; addSubtask?: () => void; toggle?: () => void }): MenuItem[] {
+export function taskMenu(task: Task, anchor: Element, handlers: { edit?: () => void; addSubtask?: () => void; toggle?: () => void; select?: () => void }): MenuItem[] {
   const hasSubtasks = data().children(task.id).length > 0;
   return [
     ...(handlers.toggle ? [{ label: task.completedAt ? 'Mark as not done' : 'Complete', icon: <Check size={16} />, onSelect: handlers.toggle }] : []),
     ...(handlers.edit ? [{ label: 'Edit', icon: <Pencil size={16} />, hint: 'E', onSelect: handlers.edit }] : []),
     ...(handlers.addSubtask ? [{ label: 'Add subtask', icon: <ListPlus size={16} />, onSelect: handlers.addSubtask }] : []),
+    ...(handlers.select ? [{ label: 'Select', icon: <CheckSquare size={16} />, hint: 'X', onSelect: handlers.select }] : []),
     'separator',
     {
       label: 'Date',
@@ -98,6 +99,8 @@ export function taskMenu(task: Task, anchor: Element, handlers: { edit?: () => v
     { label: 'Priority', icon: <Flag size={16} />, submenu: priorityItems(task.priority, (p) => updateTask(task.id, { priority: p })) },
     'separator',
     { label: 'Move to…', icon: <ArrowRightLeft size={16} />, hint: 'M', onSelect: () => void moveTo([task.id]) },
+    // Subtasks go one level deep, so a task with its own can't become one.
+    ...(hasSubtasks && !task.parentId ? [] : [{ label: task.parentId ? 'Parent task…' : 'Make subtask…', icon: <CornerDownRight size={16} />, onSelect: () => pickParent(task) }]),
     { label: 'Duplicate', icon: <Copy size={16} />, onSelect: () => duplicateTasks([task.id], null) },
     { label: 'Duplicate to…', icon: <CopyPlus size={16} />, hint: 'D', onSelect: () => void duplicateTo([task.id]) },
     ...(hasSubtasks ? [{ label: 'Copy subtasks to…', icon: <ListTree size={16} />, onSelect: () => void duplicateTo([task.id], true) }] : []),
@@ -603,8 +606,15 @@ export function TaskItem({ task, opts, depth = 0 }: { task: Task; opts: ListOpti
   };
   // Without a checkbox, the menu is where a task is completed from the list.
   const menuToggle = opts.hideChecks ? toggle : undefined;
+  const handlers = {
+    toggle: menuToggle,
+    edit: () => setEditing(true),
+    addSubtask: task.parentId || d.project(task.projectId)?.archivedAt ? undefined : () => { setAddingSub(true); if (task.collapsed) updateTask(task.id, { collapsed: false }); },
+    // The way to select on a touch screen, where there is no Ctrl to hold.
+    select: () => toggleSelected(task.id),
+  };
   const more = (anchor: Element) =>
-    openMenu(anchor, taskMenu(task, anchor, { toggle: menuToggle, edit: () => setEditing(true), addSubtask: opts.flat || task.parentId ? undefined : () => { setAddingSub(true); if (task.collapsed) updateTask(task.id, { collapsed: false }); } }), 'end');
+    openMenu(anchor, taskMenu(task, anchor, handlers), 'end');
 
   // Where tasks can be dragged, a row counts for the guide line, even while it
   // is open in its editor: without it a drop just under the editor would nest
@@ -643,7 +653,7 @@ export function TaskItem({ task, opts, depth = 0 }: { task: Task; opts: ListOpti
           if ((e.target as Element).closest('a[href]')) return;
           e.preventDefault();
           if (dragActive()) return;
-          openMenu({ x: e.clientX, y: e.clientY }, taskMenu(task, e.currentTarget, { toggle: menuToggle, edit: () => setEditing(true) }));
+          openMenu({ x: e.clientX, y: e.clientY }, taskMenu(task, e.currentTarget, handlers));
         }}
         onKeyDown={(e) => {
           if (e.target !== e.currentTarget || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -689,6 +699,10 @@ export function TaskItem({ task, opts, depth = 0 }: { task: Task; opts: ListOpti
           <button className="icon-btn" aria-label="More actions" title="More actions" onClick={(e) => more(e.currentTarget)}><MoreHorizontal size={16} /></button>
         </div>
       </div>
+      {/* Cards and flat lists don't show subtasks, only their count: the new ones are typed right below. */}
+      {(opts.flat || opts.card) && addingSub && (
+        <TaskEditor place={{ projectId: task.projectId, sectionId: task.sectionId, parentId: task.id }} keepOpen onDone={() => setAddingSub(false)} />
+      )}
       {!opts.flat && !opts.card && !task.collapsed && (subs.length > 0 || addingSub) && (
         <TaskList
           tasks={subs}
