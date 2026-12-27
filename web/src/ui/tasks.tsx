@@ -12,6 +12,7 @@ import {
   useDroppable,
   useSensor,
   useSensors,
+  type CollisionDetection,
   type DragEndEvent,
   type DragMoveEvent,
   type DragStartEvent,
@@ -173,6 +174,28 @@ function readRows(area: HTMLElement, draggedId: string): GuideRow[] {
 function CSS_escape(s: string): string {
   return window.CSS?.escape ? window.CSS.escape(s) : s.replace(/["\\]/g, '\\$&');
 }
+
+/**
+ * On the board the column under the pointer comes first, then the closest
+ * place in it. By distance alone, a card held low over a short column is
+ * closer to the cards of the longer one beside it.
+ */
+const closestInColumn: CollisionDetection = (args) => {
+  const x = args.pointerCoordinates?.x;
+  let best: Element | null = null;
+  let nearest = Infinity;
+  if (x !== undefined) {
+    for (const c of args.droppableContainers) {
+      const col = c.node.current?.closest('.column');
+      if (!col || col === best) continue;
+      const box = col.getBoundingClientRect();
+      const away = Math.max(box.left - x, x - box.right, 0);
+      if (away < nearest) { nearest = away; best = col; }
+    }
+  }
+  if (!best) return closestCenter(args);
+  return closestCenter({ ...args, droppableContainers: args.droppableContainers.filter((c) => best.contains(c.node.current)) });
+};
 
 /** How close to the board's side a dragged card brings in the next column. */
 const PAGE_EDGE = 56;
@@ -343,7 +366,7 @@ export function DndArea({ children, guide = false }: { children: ReactNode; guid
       <DndGuide.Provider value={guide}>
       <DndContext
         sensors={sensors}
-        collisionDetection={closestCenter}
+        collisionDetection={closestInColumn}
         autoScroll={{ canScroll: (el) => !el.classList.contains('board') }}
         onDragStart={(e) => {
           setDragging(String(e.active.id));
