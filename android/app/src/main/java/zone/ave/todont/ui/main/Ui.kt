@@ -162,16 +162,14 @@ class Ui(val app: App, val scope: CoroutineScope, val snackbar: SnackbarHostStat
     /** Tasks waiting on the delete dialog, which MainScreen shows. */
     var confirmDelete by mutableStateOf<Set<String>?>(null)
 
-    /** Run an edit, then say so, offering to undo it unless `undoable` is false. */
-    fun act(message: String, clearSelection: Boolean = true, undoable: Boolean = true, block: suspend () -> Submitted) {
+    /** Run an edit, then say so, offering to undo it. */
+    fun act(message: String, clearSelection: Boolean = true, block: suspend () -> Submitted) {
         scope.launch {
             val done = block()
             if (clearSelection) selection = emptySet()
             snackbar.currentSnackbarData?.dismiss()
             if (done.errors.isNotEmpty()) {
                 snackbar.showSnackbar(done.errors.first(), duration = SnackbarDuration.Long)
-            } else if (!undoable) {
-                snackbar.showSnackbar(message, duration = SnackbarDuration.Short)
             } else if (done.undo.isNotEmpty()) {
                 val r = snackbar.showSnackbar(message, actionLabel = "Undo", duration = SnackbarDuration.Long)
                 if (r == SnackbarResult.ActionPerformed) app.actions.undo(done)
@@ -209,10 +207,9 @@ class Ui(val app: App, val scope: CoroutineScope, val snackbar: SnackbarHostStat
         confirmDelete = ids
     }
 
-    /** The dialog says the tasks are gone for good, so the snackbar offers no undo. */
     fun deleteConfirmed(ids: Set<String>) {
         if (openTask in ids) openTask = null
-        act(count(ids.size, "Task deleted", "tasks deleted"), undoable = false) { app.actions.delete(ids) }
+        act(count(ids.size, "Task deleted", "tasks deleted")) { app.actions.delete(ids) }
     }
 
     fun duplicateInPlace(ids: Set<String>) = act(count(ids.size, "Task duplicated", "tasks duplicated")) { app.actions.duplicate(ids) }

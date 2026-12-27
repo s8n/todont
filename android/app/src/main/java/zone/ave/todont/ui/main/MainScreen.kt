@@ -404,8 +404,8 @@ private fun DeleteTasksDialog(ids: Set<String>, s: Snapshot, onDismiss: () -> Un
     val subtasks = roots.sumOf { s.descendantsOf(it.id).size }
     val one = roots.size == 1
     val title = if (one) "Delete \"${shortTitle(roots[0].title)}\"?" else "Delete ${roots.size} tasks?"
-    val body = (if (subtasks > 0) "Its $subtasks subtask${if (subtasks == 1) "" else "s"} and comments go with it. " else "") +
-        "${if (one) "It" else "They"} will be permanently deleted."
+    val body = (if (subtasks > 0) "${if (one) "Its" else "Their"} $subtasks subtask${if (subtasks == 1) "" else "s"} and comments go with ${if (one) "it" else "them"}. " else "") +
+        "You can undo this right afterwards, or restore ${if (one) "it" else "them"} from Activity later."
     ConfirmDialog(title, body, if (one) "Delete task" else "Delete tasks", onDismiss) { ui.deleteConfirmed(roots.map { it.id }.toSet()) }
 }
 
