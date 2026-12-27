@@ -120,6 +120,7 @@ code { background: var(--raised); padding: 0.1em 0.35em; border-radius: 4px; }
 kbd { color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 0.35em; font-size: 0.75em; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
 ::selection { background: var(--accent); color: var(--on-accent); }
+.detail-added { margin: 6px 10px 0; color: var(--muted); font-size: 12px; }
 .muted { color: var(--muted); }
 .small { font-size: 13px; }
 .grow { flex: 1 1 auto; min-width: 0; }

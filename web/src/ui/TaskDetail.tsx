@@ -300,6 +300,7 @@ export function TaskDetail({ id }: { id: string }) {
           <CommentBox onSubmit={(content, att) => addComment({ taskId: task.id }, content, att)} />
         </section>
         <TaskActivity taskId={task.id} />
+        {task.createdAt > 0 && <p className="detail-added">Added {new Date(task.createdAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</p>}
       </div>
     </aside>
   );
