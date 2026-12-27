@@ -223,7 +223,9 @@ describe('sync', () => {
     store.mutate(ops);
     const before = server.requests.length;
     await store.sync();
-    expect(server.requests.length - before).toBe(3);
+    // The edit also schedules a sync of its own; on a busy machine that starts during this one and adds a request with nothing to send.
+    const sent = server.requests.slice(before).map((r) => r.ops.length).filter((n) => n > 0);
+    expect(sent).toEqual([500, 500, 200]);
     expect(store.outbox).toEqual([]);
     expect(server.tables.tasks.size).toBe(1200);
   });
