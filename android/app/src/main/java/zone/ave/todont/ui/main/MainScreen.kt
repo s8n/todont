@@ -1,5 +1,6 @@
 package zone.ave.todont.ui.main
 
+import zone.ave.todont.ui.project.ProjectCommentsSheet
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -386,6 +387,7 @@ fun MainScreen(app: App, openTaskRequest: String?, openProjectRequest: String?, 
             is Sheet.EditProject -> EditProjectDialog(sh.id?.let { s.project(it) }) { ui.sheet = null }
             is Sheet.EditSection -> EditSectionDialog(sh.projectId, sh.id?.let { s.t.sections[it] }, sh.sortOrder) { ui.sheet = null }
             is Sheet.Members -> MembersSheet(sh.projectId, s) { ui.sheet = null }
+            is Sheet.ProjectComments -> ProjectCommentsSheet(sh.projectId, s, today) { ui.sheet = null }
             is Sheet.EditFilter -> EditFilterDialog(sh.id?.let { id -> s.filters.firstOrNull { it.id == id } }) { ui.sheet = null }
             is Sheet.EditLabel -> EditLabelDialog(sh.id?.let { id -> s.labels.firstOrNull { it.id == id } }) { ui.sheet = null }
         }

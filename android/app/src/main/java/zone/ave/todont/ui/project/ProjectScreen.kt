@@ -1,5 +1,6 @@
 package zone.ave.todont.ui.project
 
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.heightIn
@@ -1342,6 +1343,8 @@ fun ProjectRowMenu(project: Project, s: Snapshot, expanded: Boolean, onDismiss: 
         item(if (shared) "Members" else "Share", if (shared) Icons.Outlined.Group else Icons.Outlined.PersonAdd) { ui.sheet = Sheet.Members(project.id) }
         if (shared) item("Notifications…", Icons.Outlined.NotificationsNone) { ui.sheet = Sheet.ProjectNotify(project.id) }
         item("Duplicate project", Icons.Outlined.ContentCopy) { duplicateProject(ui, project) }
+        item("Comments", Icons.Outlined.ChatBubbleOutline) { ui.sheet = Sheet.ProjectComments(project.id) }
+        item("Activity", Icons.Outlined.History) { ui.go(zone.ave.todont.ui.main.Screen.Activity(project.id)) }
         MenuDivider()
         item("Archive", Icons.Outlined.Archive) { archive(ui, project) }
         if (project.ownerId == s.userId) item("Delete", Icons.Outlined.Delete, danger = true) { ask = "delete" }
@@ -1382,6 +1385,8 @@ fun ProjectActions(project: Project, s: Snapshot) {
             }
             MenuDivider()
             item("Notifications…", Icons.Outlined.NotificationsNone) { ui.sheet = Sheet.ProjectNotify(project.id) }
+            val notes = s.projectComments(project.id).size
+            item(if (notes > 0) "Comments ($notes)" else "Comments", Icons.Outlined.ChatBubbleOutline) { ui.sheet = Sheet.ProjectComments(project.id) }
             item("Activity", Icons.Outlined.History) { ui.go(zone.ave.todont.ui.main.Screen.Activity(project.id)) }
             if (!project.isInbox) {
                 MenuDivider()

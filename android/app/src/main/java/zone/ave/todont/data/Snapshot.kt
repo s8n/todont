@@ -100,6 +100,9 @@ class Snapshot(val t: Tables, val userId: String) {
     }
     fun comments(taskId: String): List<Comment> =
         t.comments.values.filter { it.taskId == taskId && it.isLive }.sortedBy { it.createdAt }
+    /** Comments on the project itself, not on one of its tasks. */
+    fun projectComments(projectId: String): List<Comment> =
+        t.comments.values.filter { it.projectId == projectId && it.taskId == null && it.isLive }.sortedBy { it.createdAt }
     fun reminders(taskId: String): List<Reminder> =
         t.reminders.values.filter { it.taskId == taskId && it.isLive && it.userId == userId }.sortedBy { it.id }
 

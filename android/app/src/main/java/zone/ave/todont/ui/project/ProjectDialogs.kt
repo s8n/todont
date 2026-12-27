@@ -1,5 +1,8 @@
 package zone.ave.todont.ui.project
 
+import androidx.compose.runtime.key
+import zone.ave.todont.ui.task.CommentBox
+import zone.ave.todont.ui.task.CommentRow
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import zone.ave.todont.logic.plainText
 import kotlinx.serialization.json.JsonObject
@@ -257,6 +260,26 @@ fun MembersSheet(projectId: String, s: Snapshot, onDismiss: () -> Unit) {
                 "Add someone by the name of their account on this server.",
                 style = MaterialTheme.typography.bodySmall, color = extra.muted, modifier = Modifier.padding(horizontal = 20.dp),
             )
+        }
+    }
+}
+
+/** Notes about the whole project, seen by all its members. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ProjectCommentsSheet(projectId: String, s: Snapshot, today: String, onDismiss: () -> Unit) {
+    val ui = LocalUi.current
+    val project = s.project(projectId) ?: return
+    val comments = s.projectComments(projectId)
+    ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = MaterialTheme.colorScheme.background) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().imePadding().padding(bottom = 24.dp)) {
+            SheetTitle("Comments on ${project.name}")
+            if (comments.isEmpty()) Text(
+                "Notes about the whole project go here.",
+                style = MaterialTheme.typography.bodyMedium, color = extra.muted, modifier = Modifier.padding(horizontal = 20.dp),
+            )
+            for (c in comments) key(c.id) { CommentRow(c, s, today) }
+            CommentBox(projectId) { text, file -> ui.app.actions.addProjectComment(projectId, text, file) }
         }
     }
 }

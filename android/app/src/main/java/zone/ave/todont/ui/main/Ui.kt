@@ -79,6 +79,7 @@ sealed interface Sheet {
     /** `sortOrder` places a new section between two others; null adds it at the end. */
     data class EditSection(val projectId: String, val id: String?, val sortOrder: Double? = null) : Sheet
     data class Members(val projectId: String) : Sheet
+    data class ProjectComments(val projectId: String) : Sheet
     data class EditFilter(val id: String?) : Sheet
     data class EditLabel(val id: String?) : Sheet
 }

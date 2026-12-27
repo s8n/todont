@@ -255,6 +255,12 @@ class Actions(private val repo: Repository, private val clock: () -> Long = Syst
             if (attachment != null) put("attachment", J.encodeToJsonElement(Attachment.serializer(), attachment))
         }))
 
+    suspend fun addProjectComment(projectId: String, content: String, attachment: Attachment? = null) =
+        repo.submit(listOf(put("comments", newId()) {
+            put("projectId", projectId); put("content", content); put("createdAt", clock())
+            if (attachment != null) put("attachment", J.encodeToJsonElement(Attachment.serializer(), attachment))
+        }))
+
     suspend fun deleteComment(id: String) = repo.submit(listOf(Op("del", "comments", id)))
 
     suspend fun editComment(id: String, content: String) = repo.submit(listOf(put("comments", id) { put("content", content) }))

@@ -275,7 +275,7 @@ private suspend fun readUpload(context: Context, uri: Uri): Triple<String, Strin
 }
 
 @Composable
-private fun CommentRow(c: Comment, s: Snapshot, today: String) {
+internal fun CommentRow(c: Comment, s: Snapshot, today: String) {
     val ui = LocalUi.current
     val context = LocalContext.current
     val at = localParts(null, c.createdAt)
@@ -307,6 +307,46 @@ private fun CommentRow(c: Comment, s: Snapshot, today: String) {
         // The text starts under the name, clear of the picture.
         if (c.content.isNotBlank()) MarkdownText(c.content, MaterialTheme.typography.bodyMedium, Modifier.padding(start = 32.dp, top = 2.dp))
         c.attachment?.let { a -> AttachmentView(a, Modifier.padding(start = 32.dp, top = 4.dp)) { openAttachment(ui, context, a) } }
+    }
+}
+
+/** Where a comment is written. `key` is what it is about: another task's box starts empty. */
+@Composable
+internal fun CommentBox(key: String, onSend: suspend (text: String, file: Attachment?) -> Unit) {
+    val ui = LocalUi.current
+    val context = LocalContext.current
+    var text by remember(key) { mutableStateOf("") }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) ui.online {
+            val (name, mime, bytes) = readUpload(context, uri) ?: return@online
+            if (bytes.size > 25 * 1024 * 1024) { ui.say("Files can be at most 25 MB"); return@online }
+            onSend(text.trim(), ui.app.api.upload(name, mime, bytes))
+            text = ""
+        }
+    }
+    Row(
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp).clip(RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.surfaceContainer)
+            .padding(start = 20.dp, end = 4.dp).heightIn(min = 56.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.weight(1f).padding(vertical = 14.dp)) {
+            if (text.isEmpty()) Text("Add a comment", style = MaterialTheme.typography.bodyLarge, color = extra.muted)
+            BasicTextField(
+                text, { text = it }, maxLines = 5,
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+                cursorBrush = SolidColor(extra.accentText),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        IconButton({ picker.launch("*/*") }) { Icon(Icons.Outlined.AttachFile, "Attach a file", tint = extra.muted) }
+        if (text.isNotBlank()) IconButton({
+            val written = text.trim()
+            text = ""
+            ui.edit { onSend(written, null) }
+        }) {
+            Icon(Icons.AutoMirrored.Outlined.Send, "Send comment", tint = extra.accentText)
+        }
     }
 }
 
@@ -535,17 +575,6 @@ fun TaskDetailSheet(taskId: String, s: Snapshot, today: String) {
         }
     }
     var newSubtask by remember(taskId) { mutableStateOf("") }
-    var newComment by remember(taskId) { mutableStateOf("") }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) ui.online {
-            val (name, mime, bytes) = readUpload(context, uri) ?: return@online
-            if (bytes.size > 25 * 1024 * 1024) { ui.say("Files can be at most 25 MB"); return@online }
-            val att = ui.app.api.upload(name, mime, bytes)
-            actions.addComment(taskId, newComment.trim(), att)
-            newComment = ""
-        }
-    }
-
     // The page color behind, so the grouped cards stand out from it as they do in Browse.
     ModalBottomSheet({ ui.openTask = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = MaterialTheme.colorScheme.background) {
         val scroll = rememberScrollState()
@@ -757,30 +786,7 @@ fun TaskDetailSheet(taskId: String, s: Snapshot, today: String) {
                 }
                 for (c in comments) key(c.id) { CommentRow(c, s, today) }
             }
-            Row(
-                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp).clip(RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.surfaceContainer)
-                    .padding(start = 20.dp, end = 4.dp).heightIn(min = 56.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(Modifier.weight(1f).padding(vertical = 14.dp)) {
-                    if (newComment.isEmpty()) Text("Add a comment", style = MaterialTheme.typography.bodyLarge, color = extra.muted)
-                    BasicTextField(
-                        newComment, { newComment = it }, maxLines = 5,
-                        textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
-                        cursorBrush = SolidColor(extra.accentText),
-                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                IconButton({ picker.launch("*/*") }) { Icon(Icons.Outlined.AttachFile, "Attach a file", tint = extra.muted) }
-                if (newComment.isNotBlank()) IconButton({
-                    val text = newComment.trim()
-                    newComment = ""
-                    ui.edit { actions.addComment(taskId, text) }
-                }) {
-                    Icon(Icons.AutoMirrored.Outlined.Send, "Send comment", tint = extra.accentText)
-                }
-            }
+            CommentBox(taskId) { text, file -> actions.addComment(taskId, text, file) }
             TaskHistory(taskId, s)
             if (task.createdAt > 0) Text(
                 "Added ${formatMoment(task.createdAt)}", Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp),
