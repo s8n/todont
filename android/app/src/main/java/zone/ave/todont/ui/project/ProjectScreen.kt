@@ -236,7 +236,7 @@ private fun buildLines(s: Snapshot, projectId: String, showCompleted: Boolean, l
     addGroup(null, showCompleted)
     for (sec in s.sections(projectId)) {
         val collapsed = sec.id in folded
-        out.add(Line.Head(sec, all.count { it.sectionId == sec.id && it.completedAt == null }, collapsed))
+        out.add(Line.Head(sec, top[sec.id].orEmpty().count { it.completedAt == null }, collapsed))
         if (!collapsed) {
             addGroup(sec.id, showCompleted || sec.showCompleted)
             out.add(Line.Add(sec.id))
