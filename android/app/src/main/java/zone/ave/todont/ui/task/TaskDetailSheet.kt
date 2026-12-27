@@ -1,5 +1,12 @@
 package zone.ave.todont.ui.task
 
+import zone.ave.todont.data.recurrenceJson
+import zone.ave.todont.logic.NamedRef
+import zone.ave.todont.logic.QuickAddContext
+import zone.ave.todont.logic.parseQuickAdd
+import zone.ave.todont.logic.pastedLines
+import zone.ave.todont.ui.quickadd.Highlighter
+import kotlinx.serialization.json.buildJsonObject
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.scrollBy
@@ -683,15 +690,47 @@ fun TaskDetailSheet(taskId: String, s: Snapshot, today: String) {
             if (task.parentId == null) Row(Modifier.fillMaxWidth().padding(start = 27.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.Add, null, Modifier.size(18.dp), tint = extra.accentText)
                 Spacer(Modifier.width(11.dp))
+                // Read like Quick Add, except for a project or section: a subtask stays with its parent.
+                val subtaskContext = remember(s, today) { QuickAddContext(today = today, users = s.t.users.values.map { NamedRef(it.id, it.name) }) }
+                val parsed = remember(newSubtask, subtaskContext) { parseQuickAdd(newSubtask, subtaskContext) }
+                fun add(lines: List<String>) {
+                    val all = lines.map { parseQuickAdd(it, subtaskContext) }.filter { it.title.isNotBlank() }
+                    ui.edit {
+                        for (p in all) actions.addTask(
+                            p.title, task.projectId, task.sectionId, taskId,
+                            buildJsonObject {
+                                p.priority?.let { put("priority", it) }
+                                if (p.labels.isNotEmpty()) put("labels", labelsJson(p.labels))
+                                if (p.dueDate != null) { put("dueDate", p.dueDate); put("dueTime", p.dueTime); put("recurrence", recurrenceJson(p.recurrence)) }
+                                p.deadline?.let { put("deadline", it) }
+                                p.durationMin?.let { put("durationMin", it) }
+                                p.assigneeId?.takeIf { id -> s.membersOf(task.projectId).any { it.userId == id } }?.let { put("assigneeId", it) }
+                            },
+                            p.reminders.map { it.at to it.minutesBefore },
+                        )
+                    }
+                }
                 fun add() {
-                    val t = newSubtask.trim()
-                    if (t.isNotEmpty()) ui.edit { actions.addTask(t, task.projectId, task.sectionId, taskId) }
+                    if (parsed.title.isBlank()) return
+                    add(listOf(newSubtask))
                     newSubtask = ""
                 }
                 Box(Modifier.weight(1f).padding(vertical = 12.dp)) {
                     if (newSubtask.isEmpty()) Text("Add subtask", style = MaterialTheme.typography.bodyMedium, color = extra.muted)
                     BasicTextField(
-                        newSubtask, { newSubtask = it }, singleLine = true,
+                        newSubtask,
+                        {
+                            // Pasting several lines adds one subtask per line.
+                            val lines = if (it.contains('\n')) pastedLines(newSubtask, it) else null
+                            when {
+                                lines == null -> newSubtask = it
+                                lines.isEmpty() -> add()
+                                lines.size == 1 -> newSubtask = it.replace(Regex("\\s*\\n\\s*"), " ").trim()
+                                else -> add(lines)
+                            }
+                        },
+                        singleLine = true,
+                        visualTransformation = extra.let { colors -> remember(parsed.spans, colors) { Highlighter(parsed.spans.toList(), colors) } },
                         textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
                         cursorBrush = SolidColor(extra.accentText),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done, capitalization = KeyboardCapitalization.Sentences),
