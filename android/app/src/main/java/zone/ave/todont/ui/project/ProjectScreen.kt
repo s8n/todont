@@ -1,5 +1,9 @@
 package zone.ave.todont.ui.project
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.heightIn
+import zone.ave.todont.ui.common.MarkdownText
 import kotlinx.serialization.json.JsonNull
 import androidx.compose.runtime.CompositionLocalProvider
 import zone.ave.todont.ui.common.EdgeScroll
@@ -243,7 +247,10 @@ private fun buildLines(s: Snapshot, projectId: String, showCompleted: Boolean, l
 @Composable
 fun ProjectScreen(projectId: String, s: Snapshot, today: String) {
     val project = s.project(projectId) ?: return
-    if (project.archivedAt == null) return ProjectBody(projectId, s, today)
+    if (project.archivedAt == null) return Column(Modifier.fillMaxSize()) {
+        ProjectDescription(project)
+        Box(Modifier.weight(1f)) { ProjectBody(projectId, s, today) }
+    }
     // Archived: readable, but nothing can be added or rearranged until it comes back.
     val ui = LocalUi.current
     Column(Modifier.fillMaxSize()) {
@@ -257,9 +264,23 @@ fun ProjectScreen(projectId: String, s: Snapshot, today: String) {
             Text("This project is archived. Unarchive it to add tasks to it.", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = extra.muted)
             TextButton({ ui.edit { ui.app.actions.updateProject(project.id) { put("archivedAt", JsonNull) } } }) { Text("Unarchive") }
         }
+        ProjectDescription(project)
         Box(Modifier.weight(1f)) {
             CompositionLocalProvider(LocalReadOnly provides true) { ProjectBody(projectId, s, today) }
         }
+    }
+}
+
+/** Two lines above the tasks, where the web app has it; a tap shows the rest. */
+@Composable
+private fun ProjectDescription(project: Project) {
+    if (project.description.isBlank()) return
+    var open by remember(project.id) { mutableStateOf(false) }
+    val style = MaterialTheme.typography.bodyMedium.copy(color = extra.muted)
+    Box(Modifier.fillMaxWidth().clickable(onClickLabel = if (open) "Show less" else "Show all") { open = !open }.padding(horizontal = 16.dp, vertical = 6.dp)) {
+        // Open, a long one scrolls and leaves the tasks most of the screen.
+        if (open) MarkdownText(project.description, style, Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState()))
+        else Text(inlineMarkdown(project.description, clickableLinks = false), style = style, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 

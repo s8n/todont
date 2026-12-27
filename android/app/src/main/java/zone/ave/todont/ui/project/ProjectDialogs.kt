@@ -1,5 +1,6 @@
 package zone.ave.todont.ui.project
 
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import zone.ave.todont.logic.plainText
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -95,6 +96,7 @@ private val LAYOUT_OPTIONS = listOf("list" to "List", "board" to "Board", "calen
 fun EditProjectDialog(project: Project?, onDismiss: () -> Unit) {
     val ui = LocalUi.current
     var name by remember { mutableStateOf(TextFieldValue(project?.name ?: "", TextRange((project?.name ?: "").length))) }
+    var description by remember { mutableStateOf(project?.description ?: "") }
     var color by remember { mutableStateOf(project?.color ?: "charcoal") }
     var view by remember { mutableStateOf(project?.view ?: "list") }
     val access0 = project?.let { ui.app.repo.snapshot.myMembers[it.id]?.mcpAccess } ?: "rw"
@@ -115,13 +117,17 @@ fun EditProjectDialog(project: Project?, onDismiss: () -> Unit) {
         val n = name.text.trim()
         if (n.isEmpty()) return
         ui.edit {
-            val id = if (project == null) ui.app.actions.addProject(n, color, view).also { ui.openProject(it) }
+            val id = if (project == null) ui.app.actions.addProject(n, color, view).also {
+                if (description.isNotBlank()) ui.app.actions.updateProject(it) { put("description", description.trim()) }
+                ui.openProject(it)
+            }
             else project.id.also {
                 // The inbox keeps its name, color and layout here: only the assistants' access is its own to set.
-                if (!inbox && (n != project.name || color != project.color || view != project.view)) ui.app.actions.updateProject(it) {
+                if (!inbox && (n != project.name || color != project.color || view != project.view || description.trim() != project.description)) ui.app.actions.updateProject(it) {
                     if (n != project.name) put("name", n)
                     if (color != project.color) put("color", color)
                     if (view != project.view) put("view", view)
+                    if (description.trim() != project.description) put("description", description.trim())
                 }
             }
             // The member's own row, so this changes nothing for anyone else in the project.
@@ -144,6 +150,11 @@ fun EditProjectDialog(project: Project?, onDismiss: () -> Unit) {
                 modifier = Modifier.fillMaxWidth().focusRequester(focus),
             )
             if (!inbox) {
+                OutlinedTextField(
+                    description, { description = it }, label = { Text("Description") }, maxLines = 4,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                )
                 label("Color")
                 ColorPicker(color) { color = it }
                 label("Layout")
