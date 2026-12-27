@@ -6,10 +6,10 @@ import {
   Archive, BellRing, CalendarDays, Download, Hash, Inbox, Upload, CheckCircle2, CheckSquare, ChevronDown, ChevronLeft, ChevronRight, Columns3, Copy, Eye, EyeOff, History, List, LogOut, MessageSquare,
   MoreHorizontal, Pencil, Square, Star, StarOff, Trash2, Users,
 } from 'lucide-react';
-import { addDays, addMonths, parts, startOfWeek, weekday, ymd, type Project, type Section, type Task, orderBetween } from '@todont/shared';
+import { addDays, addMonths, parts, startOfWeek, weekday, ymd, type Project, type Section, type Task } from '@todont/shared';
 import { data, getMe, getStore, useData } from '../session';
 import {
-  addComment, addSection, deleteComment, deleteProject, deleteSection, duplicateProject, leaveProject, mergeIntoProject, setMembership, updateProject, updateSection,
+  addComment, addSection, deleteComment, deleteProject, deleteSection, duplicateProject, leaveProject, mergeIntoProject, placeSection, setMembership, updateProject, updateSection,
   updateTask,
 } from '../actions';
 import { navigate, openTask } from '../router';
@@ -205,7 +205,7 @@ function useSectionDrag(project: Project, sections: Section[], box: React.RefObj
       // Dropped where it already was: nothing to do.
       const at = sections.findIndex((x) => x.id === id);
       if (sections[at - 1]?.id === before?.id && sections[at + 1]?.id === after?.id) return;
-      updateSection(id, { sortOrder: orderBetween(before?.sortOrder, after?.sortOrder) });
+      placeSection(id, others, gap);
     };
     cancel.current?.();
     cancel.current = end;

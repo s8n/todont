@@ -122,3 +122,23 @@ export function orderBetween(before: number | undefined, after: number | undefin
   if (after === undefined) return before + 1;
   return (before + after) / 2;
 }
+
+/**
+ * The new sortOrders, by id, when `movedId` goes to index `at` among `others`
+ * (its siblings without it, in the order shown). Usually just its own. Where
+ * the neighbors share a sortOrder, as after two devices added a row while
+ * offline, nothing fits between them, so all are numbered afresh. The Android
+ * app does the same.
+ */
+export function placeOrders(others: readonly { id: string; sortOrder: number }[], movedId: string, at: number): Map<string, number> {
+  const before = others[at - 1]?.sortOrder;
+  const after = others[at]?.sortOrder;
+  const order = orderBetween(before, after);
+  if ((before === undefined || before < order) && (after === undefined || order < after)) return new Map([[movedId, order]]);
+  const out = new Map<string, number>();
+  const ids = others.map((o) => o.id);
+  ids.splice(at, 0, movedId);
+  const old = new Map(others.map((o) => [o.id, o.sortOrder]));
+  ids.forEach((id, i) => { if (old.get(id) !== i + 1) out.set(id, i + 1); });
+  return out;
+}

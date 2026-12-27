@@ -6,9 +6,9 @@ import {
 import { closestCenter, DndContext, useSensors } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { orderBetween, type Project } from '@todont/shared';
+import { type Project } from '@todont/shared';
 import { getMe, signOut, unsentChanges, useData, useSyncStatus } from '../session';
-import { addProject, setMembership } from '../actions';
+import { addProject, placeProject } from '../actions';
 import { navigate, onLinkClick, useLocation } from '../router';
 import { confirm, openDialog, openMenu } from './overlay';
 import { isDragging as dragActive, swallowClick, useDragSensors, watchDrag, type DragWatch } from './drag';
@@ -246,8 +246,7 @@ export function Sidebar({ page }: { page?: boolean }) {
               const to = projects.findIndex((p) => p.id === over.id);
               const rest = projects.filter((p) => p.id !== active.id);
               const at = rest.findIndex((p) => p.id === over.id) + (from < to ? 1 : 0);
-              const order = (p: Project | undefined) => (p ? d.membership(p.id)?.sortOrder : undefined);
-              setMembership(String(active.id), { sortOrder: orderBetween(order(rest[at - 1]), order(rest[at])) });
+              placeProject(String(active.id), rest.map((p) => ({ id: p.id, sortOrder: d.membership(p.id)?.sortOrder ?? 0 })), at);
             }}
           >
             <SortableContext items={projects.map((p) => p.id)} strategy={verticalListSortingStrategy}>

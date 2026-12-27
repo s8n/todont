@@ -9,6 +9,7 @@ import {
   newId,
   orderAfter,
   orderBetween,
+  placeOrders,
   plainText,
   type Changes,
   type Op,
@@ -144,7 +145,11 @@ export function moveTasks(ids: string[], dest: Place): void {
 export function placeTask(id: string, dest: Place, before: Task | undefined, after: Task | undefined): void {
   const t = data().task(id);
   const fields = t ? placeChanges(t, dest) : { ...dest };
-  mutate([put('tasks', id, { ...fields, sortOrder: orderBetween(before?.sortOrder, after?.sortOrder) })]);
+  const d = data();
+  const others = (dest.parentId ? d.children(dest.parentId) : d.topLevel(dest.projectId, dest.sectionId)).filter((s) => s.id !== id);
+  const at = before ? others.findIndex((s) => s.id === before.id) + 1 : after ? others.findIndex((s) => s.id === after.id) : others.length;
+  const orders = placeOrders(others, id, at);
+  mutate([...orders].map(([row, sortOrder]) => put('tasks', row, row === id ? { ...fields, sortOrder } : { sortOrder })));
 }
 
 /**
@@ -357,6 +362,16 @@ export function addSection(projectId: string, name: string, sortOrder?: number):
 
 export function updateSection(id: string, fields: Record<string, unknown>): void {
   mutate([put('sections', id, fields)]);
+}
+
+/** Put a section at index `at` among the project's others (`others`, in order, without it). */
+export function placeSection(id: string, others: { id: string; sortOrder: number }[], at: number): void {
+  mutate([...placeOrders(others, id, at)].map(([row, sortOrder]) => put('sections', row, { sortOrder })));
+}
+
+/** Put a project at index `at` among the others in the menu (`others`, in order, without it). */
+export function placeProject(id: string, others: { id: string; sortOrder: number }[], at: number): void {
+  mutate([...placeOrders(others, id, at)].map(([row, sortOrder]) => put('members', memberId(row, data().me), { sortOrder })));
 }
 
 export function deleteSection(id: string): void {
