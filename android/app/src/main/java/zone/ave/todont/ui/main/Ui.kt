@@ -60,7 +60,7 @@ sealed interface Sheet {
     data class PickProject(val ids: Set<String>, val mode: PickMode) : Sheet
     data class Date(val ids: Set<String>) : Sheet
     data class Priority(val ids: Set<String>) : Sheet
-    /** `dueDate` presets the day, for "Add task" under a day in Upcoming or a project's calendar. */
+    /** `dueDate` presets the day, for "Add task" in Today and under a day in Upcoming or a project's calendar. */
     data class QuickAdd(
         val projectId: String?,
         val sectionId: String? = null,
@@ -68,6 +68,8 @@ sealed interface Sheet {
         val dueDate: String? = null,
         /** A position among the siblings, when the task was placed by dragging the add button into the list. */
         val sortOrder: Double? = null,
+        /** Preset on a label's page. */
+        val label: String? = null,
     ) : Sheet
     /** A project's layout and whether it lists completed tasks: both the same for every member. */
     data class Layout(val projectId: String) : Sheet

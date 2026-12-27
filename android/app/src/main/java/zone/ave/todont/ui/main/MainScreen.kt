@@ -285,7 +285,14 @@ fun MainScreen(app: App, openTaskRequest: String?, openProjectRequest: String?, 
                         ) { Icon(Icons.Outlined.Close, "Drop here to cancel", tint = if (over) extra.danger else extra.muted) }
                     }
                     FloatingActionButton(
-                        onClick = { ui.sheet = Sheet.QuickAdd((screen as? Screen.Project)?.id) },
+                        onClick = {
+                            // The task goes where it will show on this page.
+                            ui.sheet = Sheet.QuickAdd(
+                                (screen as? Screen.Project)?.id,
+                                dueDate = if (screen == Screen.Today) today else null,
+                                label = (screen as? Screen.LabelView)?.name,
+                            )
+                        },
                         containerColor = extra.accent, contentColor = extra.onAccent,
                         modifier = Modifier
                             // Measured before the offset, so this stays the place the button rests at.

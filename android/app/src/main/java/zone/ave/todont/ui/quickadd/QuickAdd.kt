@@ -120,6 +120,8 @@ fun QuickAddPanel(
     initialText: String = "",
     /** The day the task gets unless the text or the date chip says otherwise. */
     defaultDue: String? = null,
+    /** On every task added here, unless the labels chip takes it off. */
+    defaultLabel: String? = null,
     /** Where among its siblings the first task goes; later ones follow it. Null puts them at the end. */
     sortOrder: Double? = null,
     onAdded: (message: String) -> Unit,
@@ -130,7 +132,7 @@ fun QuickAddPanel(
     var pickedPlace by remember { mutableStateOf<Pair<String, String?>?>(null) }
     var pickedDue by remember { mutableStateOf(defaultDue?.let { DueChoice(it, null, null) }) }
     var pickedPriority by remember { mutableStateOf<Int?>(null) }
-    var pickedLabels by remember { mutableStateOf(emptyList<String>()) }
+    var pickedLabels by remember { mutableStateOf(listOfNotNull(defaultLabel)) }
     var pickedAssignee by remember { mutableStateOf<String?>(null) }
     var nextOrder by remember { mutableStateOf(sortOrder) }
     var dialog by remember { mutableStateOf("") }
@@ -195,12 +197,12 @@ fun QuickAddPanel(
             app.actions.addTask(title, projectId, sectionId, parentId, extra, reminders)
             onAdded("Added \"${plainText(title)}\" to ${if (parent != null) "\"${plainText(parent.title)}\"" else project?.name ?: "inbox"}")
         }
-        // Ready for the next one in the same place; a preset day stays, the rest starts over.
+        // Ready for the next one in the same place; a preset day or label stays, the rest starts over.
         field = TextFieldValue("")
         description = ""
         pickedDue = defaultDue?.let { DueChoice(it, null, null) }
         pickedPriority = null
-        pickedLabels = emptyList()
+        pickedLabels = listOfNotNull(defaultLabel)
         pickedAssignee = null
     }
 
@@ -289,7 +291,7 @@ fun QuickAddSheet(s: Snapshot, today: String, request: Sheet.QuickAdd, onDismiss
     val app = App.of(androidx.compose.ui.platform.LocalContext.current)
     ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), dragHandle = null) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding()) {
-            QuickAddPanel(app, s, today, request.projectId, request.sectionId, request.parentId, defaultDue = request.dueDate, sortOrder = request.sortOrder) {}
+            QuickAddPanel(app, s, today, request.projectId, request.sectionId, request.parentId, defaultDue = request.dueDate, defaultLabel = request.label, sortOrder = request.sortOrder) {}
         }
     }
 }
