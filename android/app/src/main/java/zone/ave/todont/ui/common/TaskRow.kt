@@ -1,5 +1,10 @@
 package zone.ave.todont.ui.common
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.os.Build
+import androidx.compose.material.icons.outlined.Link
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -228,6 +233,13 @@ fun TaskMenu(task: Task, s: Snapshot, expanded: Boolean, onDismiss: () -> Unit) 
         if (task.parentId == null) item("Add subtask", Icons.Outlined.SubdirectoryArrowRight) { ui.sheet = Sheet.QuickAdd(task.projectId, task.sectionId, task.id) }
         item("Set date…", Icons.Outlined.CalendarToday) { ui.sheet = Sheet.Date(ids) }
         item("Set priority…", Icons.Outlined.Flag) { ui.sheet = Sheet.Priority(ids) }
+        val context = LocalContext.current
+        item("Copy link to task", Icons.Outlined.Link) {
+            val url = "${ui.app.prefs.serverUrl?.trimEnd('/')}/project/${task.projectId}?task=${task.id}"
+            context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Task", url))
+            // From Android 13 the system says so itself.
+            if (Build.VERSION.SDK_INT < 33) ui.say("Link copied")
+        }
         item("Select", Icons.Outlined.CheckBox) { ui.toggleSelect(task.id) }
         MenuDivider()
         item("Delete", Icons.Outlined.Delete, danger = true) { ui.delete(ids) }

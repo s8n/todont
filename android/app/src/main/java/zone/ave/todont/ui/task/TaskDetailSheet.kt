@@ -1,5 +1,8 @@
 package zone.ave.todont.ui.task
 
+import zone.ave.todont.sync.ActivityEntry
+import zone.ave.todont.ui.project.describeActivity
+import kotlinx.coroutines.CancellationException
 import zone.ave.todont.logic.formatMoment
 import zone.ave.todont.ui.common.MarkdownText
 import zone.ave.todont.data.recurrenceJson
@@ -778,8 +781,9 @@ fun TaskDetailSheet(taskId: String, s: Snapshot, today: String) {
                     Icon(Icons.AutoMirrored.Outlined.Send, "Send comment", tint = extra.accentText)
                 }
             }
+            TaskHistory(taskId, s)
             if (task.createdAt > 0) Text(
-                "Added ${formatMoment(task.createdAt)}", Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp),
+                "Added ${formatMoment(task.createdAt)}", Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp),
                 style = MaterialTheme.typography.bodySmall, color = extra.muted,
             )
         }
@@ -850,6 +854,42 @@ fun TaskDetailSheet(taskId: String, s: Snapshot, today: String) {
             )
         }
         "reminder" -> ReminderDialog(today, { dialog = "" }) { at, before -> ui.edit { actions.addReminder(taskId, at, before) } }
+    }
+}
+
+/** What happened to the task, folded away until asked for. The log is only on the server. */
+@Composable
+private fun TaskHistory(taskId: String, s: Snapshot) {
+    val ui = LocalUi.current
+    var open by remember(taskId) { mutableStateOf(false) }
+    var entries by remember(taskId) { mutableStateOf<List<ActivityEntry>?>(null) }
+    LaunchedEffect(taskId, open) {
+        if (open) entries = try {
+            ui.app.api.activity(null, taskId = taskId).first
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+    Row(
+        Modifier.padding(start = 12.dp, top = 12.dp).clip(MaterialTheme.shapes.small).clickable { open = !open }.heightIn(min = 40.dp).padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("History", style = MaterialTheme.typography.bodyMedium, color = extra.muted)
+        Icon(if (open) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, if (open) "Hide" else "Show", Modifier.padding(start = 4.dp).size(18.dp), tint = extra.muted)
+    }
+    if (open) Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        val list = entries
+        if (list.isNullOrEmpty()) Text(
+            if (list == null) "Loading…" else "Nothing recorded, or the server can't be reached.",
+            style = MaterialTheme.typography.bodySmall, color = extra.muted,
+        )
+        for (e in list.orEmpty()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            val (who, did) = describeActivity(e, s)
+            Text("$who $did", style = MaterialTheme.typography.bodySmall)
+            Text(formatMoment(e.at), style = MaterialTheme.typography.bodySmall, color = extra.muted)
+        }
     }
 }
 
