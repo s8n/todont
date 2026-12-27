@@ -1,7 +1,7 @@
 // A project: header, then its tasks as a list, a board or a calendar.
 
 import { useEffect, useRef, useState } from 'react';
-import { DndContext, useDraggable, useDroppable, useSensors } from '@dnd-kit/core';
+import { DndContext, DragOverlay, pointerWithin, rectIntersection, useDraggable, useDroppable, useSensors } from '@dnd-kit/core';
 import {
   Archive, BellRing, CalendarDays, Download, Hash, Inbox, Upload, CheckCircle2, CheckSquare, ChevronDown, ChevronLeft, ChevronRight, Columns3, Copy, Eye, EyeOff, History, List, LogOut, MessageSquare,
   MoreHorizontal, Pencil, Square, Star, StarOff, Trash2, Users,
@@ -330,6 +330,8 @@ export function CalendarLayout({ tasks, place }: { tasks: Task[]; place?: { proj
   const box = useRef<HTMLDivElement>(null);
   const watch = useRef<DragWatch | null>(null);
   useEffect(() => () => watch.current?.stop(), []);
+  const [dragging, setDragging] = useState<string | null>(null);
+  const held = dragging ? d.task(dragging) : undefined;
   const weekStart = d.settings.weekStart ?? 0;
   const { y, m } = parts(month);
   let start = startOfWeek(month);
@@ -360,9 +362,12 @@ export function CalendarLayout({ tasks, place }: { tasks: Task[]; place?: { proj
       <DndContext
         sensors={sensors}
         autoScroll={false}
-        onDragStart={(e) => { watch.current?.stop(); watch.current = watchDrag(e.activatorEvent, box.current); }}
-        onDragCancel={() => watch.current?.stop()}
+        // The day under the pointer, however wide the task is.
+        collisionDetection={(args) => (args.pointerCoordinates ? pointerWithin(args) : rectIntersection(args))}
+        onDragStart={(e) => { setDragging(String(e.active.id)); watch.current?.stop(); watch.current = watchDrag(e.activatorEvent, box.current); }}
+        onDragCancel={() => { setDragging(null); watch.current?.stop(); }}
         onDragEnd={(e) => {
+          setDragging(null);
           watch.current?.stop();
           const day = (e.over?.data.current as { day?: string } | undefined)?.day;
           if (day) updateTask(String(e.active.id), { dueDate: day });
@@ -379,6 +384,9 @@ export function CalendarLayout({ tasks, place }: { tasks: Task[]; place?: { proj
             <div className="calendar-tray">{undated.map((t) => <CalendarTask key={t.id} task={t} />)}</div>
           </div>
         )}
+        <DragOverlay dropAnimation={null}>
+          {held && <div className={`day-task is-ghost p${held.priority}`}><InlineText text={held.title} /></div>}
+        </DragOverlay>
       </DndContext>
       {place && <AddTask place={place} defaults={{ dueDate: d.today }} label="Add task for today" />}
     </div>

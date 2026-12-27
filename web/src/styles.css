@@ -468,6 +468,7 @@ button.check:hover svg { opacity: 0.8; }
 .day-task.p1 { color: var(--p1); } .day-task.p2 { color: var(--p2); } .day-task.p3 { color: var(--p3); }
 .day-task::first-line { color: var(--text); }
 .day-task.is-dragging { opacity: 0.4; }
+.day-task.is-ghost { box-shadow: var(--shadow); cursor: grabbing; }
 .day-time { color: var(--muted) !important; margin-right: 5px; font-variant-numeric: tabular-nums; }
 .calendar-undated { margin-top: 20px; display: grid; gap: 6px; }
 .calendar-undated h3 { font-size: 15px; }
