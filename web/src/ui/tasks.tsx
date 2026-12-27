@@ -60,13 +60,16 @@ export function useSelection(): ReadonlySet<string> {
 
 // ---- the menu --------------------------------------------------------------------
 
-export async function duplicateTo(ids: string[], subtasksOnly = false): Promise<void> {
+/** Both resolve to whether a place was chosen. */
+export async function duplicateTo(ids: string[], subtasksOnly = false): Promise<boolean> {
   const dest = await pickDestination(subtasksOnly ? 'Copy subtasks to' : 'Duplicate to');
   if (dest) duplicateTasks(ids, dest, subtasksOnly);
+  return !!dest;
 }
-export async function moveTo(ids: string[]): Promise<void> {
+export async function moveTo(ids: string[]): Promise<boolean> {
   const dest = await pickDestination('Move to');
   if (dest) moveTasks(ids, dest);
+  return !!dest;
 }
 
 export function dateItems(onPick: (date: string | null) => void): MenuItem[] {
@@ -781,24 +784,34 @@ export function SelectionBar() {
   // Where a section hides its checkboxes, completing isn't the usual thing to do with a task: it moves into a menu, as on Android.
   const completeInMenu = ids.every((id) => d.section(d.task(id)?.sectionId)?.hideChecks);
   const complete = done(() => completeTasks(ids));
+  // Each task keeps its own time and repeat; only the day changes.
+  const setDate = (date: string | null) => {
+    updateTasks(ids, date ? { dueDate: date } : { dueDate: null, dueTime: null, recurrence: null });
+    clearSelection();
+  };
+  // Canceling the question keeps the selection.
+  const asked = (chosen: boolean) => { if (chosen) clearSelection(); };
+  const more: MenuItem[] = [
+    { label: 'Duplicate', icon: <Copy size={16} />, onSelect: done(() => duplicateTasks(ids, null)) },
+    ...(ids.some((id) => d.children(id).length) ? [{ label: 'Copy subtasks to…', icon: <ListTree size={16} />, onSelect: () => void duplicateTo(ids, true).then(asked) }] : []),
+    ...(completeInMenu ? [{ label: 'Complete', icon: <Check size={16} />, onSelect: complete }] : []),
+  ];
   return (
     <div className="selection-bar" role="toolbar" aria-label="Selected tasks">
       <strong>{ids.length} selected</strong>
-      <button className="btn" onClick={(e) => openMenu(e.currentTarget, dateItems((date) => { updateTasks(ids, date ? { dueDate: date } : { dueDate: null, dueTime: null, recurrence: null }); clearSelection(); }))}>
+      <button className="btn" onClick={(e) => { const at = e.currentTarget; openMenu(at, [...dateItems(setDate), 'separator', { label: 'Choose a date…', onSelect: () => openDatePicker(at, { dueDate: null, dueTime: null, recurrence: null }, (v) => setDate(v.dueDate), true) }]); }}>
         <CalendarDays size={15} /> Date
       </button>
       <button className="btn" onClick={(e) => openMenu(e.currentTarget, priorityItems(null, (p) => { updateTasks(ids, { priority: p }); clearSelection(); }))}>
         <Flag size={15} /> Priority
       </button>
-      <button className="btn" onClick={() => void moveTo(ids).then(clearSelection)}><ArrowRightLeft size={15} /> Move to…</button>
-      <button className="btn" onClick={() => void duplicateTo(ids).then(clearSelection)}><CopyPlus size={15} /> Duplicate to…</button>
+      <button className="btn" onClick={() => void moveTo(ids).then(asked)}><ArrowRightLeft size={15} /> Move to…</button>
+      <button className="btn" onClick={() => void duplicateTo(ids).then(asked)}><CopyPlus size={15} /> Duplicate to…</button>
       {!completeInMenu && <button className="btn" onClick={complete}><Check size={15} /> Complete</button>}
       <button className="btn btn-danger-quiet" onClick={async () => { if (await deleteTasks(ids)) done(() => {})(); }}><Trash2 size={15} /> Delete</button>
-      {completeInMenu && (
-        <button className="icon-btn" aria-label="More actions" title="More actions" onClick={(e) => openMenu(e.currentTarget, [{ label: 'Complete', icon: <Check size={16} />, onSelect: complete }], 'end')}>
-          <MoreHorizontal size={16} />
-        </button>
-      )}
+      <button className="icon-btn" aria-label="More actions" title="More actions" onClick={(e) => openMenu(e.currentTarget, more, 'end')}>
+        <MoreHorizontal size={16} />
+      </button>
       <span className="grow" />
       <button className="btn" onClick={clearSelection}>Cancel</button>
     </div>
