@@ -369,11 +369,11 @@ export function DndArea({ children, guide = false }: { children: ReactNode; guid
       <DndContext
         sensors={sensors}
         collisionDetection={closestInColumn}
-        autoScroll={{ canScroll: (el) => !el.classList.contains('board') }}
+        autoScroll={false}
         onDragStart={(e) => {
           setDragging(String(e.active.id));
           endWatch();
-          pointer.current = watchDrag(e.activatorEvent);
+          pointer.current = watchDrag(e.activatorEvent, areaRef.current?.querySelector('.board') ?? areaRef.current);
           startGuide(e);
           const board = areaRef.current?.querySelector<HTMLElement>('.board');
           if (board) stopPaging.current = pageBoard(board, pointer.current);

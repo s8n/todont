@@ -20,6 +20,7 @@ import { confirm, openDialog, openMenu, prompt, type MenuItem } from './overlay'
 import { ColorSwatches, tint } from './pickers';
 import { InlineText, Markdown } from './markdown';
 import { toast } from './toasts';
+import { watchDrag, type DragWatch } from './drag';
 import { downloadTodoistCsv, readImportFile } from '../transfer';
 import { CommentBox, CommentList } from './comments';
 import { Avatar } from './Avatar';
@@ -295,6 +296,9 @@ export function CalendarLayout({ tasks, place }: { tasks: Task[]; place?: { proj
   const d = useData();
   const [month, setMonth] = useState(d.today.slice(0, 7) + '-01');
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+  const box = useRef<HTMLDivElement>(null);
+  const watch = useRef<DragWatch | null>(null);
+  useEffect(() => () => watch.current?.stop(), []);
   const weekStart = d.settings.weekStart ?? 0;
   const { y, m } = parts(month);
   let start = startOfWeek(month);
@@ -315,7 +319,7 @@ export function CalendarLayout({ tasks, place }: { tasks: Task[]; place?: { proj
   const undated = place ? tasks.filter((t) => !t.dueDate && !t.completedAt && !t.parentId) : [];
   const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   return (
-    <div className="calendar">
+    <div className="calendar" ref={box}>
       <div className="calendar-head">
         <h2>{['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][m - 1]} {y}</h2>
         <button className="btn" onClick={() => setMonth(d.today.slice(0, 7) + '-01')}>Today</button>
@@ -324,7 +328,11 @@ export function CalendarLayout({ tasks, place }: { tasks: Task[]; place?: { proj
       </div>
       <DndContext
         sensors={sensors}
+        autoScroll={false}
+        onDragStart={(e) => { watch.current?.stop(); watch.current = watchDrag(e.activatorEvent, box.current); }}
+        onDragCancel={() => watch.current?.stop()}
         onDragEnd={(e) => {
+          watch.current?.stop();
           const day = (e.over?.data.current as { day?: string } | undefined)?.day;
           if (day) updateTask(String(e.active.id), { dueDate: day });
         }}

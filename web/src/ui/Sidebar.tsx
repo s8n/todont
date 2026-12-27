@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Activity, Archive, CalendarDays, CalendarRange, ChevronDown, ChevronRight, CloudOff, Filter as FilterIcon, Hash, Inbox, LayoutGrid, LoaderCircle, LogOut, MoreHorizontal, Plus,
   Search, Settings, Tag, TriangleAlert, Users,
@@ -11,7 +11,7 @@ import { getMe, signOut, unsentChanges, useData, useSyncStatus } from '../sessio
 import { addProject, setMembership } from '../actions';
 import { navigate, onLinkClick, useLocation } from '../router';
 import { confirm, openDialog, openMenu } from './overlay';
-import { swallowClick } from './drag';
+import { swallowClick, watchDrag, type DragWatch } from './drag';
 import { ColorSwatches, tint } from './pickers';
 import { openQuickAdd } from './QuickAdd';
 import { openPalette } from './Palette';
@@ -139,6 +139,9 @@ export function Sidebar({ page }: { page?: boolean }) {
   const [projectsOpen, setProjectsOpen] = useState(true);
   const [favoritesOpen, setFavoritesOpen] = useState(true);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+  const navRef = useRef<HTMLElement>(null);
+  const watch = useRef<DragWatch | null>(null);
+  useEffect(() => () => watch.current?.stop(), []);
   const r = loc.route;
   const inbox = d.inbox();
   const all = d.projects();
@@ -154,7 +157,7 @@ export function Sidebar({ page }: { page?: boolean }) {
   const isProject = (id: string) => r.name === 'project' && r.id === id;
 
   return (
-    <nav className={page ? 'sidebar sidebar-page' : 'sidebar'} aria-label={page ? 'Browse' : 'Main'}>
+    <nav ref={navRef} className={page ? 'sidebar sidebar-page' : 'sidebar'} aria-label={page ? 'Browse' : 'Main'}>
       <div className="sidebar-top">
         <button
           className="user-btn"
@@ -228,9 +231,12 @@ export function Sidebar({ page }: { page?: boolean }) {
           <DndContext
             sensors={sensors}
             collisionDetection={closestCenter}
-            onDragCancel={swallowClick}
+            autoScroll={false}
+            onDragStart={(e) => { watch.current?.stop(); watch.current = watchDrag(e.activatorEvent, navRef.current); }}
+            onDragCancel={() => { swallowClick(); watch.current?.stop(); }}
             onDragEnd={({ active, over }) => {
               swallowClick();
+              watch.current?.stop();
               if (!over || active.id === over.id) return;
               const from = projects.findIndex((p) => p.id === active.id);
               const to = projects.findIndex((p) => p.id === over.id);
