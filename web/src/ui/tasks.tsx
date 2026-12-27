@@ -12,7 +12,6 @@ import {
   useSensors,
   type CollisionDetection,
   type DragEndEvent,
-  type DragMoveEvent,
   type DragStartEvent,
 } from '@dnd-kit/core';
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
@@ -150,7 +149,10 @@ interface GuideRow {
 }
 interface GuideState {
   rows: GuideRow[];
+  /** The gap the guide is in; -1 before the pointer has moved. */
   boundary: number;
+  /** The dragged task's own gap, and its depth against the row above: where the arrow keys start from. */
+  home: { boundary: number; shift: number };
   anchorX: number;
   target: InsertTarget | null;
   /** The dragged task, for where subtasks may go (one level deep). */
@@ -262,14 +264,19 @@ export function DndArea({ children, guide = false }: { children: ReactNode; guid
     for (let q = d.task(task?.parentId); q && depth < 50; q = d.task(q.parentId)) depth++;
     const hasSubtasks = d.children(id).length > 0;
     const moving = { parentId: task?.parentId ?? null, hasSubtasks, maxDepth: maxDropDepth(depth, hasSubtasks) };
-    g.current = { rows: readRows(areaRef.current, id), boundary: -1, anchorX: pointer.current?.point()?.x ?? 0, target: null, moving };
+    const rows = readRows(areaRef.current, id);
+    const own = areaRef.current.querySelector(`[data-task="${CSS_escape(id)}"]`);
+    const above = own ? rows.filter((r) => own.compareDocumentPosition(r.el) & Node.DOCUMENT_POSITION_PRECEDING).length : 0;
+    const home = { boundary: above, shift: depth - (rows[above - 1]?.row.depth ?? 0) };
+    g.current = { rows, home, boundary: -1, anchorX: pointer.current?.point()?.x ?? 0, target: null, moving };
   };
-  const moveGuide = (e: DragMoveEvent) => {
+  const moveGuide = () => {
     const st = g.current;
-    const area = areaRef.current;
-    if (!guide || !st || !area) return;
-    // Not the start plus e.delta: that counts what the list has scrolled since, and the rows below are measured where they are now.
-    const { x, y } = pointer.current?.point() ?? { x: e.delta.x, y: e.delta.y };
+    // Not the drag library's distance moved: that counts what the list has scrolled since, and the rows below are measured where they are now.
+    const at = pointer.current?.point();
+    // The keyboard has no pointer; see stepGuide.
+    if (!guide || !st || !at) return;
+    const { x, y } = at;
     const rects = st.rows.map((r) => r.el.getBoundingClientRect());
     // Hysteresis: the guide leaves its gap only once the pointer is well past the middle of the neighboring row.
     let boundary = rects.length;
@@ -287,6 +294,15 @@ export function DndArea({ children, guide = false }: { children: ReactNode; guid
       const allowed = target.depth - (above.depth ?? 0);
       if (allowed !== shift) st.anchorX = x - allowed * LEVEL_STEP;
     }
+    showGuide(target);
+  };
+  /** Take `target` as where the task would land, and draw the line there. */
+  const showGuide = (target: InsertTarget) => {
+    const st = g.current;
+    const area = areaRef.current;
+    if (!st || !area) return;
+    const { boundary } = st;
+    const rects = st.rows.map((r) => r.el.getBoundingClientRect());
     // Subtasks go one level deep: where the task may not go, no line is shown and a drop does nothing.
     st.target = target.kind === 'task' && dropAllowed(target, st.moving) ? target : null;
     if (!st.target || st.target.kind !== 'task') return setLine(null);
@@ -303,6 +319,28 @@ export function DndArea({ children, guide = false }: { children: ReactNode; guid
     const at1 = checks.find((c) => c.d === 1)?.x;
     const indent = at1 !== undefined ? at1 - at0 : 27;
     setLine({ top, left: (checks.find((c) => c.d === depth)?.x ?? at0 + depth * indent) - box.left, subtask: st.target.asSubtask });
+  };
+  /** The arrow keys: up and down go to the next place the task may be put, left and right change its depth there. */
+  const stepGuide = (code: string) => {
+    const st = g.current;
+    if (!st) return;
+    const rows = st.rows.map((r) => r.row);
+    const from = st.boundary < 0 ? st.home.boundary : st.boundary;
+    const aim = (boundary: number, shift: number) => {
+      const target = insertTarget(rows, boundary, shift, false, st.moving.maxDepth);
+      if (target.kind !== 'task' || !dropAllowed(target, st.moving)) return false;
+      st.boundary = boundary;
+      showGuide(target);
+      return true;
+    };
+    if (code === 'ArrowLeft' || code === 'ArrowRight') {
+      const depth = st.target?.kind === 'task' ? st.target.depth - (rows[from - 1]?.depth ?? 0) : st.home.shift;
+      aim(from, depth + (code === 'ArrowRight' ? 1 : -1));
+    } else if (code === 'ArrowUp' || code === 'ArrowDown') {
+      const by = code === 'ArrowDown' ? 1 : -1;
+      for (let b = from + by; b >= 0 && b <= rows.length; b += by) if (aim(b, 0)) break;
+    } else return;
+    (st.rows[st.boundary] ?? st.rows[st.boundary - 1])?.el.scrollIntoView({ block: 'nearest' });
   };
   const endGuide = (id: string) => {
     const t = g.current?.target;
@@ -328,7 +366,14 @@ export function DndArea({ children, guide = false }: { children: ReactNode; guid
   };
   const sensors = useSensors(
     ...useDragSensors(),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: (event, args) => {
+        if (!guide) return sortableKeyboardCoordinates(event, args);
+        if (event.code.startsWith('Arrow')) event.preventDefault();
+        stepGuide(event.code);
+        return undefined;
+      },
+    }),
   );
   const onDragEnd = (e: DragEndEvent) => {
     setDragging(null);
