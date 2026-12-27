@@ -13,14 +13,15 @@ implemented unless marked otherwise; the tiers are priorities.
   between sections and projects. On the board, cards are dragged within and
   between columns, always as top-level tasks.
 - Projects: flat list with colors, open-task counts, a description, favorites
-  pinned at the top, and archiving.
+  pinned at the top, and archiving. Nothing can be added to an archived project,
+  but search still finds its tasks.
 - Inbox: a per-user project that new tasks land in by default.
 - Sections: collapsible, with counts and a per-section menu. Tasks can also sit
   above any section.
 - Subtasks: one level deep, collapsible, with a progress count (for example 0/7) and
   their own descriptions.
 - Task fields: title, markdown description, priority p1–p4, labels, due date
-  with optional time.
+  with optional time. A task also shows when it was added.
 - Completed tasks: shown inline and struck through, toggled per project for
   all its members, together with the layout.
 
@@ -115,14 +116,17 @@ Natural-language entry in one line:
 - Per account: an accent color, an account picture, a black theme for
   OLED screens, and the phone bottom bar's tabs (any of Inbox, Today and
   Upcoming, and projects; Browse always stays).
-- Activity log. Undo for completing a task; deleting asks first, and a deleted
-  task can be restored from the activity log (web only).
+- Activity log for everything, a project or one task. Completing, moving,
+  deleting and changing several tasks can be undone right afterwards. Deleting
+  asks first, and a deleted task can also be restored from the activity log.
 - Deadlines (separate from the "do" date) and durations.
 - Automatic backups: scheduled snapshots to R2.
 - Android: home-screen widget, quick-add tile, share-to-app, notification
   actions (complete, snooze).
-- Web: keyboard shortcuts, command palette, installable PWA, multi-select
-  bulk edits.
+- Selecting several tasks to complete, date, prioritize, move, duplicate or
+  delete them together.
+- Labels and filters can be put in any order.
+- Web: keyboard shortcuts, command palette, installable PWA.
 
 ## Tier 3
 
@@ -133,6 +137,8 @@ Natural-language entry in one line:
 - Email-to-task through Cloudflare Email Routing.
 - Webhooks and a documented REST API with personal tokens.
 - Reporting: completed per day and week (web only).
+- Also web only, being rare on a phone: exporting a project, making someone else
+  a project's owner, and generating new recovery codes.
 
 ## MCP server
 
