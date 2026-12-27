@@ -502,7 +502,8 @@ private fun ProjectBody(projectId: String, s: Snapshot, today: String) {
                         d.finger = p
                         if (!d.travelled && (p - d.start).getDistance() > slop) d.travelled = true
                         if (!c.pressed) {
-                            if (isSection) hooks.sectionStop(false) else hooks.stop(false)
+                            // A release that comes already consumed is the system taking the touch away (a call, a screenshot gesture): nothing was dropped.
+                            if (isSection) hooks.sectionStop(c.isConsumed) else hooks.stop(c.isConsumed)
                             continue
                         }
                         if (d.travelled) c.consume()
@@ -1004,7 +1005,8 @@ private fun BoardView(project: Project, s: Snapshot, today: String, showComplete
                             if (c.changedToDownIgnoreConsumed()) { hooks.stop(true); continue }
                             d.finger = c.position
                             if (!d.travelled && (c.position - d.start).getDistance() > slop) d.travelled = true
-                            if (!c.pressed) { hooks.stop(false); continue }
+                            // Already consumed: the system took the touch away, so nothing was dropped.
+                            if (!c.pressed) { hooks.stop(c.isConsumed); continue }
                             if (d.travelled) c.consume()
                         }
                     }
