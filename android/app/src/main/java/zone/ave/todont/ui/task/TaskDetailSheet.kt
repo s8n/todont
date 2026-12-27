@@ -721,7 +721,7 @@ fun TaskDetailSheet(taskId: String, s: Snapshot, today: String) {
                 ui.edit { actions.place(id, placeOrders(others, id, at)) }
             }
             // The + sits where the subtasks' checkboxes are centered (36dp in), and the text starts where their titles do (56dp).
-            if (task.parentId == null) Row(Modifier.fillMaxWidth().padding(start = 27.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (task.parentId == null && project?.archivedAt == null) Row(Modifier.fillMaxWidth().padding(start = 27.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.Add, null, Modifier.size(18.dp), tint = extra.accentText)
                 Spacer(Modifier.width(11.dp))
                 // Read like Quick Add, except for a project or section: a subtask stays with its parent.

@@ -73,6 +73,8 @@ class Snapshot(val t: Tables, val userId: String) {
 
     /** Live tasks, done or not, in projects that are not archived. */
     val liveTasks: List<Task> by lazy { t.tasks.values.filter { it.isLive && it.projectId in activeProjectIds } }
+    /** Those and the ones in archived projects, for search. */
+    val allTasks: List<Task> by lazy { t.tasks.values.filter { it.isLive && it.projectId in myMembers } }
     val openTasks: List<Task> by lazy { liveTasks.filter { it.completedAt == null } }
     val children: Map<String, List<Task>> by lazy { childrenIndex(t.tasks.values) }
     fun descendantsOf(id: String): List<Task> = descendants(id, children)

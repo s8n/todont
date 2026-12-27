@@ -307,7 +307,7 @@ private fun ProjectBody(projectId: String, s: Snapshot, today: String) {
     val listState = rememberLazyListState()
 
     if (lines.isEmpty()) {
-        EmptyState(if (project.isInbox) "Nothing in your inbox." else "No tasks here yet.", "Tap + to add one.")
+        EmptyState(if (project.isInbox) "Nothing in your inbox." else "No tasks here yet.", if (readOnly) "" else "Tap + to add one.")
         return
     }
 
@@ -876,7 +876,7 @@ private fun SectionTitle(section: Section, count: Int, collapsed: Boolean, lifte
         IconButton(toggle, Modifier.size(40.dp)) {
             Icon(if (collapsed) Icons.Outlined.ChevronRight else Icons.Outlined.ExpandMore, null, Modifier.size(20.dp), tint = extra.muted)
         }
-        Box {
+        if (!LocalReadOnly.current) Box {
             IconButton({ menu = true }, Modifier.size(40.dp)) { Icon(Icons.Outlined.MoreVert, "Section actions", Modifier.size(18.dp), tint = extra.muted) }
             SectionMenu(section, menu) { menu = false }
         }
@@ -1084,7 +1084,7 @@ private fun BoardView(project: Project, s: Snapshot, today: String, showComplete
                                 Spacer(Modifier.width(8.dp))
                                 Text("${tasks.count { it.completedAt == null }}", style = MaterialTheme.typography.bodyMedium, color = extra.muted)
                             }
-                            if (sec != null) Box {
+                            if (sec != null && !readOnly) Box {
                                 IconButton({ menu = true }, Modifier.size(44.dp)) { Icon(Icons.Outlined.MoreVert, "Section actions", Modifier.size(18.dp), tint = extra.muted) }
                                 SectionMenu(sec, menu) { menu = false }
                             } else Spacer(Modifier.size(44.dp))
@@ -1120,7 +1120,7 @@ private fun BoardView(project: Project, s: Snapshot, today: String, showComplete
                                 }
                             }
                         }
-                        Row(
+                        if (!readOnly) Row(
                             Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp).clip(RoundedCornerShape(10.dp))
                                 .background(extra.raised)
                                 .clickable { ui.sheet = Sheet.QuickAdd(project.id, sec?.id) }
@@ -1157,7 +1157,7 @@ private fun BoardView(project: Project, s: Snapshot, today: String, showComplete
                     Box(Modifier.size(if (i == current) 9.dp else 7.dp).clip(CircleShape).background(if (i == current) extra.accentText else MaterialTheme.colorScheme.outline))
                 }
             }
-            IconButton({ ui.sheet = Sheet.EditSection(project.id, null) }, Modifier.size(36.dp)) {
+            if (!readOnly) IconButton({ ui.sheet = Sheet.EditSection(project.id, null) }, Modifier.size(36.dp)) {
                 Icon(Icons.Outlined.Add, "Add section", Modifier.size(18.dp), tint = extra.muted)
             }
         }
@@ -1316,6 +1316,10 @@ private fun ProjectConfirm(project: Project, s: Snapshot, ask: String, onDismiss
 }
 
 private fun archive(ui: Ui, project: Project) = ui.edit {
+    if (project.archivedAt != null) {
+        ui.app.actions.updateProject(project.id) { put("archivedAt", JsonNull) }
+        return@edit ui.say("\"${project.name}\" is back.")
+    }
     ui.app.actions.updateProject(project.id) { put("archivedAt", JsonPrimitive(System.currentTimeMillis())) }
     ui.say("\"${project.name}\" archived. Find it under Projects.")
 }
@@ -1374,7 +1378,7 @@ fun ProjectActions(project: Project, s: Snapshot) {
             fun item(text: String, icon: ImageVector, danger: Boolean = false, onClick: () -> Unit) =
                 MenuItem(text, icon, danger) { menu = false; onClick() }
 
-            item("Add section", Icons.Outlined.Add) { ui.sheet = Sheet.EditSection(project.id, null) }
+            if (project.archivedAt == null) item("Add section", Icons.Outlined.Add) { ui.sheet = Sheet.EditSection(project.id, null) }
             // For the inbox the sheet offers only the AI assistants' access.
             item(if (project.isInbox) "AI assistants…" else "Edit project", Icons.Outlined.Edit) { ui.sheet = Sheet.EditProject(project.id) }
             if (!project.isInbox) {
@@ -1390,7 +1394,7 @@ fun ProjectActions(project: Project, s: Snapshot) {
             item("Activity", Icons.Outlined.History) { ui.go(zone.ave.todont.ui.main.Screen.Activity(project.id)) }
             if (!project.isInbox) {
                 MenuDivider()
-                item("Archive", Icons.Outlined.Archive) { archive(ui, project) }
+                item(if (project.archivedAt != null) "Unarchive" else "Archive", Icons.Outlined.Archive) { archive(ui, project) }
                 if (owner) item("Delete project", Icons.Outlined.Delete, danger = true) { ask = "delete" }
                 else item("Leave project", Icons.AutoMirrored.Outlined.Logout, danger = true) { ask = "leave" }
             }

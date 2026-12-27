@@ -161,11 +161,11 @@ fun SearchScreen(s: Snapshot, today: String) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     val q = query.trim().lowercase()
-    val projects = remember(s, q) { if (q.isEmpty()) emptyList() else s.projects.filter { it.name.lowercase().contains(q) } }
+    val projects = remember(s, q) { if (q.isEmpty()) emptyList() else (s.projects + s.archivedProjects).filter { it.name.lowercase().contains(q) } }
     val labels = remember(s, q) { if (q.isEmpty()) emptyList() else s.labelNames.filter { it.lowercase().contains(q.removePrefix("@")) } }
     val found = remember(s, q) {
         if (q.isEmpty()) emptyList()
-        else s.liveTasks.filter {
+        else s.allTasks.filter {
             plainText(it.title).lowercase().contains(q) || it.title.lowercase().contains(q) || it.description.lowercase().contains(q) ||
                 it.labels.any { l -> l.lowercase().contains(q.removePrefix("@")) }
         }.sortedWith(compareBy<Task> { it.completedAt != null }.thenBy { it.dueDate ?: "9999" }).take(200)
@@ -179,7 +179,7 @@ fun SearchScreen(s: Snapshot, today: String) {
             if (projects.isNotEmpty()) {
                 item(key = "hp") { GroupHeader("Projects") }
                 items(projects, key = { "p" + it.id }) { p ->
-                    NameRow(p.name, { ui.go(Screen.Project(p.id)) }) {
+                    NameRow(p.name, { ui.go(Screen.Project(p.id)) }, trailing = if (p.archivedAt != null) "Archived" else null) {
                         if (p.isInbox) Icon(Icons.Outlined.Inbox, null, Modifier.size(16.dp), tint = extra.muted) else ColorDot(p.color)
                     }
                 }

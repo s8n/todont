@@ -417,7 +417,7 @@ fun ManageProjectsScreen(s: Snapshot) {
         if (s.archivedProjects.isNotEmpty()) {
             item(key = "arch") { GroupHeader("Archived") }
             items(s.archivedProjects, key = { "a" + it.id }) { p ->
-                Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().clickable { ui.openProject(p.id) }.padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     ColorDot(p.color)
                     Spacer(Modifier.width(14.dp))
                     Text(p.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, color = extra.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)

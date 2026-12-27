@@ -230,7 +230,7 @@ fun TaskMenu(task: Task, s: Snapshot, expanded: Boolean, onDismiss: () -> Unit) 
         item("Move to…", Icons.AutoMirrored.Outlined.DriveFileMove) { ui.sheet = Sheet.PickProject(ids, PickMode.Move) }
         MenuDivider()
         // Subtasks go one level deep.
-        if (task.parentId == null) item("Add subtask", Icons.Outlined.SubdirectoryArrowRight) { ui.sheet = Sheet.QuickAdd(task.projectId, task.sectionId, task.id) }
+        if (task.parentId == null && s.project(task.projectId)?.archivedAt == null) item("Add subtask", Icons.Outlined.SubdirectoryArrowRight) { ui.sheet = Sheet.QuickAdd(task.projectId, task.sectionId, task.id) }
         item("Set date…", Icons.Outlined.CalendarToday) { ui.sheet = Sheet.Date(ids) }
         item("Set priority…", Icons.Outlined.Flag) { ui.sheet = Sheet.Priority(ids) }
         val context = LocalContext.current
