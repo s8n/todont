@@ -5,6 +5,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import zone.ave.todont.ui.common.EdgeScroll
 import zone.ave.todont.ui.common.LocalReadOnly
 import zone.ave.todont.ui.common.itemMotion
+import zone.ave.todont.ui.common.selectAction
 import zone.ave.todont.ui.theme.LocalMotion
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -876,7 +877,7 @@ private fun BoardCard(task: Task, s: Snapshot, today: String, modifier: Modifier
             .background(if (lifted) extra.raised else MaterialTheme.colorScheme.surfaceContainer)
             .background(if (selected) extra.accent.copy(alpha = 0.14f) else androidx.compose.ui.graphics.Color.Transparent)
             .then(
-                if (dragModifier != null && !ui.selecting) Modifier.clickable { ui.openTask = task.id }.then(dragModifier)
+                if (dragModifier != null && !ui.selecting) Modifier.clickable { ui.openTask = task.id }.then(dragModifier).selectAction { ui.toggleSelect(task.id) }
                 else Modifier.combinedClickable(
                     onClick = { if (ui.selecting) ui.toggleSelect(task.id) else ui.openTask = task.id },
                     onLongClick = { ui.toggleSelect(task.id) },

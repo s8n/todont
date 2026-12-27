@@ -58,6 +58,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
@@ -273,7 +275,7 @@ fun TaskRow(
     val press = if (ui.selecting) {
         Modifier.clickable { ui.toggleSelect(task.id) }
     } else if (dragModifier != null) {
-        Modifier.clickable { ui.openTask = task.id }.then(dragModifier)
+        Modifier.clickable { ui.openTask = task.id }.then(dragModifier).selectAction { ui.toggleSelect(task.id) }
     } else {
         Modifier.combinedClickable(onClick = { ui.openTask = task.id }, onLongClick = { ui.toggleSelect(task.id) }, onLongClickLabel = "Select")
     }
@@ -317,6 +319,9 @@ fun TaskRow(
         }
     }
 }
+
+/** Offers "Select" to TalkBack and other accessibility services, for rows where a hold also starts a drag. */
+fun Modifier.selectAction(select: () -> Unit): Modifier = semantics { onLongClick("Select") { select(); true } }
 
 @Composable
 fun GroupHeader(title: String, modifier: Modifier = Modifier, count: Int? = null, inset: Dp = 16.dp, action: (@Composable () -> Unit)? = null) {
