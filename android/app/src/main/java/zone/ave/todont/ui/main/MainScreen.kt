@@ -458,17 +458,20 @@ private fun SelectionBar(s: Snapshot) {
     val ui = LocalUi.current
     val ids = ui.selection
     var more by remember { mutableStateOf(false) }
+    // Where a section hides its checkboxes, completing isn't the usual thing to do with a task: it moves into the menu.
+    val completeInMenu = ids.all { id -> s.task(id)?.let(s::hidesCheck) == true }
     TopAppBar(
         title = { Text("${ids.size}") },
         navigationIcon = { IconButton({ ui.selection = emptySet() }) { Icon(Icons.Outlined.Close, "Stop selecting") } },
         actions = {
-            IconButton({ ui.complete(ids) }) { Icon(Icons.Outlined.Check, "Complete") }
+            if (!completeInMenu) IconButton({ ui.complete(ids) }) { Icon(Icons.Outlined.Check, "Complete") }
             IconButton({ ui.sheet = Sheet.Date(ids) }) { Icon(Icons.Outlined.CalendarToday, "Set date") }
             IconButton({ ui.sheet = Sheet.PickProject(ids, PickMode.Duplicate) }) { Icon(Icons.Outlined.CopyAll, "Duplicate to…") }
             IconButton({ ui.sheet = Sheet.PickProject(ids, PickMode.Move) }) { Icon(Icons.AutoMirrored.Outlined.DriveFileMove, "Move to…") }
             Box {
                 IconButton({ more = true }) { Icon(Icons.Outlined.MoreVert, "More actions") }
                 AppMenu(more, { more = false }) {
+                    if (completeInMenu) MenuItem("Complete", Icons.Outlined.Check) { more = false; ui.complete(ids) }
                     MenuItem("Duplicate", Icons.Outlined.ContentCopy) { more = false; ui.duplicateInPlace(ids) }
                     if (ids.any { s.children[it].orEmpty().isNotEmpty() }) {
                         MenuItem("Copy subtasks to…", Icons.Outlined.PlaylistAdd) { more = false; ui.sheet = Sheet.PickProject(ids, PickMode.CopySubtasks) }
