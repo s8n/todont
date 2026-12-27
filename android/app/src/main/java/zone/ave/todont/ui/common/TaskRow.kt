@@ -275,7 +275,7 @@ fun TaskRow(
     val press = if (ui.selecting) {
         Modifier.clickable { ui.toggleSelect(task.id) }
     } else if (dragModifier != null) {
-        Modifier.clickable { ui.openTask = task.id }.then(dragModifier).selectAction { ui.toggleSelect(task.id) }
+        Modifier.clickable { ui.openTask = task.id }.then(dragModifier)
     } else {
         Modifier.combinedClickable(onClick = { ui.openTask = task.id }, onLongClick = { ui.toggleSelect(task.id) }, onLongClickLabel = "Select")
     }

@@ -1,5 +1,29 @@
 package zone.ave.todont.ui.task
 
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.toSize
+import androidx.compose.ui.zIndex
+import zone.ave.todont.ui.common.EdgeScroll
+import zone.ave.todont.ui.common.ROW_MARGIN
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -130,7 +154,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.put
-import sh.calvin.reorderable.ReorderableColumn
 
 /**
  * Text that reads as rendered markdown (links tappable) until it is tapped,
@@ -353,6 +376,129 @@ private fun Subtree(
     }
 }
 
+/** A subtask being held: `grab` is how far below the row's top the finger took it. */
+private class HeldRow(val id: String, val pointer: PointerId, start: Offset, val grab: Float) {
+    /** In root coordinates, which stay put while the sheet scrolls. */
+    var finger by mutableStateOf(start)
+    val start = start
+    var travelled by mutableStateOf(false)
+}
+
+/**
+ * A task's subtasks; hold one and drag it to reorder. As in the project's
+ * list the others stay where they are and a line shows where it lands. The
+ * sheet scrolls while it is held near the top or bottom of `view`.
+ * `onMove` gets the subtask and its new index among the others.
+ */
+@Composable
+private fun SubtaskList(kids: List<Task>, s: Snapshot, today: String, scroll: ScrollState, view: State<Rect>, onMove: (id: String, at: Int) -> Unit) {
+    val density = LocalDensity.current
+    val haptics = LocalHapticFeedback.current
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    // Each row's top and bottom in this list.
+    val rows = remember { mutableStateMapOf<String, ClosedFloatingPointRange<Float>>() }
+    var held by remember { mutableStateOf<HeldRow?>(null) }
+    val down = remember { mutableMapOf<PointerId, Offset>() }
+    val h = held
+    val others = kids.filter { it.id != h?.id }
+    val from = kids.indexOfFirst { it.id == h?.id }
+    // The gap the finger is closest to, as an index among the others; null where it would stay put.
+    val at = if (h == null || !h.travelled || from < 0) null else {
+        val y = h.finger.y - origin.y
+        others.count { k -> rows[k.id]?.let { (it.start + it.endInclusive) / 2 < y } == true }.takeIf { it != from }
+    }
+    LaunchedEffect(at) { if (at != null) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+    val latestAt by rememberUpdatedState(at)
+    val latestMove by rememberUpdatedState(onMove)
+
+    LaunchedEffect(h?.travelled == true) {
+        if (held?.travelled != true) return@LaunchedEffect
+        val edges = EdgeScroll(density)
+        while (true) {
+            val now = withFrameNanos { it }
+            val y = (held ?: break).finger.y - view.value.top
+            val by = edges.step(now, y, y, view.value.height)
+            if (by != 0f) scroll.scrollBy(by)
+        }
+    }
+
+    Box(
+        Modifier.onGloballyPositioned { origin = it.positionInRoot() }
+            // Follows the finger that holds a row before the sheet can take its movement for scrolling or closing.
+            .pointerInput(Unit) {
+                val slop = 8.dp.toPx()
+                awaitPointerEventScope {
+                    while (true) {
+                        val e = awaitPointerEvent(PointerEventPass.Initial)
+                        for (c in e.changes) if (c.pressed) down[c.id] = c.position + origin else down.remove(c.id)
+                        val d = held ?: continue
+                        val c = e.changes.firstOrNull { it.id == d.pointer }
+                        if (c == null) { held = null; continue }
+                        if (!c.pressed) {
+                            val to = latestAt
+                            held = null
+                            // Already consumed, the release is the system taking the touch away: nothing was dropped.
+                            if (d.travelled && !c.isConsumed && to != null) latestMove(d.id, to)
+                            if (d.travelled) c.consume()
+                            continue
+                        }
+                        d.finger = c.position + origin
+                        if (!d.travelled && (d.finger - d.start).getDistance() > slop) d.travelled = true
+                        if (d.travelled) e.changes.forEach { it.consume() }
+                    }
+                }
+            },
+    ) {
+        Column {
+            kids.forEachIndexed { i, kid ->
+                key(kid.id) {
+                    val mine = h?.id == kid.id
+                    DisposableEffect(kid.id) { onDispose { rows.remove(kid.id) } }
+                    Box(
+                        Modifier.zIndex(if (mine) 1f else 0f)
+                            .onGloballyPositioned { val y = it.positionInParent().y; rows[kid.id] = y..(y + it.size.height) }
+                            .graphicsLayer {
+                                val row = rows[kid.id]
+                                if (mine && h != null && h.travelled && row != null) translationY = h.finger.y - origin.y - h.grab - row.start
+                            },
+                    ) {
+                        Subtree(
+                            kid, s, today, depth = 0, first = i == 0, last = i == kids.lastIndex,
+                            lifted = mine,
+                            dragModifier = Modifier.pointerInput(kid.id) {
+                                detectDragGesturesAfterLongPress(
+                                    onDragStart = {
+                                        // The finger on this row, should another one rest on the screen.
+                                        val row = rows[kid.id]
+                                        val p = down.entries.firstOrNull { (_, p) -> row != null && p.y - origin.y in row }
+                                        if (held == null && row != null && p != null) {
+                                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            held = HeldRow(kid.id, p.key, p.value, p.value.y - origin.y - row.start)
+                                        }
+                                    },
+                                    onDrag = { change, _ -> change.consume() },
+                                )
+                            },
+                        )
+                    }
+                }
+            }
+        }
+        if (at != null) {
+            val y = rows[others.getOrNull(at)?.id]?.start ?: rows[others.lastOrNull()?.id]?.endInclusive
+            val accent = extra.accent
+            if (y != null) Box(
+                Modifier.matchParentSize().zIndex(2f).drawBehind {
+                    val dot = 4.dp.toPx()
+                    val left = ROW_MARGIN.toPx() + 14.dp.toPx()
+                    drawCircle(accent, dot, Offset(left + dot, y))
+                    drawLine(accent, Offset(left + dot, y), Offset(size.width - ROW_MARGIN.toPx(), y), strokeWidth = 2.5.dp.toPx(), cap = StrokeCap.Round)
+                },
+            )
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun TaskDetailSheet(taskId: String, s: Snapshot, today: String) {
@@ -390,7 +536,13 @@ fun TaskDetailSheet(taskId: String, s: Snapshot, today: String) {
 
     // The page color behind, so the grouped cards stand out from it as they do in Browse.
     ModalBottomSheet({ ui.openTask = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = MaterialTheme.colorScheme.background) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().imePadding().padding(bottom = 24.dp)) {
+        val scroll = rememberScrollState()
+        // The part of the sheet that shows, in root coordinates.
+        val view = remember { mutableStateOf(Rect.Zero) }
+        Column(
+            Modifier.fillMaxWidth().onGloballyPositioned { view.value = Rect(it.positionInRoot(), it.size.toSize()) }
+                .verticalScroll(scroll).navigationBarsPadding().imePadding().padding(bottom = 24.dp),
+        ) {
             // Where it lives; tapping it moves the task.
             Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Row(
@@ -523,25 +675,9 @@ fun TaskDetailSheet(taskId: String, s: Snapshot, today: String) {
                     Icon(if (task.collapsed) Icons.Outlined.ExpandMore else Icons.Outlined.ExpandLess, if (task.collapsed) "Show subtasks" else "Hide subtasks", tint = extra.muted)
                 }
             }
-            if (!task.collapsed) ReorderableColumn(
-                list = kids,
-                onSettle = { from, to ->
-                    if (from != to) {
-                        val moved = kids[from]
-                        val rest = kids.toMutableList().apply { removeAt(from) }
-                        ui.edit { actions.place(moved.id, placeOrders(rest.map { it.id to it.sortOrder }, moved.id, to)) }
-                    }
-                },
-            ) { i, kid, dragging ->
-                key(kid.id) {
-                    ReorderableItem {
-                        Subtree(
-                            kid, s, today, depth = 0, first = i == 0, last = i == kids.lastIndex,
-                            lifted = dragging,
-                            dragModifier = Modifier.longPressDraggableHandle(),
-                        )
-                    }
-                }
+            if (!task.collapsed) SubtaskList(kids, s, today, scroll, view) { id, at ->
+                val others = kids.filter { it.id != id }.map { it.id to it.sortOrder }
+                ui.edit { actions.place(id, placeOrders(others, id, at)) }
             }
             // The + sits where the subtasks' checkboxes are centered (36dp in), and the text starts where their titles do (56dp).
             if (task.parentId == null) Row(Modifier.fillMaxWidth().padding(start = 27.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {

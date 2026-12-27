@@ -557,7 +557,7 @@ private fun ProjectBody(projectId: String, s: Snapshot, today: String) {
                             hideCheck = s.hidesCheck(line.task),
                             // A completed task always sinks below the open ones, so moving it would show no change:
                             // holding it only selects it, as a long press on any task does.
-                            dragModifier = Modifier.pointerInput(line.key, ui.selecting, readOnly, done) {
+                            dragModifier = Modifier.selectAction { ui.toggleSelect(line.task.id) }.pointerInput(line.key, ui.selecting, readOnly, done) {
                                 if (ui.selecting || readOnly) return@pointerInput
                                 detectDragGesturesAfterLongPress(
                                     onDragStart = {
