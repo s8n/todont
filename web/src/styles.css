@@ -407,7 +407,7 @@ button.check:hover svg { opacity: 0.8; }
 
 /* ---- editor ------------------------------------------------------------------- */
 
-.editor { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); margin: 6px 0; display: grid; }
+.editor { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); margin: 6px 0; display: grid; grid-template-columns: minmax(0, 1fr); }
 .editor:focus-within { border-color: var(--muted); }
 .editor-title { position: relative; }
 .editor-title input, .editor-mirror {
@@ -421,6 +421,8 @@ button.check:hover svg { opacity: 0.8; }
 .editor-desc { border: 0 !important; background: none !important; outline: none !important; padding: 4px 14px 12px; font-size: 14px; line-height: 1.5; resize: none; min-height: 0; overflow: hidden; }
 .editor-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 12px 12px; }
 .editor-foot { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--line-soft); }
+.editor-foot .chip { min-width: 0; flex: 0 1 auto; white-space: nowrap; overflow: hidden; }
+.editor-foot .btn, .editor-foot .chip svg { flex: none; }
 .chip {
   display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 7px; border: 1px solid var(--line);
   font-size: 13.5px; color: var(--muted); max-width: 100%;
