@@ -4,7 +4,7 @@
 import { useMemo, useState } from 'react';
 import { Archive, CalendarDays, CalendarRange, Filter as FilterIcon, Hash, LayoutGrid, MoreHorizontal, Pencil, Plus, Search, Star, StarOff, Tag, Trash2 } from 'lucide-react';
 import { addDays, bySortOrder, filterError, formatDue, parseFilter, plainText, weekday, type Filter, type Label, type Task } from '@todont/shared';
-import { useData } from '../session';
+import { data, useData } from '../session';
 import { deleteFilter, deleteLabel, saveFilter, saveLabel, updateProject, updateTasks } from '../actions';
 import { navigate, onLinkClick, useLocation } from '../router';
 import { AddTask, TaskList, type ListOptions } from './tasks';
@@ -220,6 +220,14 @@ function labelMenu(l: Label): MenuItem[] {
   ];
 }
 
+/** A label that is only on tasks so far gets its row when it is edited. */
+function looseLabelMenu(name: string): MenuItem[] {
+  return [
+    { label: 'Edit', icon: <Pencil size={16} />, onSelect: () => { const id = saveLabel(null, { name }); openLabelForm(data().labels().find((l) => l.id === id)); } },
+    { label: 'Add to favorites', icon: <Star size={16} />, onSelect: () => saveLabel(null, { name, favorite: true }) },
+  ];
+}
+
 export function FiltersLabelsView() {
   const d = useData();
   const filters = d.filters();
@@ -276,8 +284,8 @@ export function FiltersLabelsView() {
                 <Tag size={16} className="c-charcoal" />
                 <span>{n}</span>
                 <span className="count">{counts.get(n) ?? ''}</span>
-                <span className="muted">only on tasks so far</span>
               </a>
+              <button className="icon-btn" aria-label={`Actions for ${n}`} onClick={(e) => openMenu(e.currentTarget, looseLabelMenu(n), 'end')}><MoreHorizontal size={16} /></button>
             </li>
           ))}
         </ul>
@@ -338,7 +346,7 @@ export function LabelView({ name }: { name: string }) {
           <Tag size={24} {...tint(d.labelColor(name), 'page-icon')} />
           <h1>{name}</h1>
           <span className="grow" />
-          {label && <button className="icon-btn" aria-label="Label actions" onClick={(e) => openMenu(e.currentTarget, labelMenu(label), 'end')}><MoreHorizontal size={18} /></button>}
+          {(label || tasks.length > 0) && <button className="icon-btn" aria-label="Label actions" onClick={(e) => openMenu(e.currentTarget, label ? labelMenu(label) : looseLabelMenu(name), 'end')}><MoreHorizontal size={18} /></button>}
         </div>
       </header>
       <TaskList tasks={tasks} opts={CROSS} containerId="label" />

@@ -57,17 +57,19 @@ export function addTask(input: NewTask, reminders: QuickAddResult['reminders'] =
   if (fields.sortOrder === undefined) fields.sortOrder = endOf(place);
   const ops: Op[] = [put('tasks', id, fields)];
   for (const r of reminders) ops.push(put('reminders', newId(), { taskId: id, ...r }));
-  // Labels typed for the first time get a row so they can be colored later.
-  const known = new Set(data().labels().map((l) => l.name));
-  for (const name of input.labels ?? []) {
-    if (!known.has(name)) ops.push(put('labels', newId(), { name, sortOrder: orderAfter(data().labels()) }));
-  }
-  mutate(ops);
+  mutate([...ops, ...newLabels(input.labels)]);
   return id;
 }
 
+/** Labels used for the first time get a row, so they can be colored later. */
+function newLabels(names: string[] = []): Op[] {
+  const rows = data().labels();
+  const order = orderAfter(rows);
+  return names.filter((n) => !rows.some((l) => l.name === n)).map((name, i) => put('labels', newId(), { name, sortOrder: order + i }));
+}
+
 export function updateTask(id: string, fields: Partial<Task>): void {
-  mutate([put('tasks', id, fields)]);
+  mutate([put('tasks', id, fields), ...newLabels(fields.labels)]);
 }
 
 /** Ops that put these fields of these tasks back to what they are now. */
