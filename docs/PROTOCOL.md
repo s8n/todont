@@ -140,8 +140,8 @@ Conventions:
   most four; missing means those three, and clients pass over projects they
   cannot show) and `notify`,
   a map from event name (`NOTIFY_EVENTS`) to false for the kinds of
-  notification the user has switched off. The merge is one level deep: send
-  `notify` as the whole map, since a put replaces it.
+  notification the user has switched off. The merge is one level deep, except
+  that `notify` is merged event by event, so send only the switches that changed.
 - Titles, descriptions and comments are markdown. Only inline markup matters
   in titles (links, bold, italic, code).
 

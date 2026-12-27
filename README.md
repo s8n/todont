@@ -10,7 +10,7 @@ ingredients get onto a shopping list.
 
 ## What it does
 
-- Projects, sections, nested subtasks, priorities, labels, due dates with
+- Projects, sections, subtasks, priorities, labels, due dates with
   optional times, recurring dates, deadlines, durations, reminders.
 - List, board and calendar layouts per project; Today, Upcoming, saved filters.
 - Quick Add in plain language: `milk tomorrow 5pm #shopping list p2 @errand`.

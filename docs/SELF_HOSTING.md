@@ -189,7 +189,7 @@ Mail to `add+<token>@your-domain` becomes a task in that user's Inbox.
 ## Reminders and push
 
 Reminders are sent as standard Web Push messages. Browsers receive them after
-"Turn on reminders here" in Settings, Notifications. The Android app registers
+"Turn on notifications in this browser" in Settings, Notifications. The Android app registers
 through UnifiedPush if a distributor such as ntfy is installed, and otherwise
 schedules reminders on the phone itself. Each message goes to the push service of the browser
 or distributor you chose, and to no other third party. The server's push keys are generated on first use and stored in the

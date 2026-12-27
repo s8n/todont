@@ -17,7 +17,7 @@ implemented unless marked otherwise; the tiers are priorities.
 - Inbox: a per-user project that new tasks land in by default.
 - Sections: collapsible, with counts and a per-section menu. Tasks can also sit
   above any section.
-- Subtasks: nested, collapsible, with a progress count (for example 0/7) and
+- Subtasks: one level deep, collapsible, with a progress count (for example 0/7) and
   their own descriptions.
 - Task fields: title, markdown description, priority p1–p4, labels, due date
   with optional time.
@@ -30,7 +30,7 @@ The project was started for this. It is available on every client and in the
 MCP server.
 
 - "Duplicate to…": pick a project and optionally a section; the task is
-  deep-copied there with all nested subtasks, descriptions, labels and
+  deep-copied there with all its subtasks, descriptions, labels and
   priorities.
 - "Duplicate" in place and "Move to…" are separate actions.
 - Works offline: the client creates the copies locally with their own IDs and
@@ -115,7 +115,8 @@ Natural-language entry in one line:
 - Per account: an accent color, an account picture, a black theme for
   OLED screens, and the phone bottom bar's tabs (any of Inbox, Today and
   Upcoming, and projects; Browse always stays).
-- Activity log and completed archive; undo for complete and delete.
+- Activity log. Undo for completing a task; deleting asks first, and a deleted
+  task can be restored from the activity log (web only).
 - Deadlines (separate from the "do" date) and durations.
 - Automatic backups: scheduled snapshots to R2.
 - Android: home-screen widget, quick-add tile, share-to-app, notification
@@ -125,13 +126,13 @@ Natural-language entry in one line:
 
 ## Tier 3
 
-- Calendar layout with drag-to-reschedule (web only; the Android app shows a
-  calendar project as a list).
+- Calendar layout: a month view on both; dragging a task to another day is web
+  only.
 - Calendar feed (ICS).
-- Project templates and duplicate project.
+- Duplicate project.
 - Email-to-task through Cloudflare Email Routing.
 - Webhooks and a documented REST API with personal tokens.
-- Reporting: completed per day and week.
+- Reporting: completed per day and week (web only).
 
 ## MCP server
 

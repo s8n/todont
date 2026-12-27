@@ -214,10 +214,10 @@ on the button's own place, or outside the list, does nothing. The decision is
 
 ## Local database
 
-Room, version 2. Version 1 to 2 is a real migration (`MIGRATION_1_2` in
-`data/Database.kt`): it keeps the rows and the outbox, and resets the pull
-position so the next sync fetches every row again with the fields the old
-build did not store. A destructive fallback remains only for a version no
+Room, version 5. Each version has a real migration (`MIGRATION_1_2` and so on
+in `data/Database.kt`) that keeps the outbox. Where a version adds fields, it
+also resets the pull position, so the next sync fetches every row again with
+the fields the old build did not store. A destructive fallback remains only for a version no
 migration knows about, such as a downgrade.
 
 ## Code layout

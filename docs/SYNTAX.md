@@ -23,9 +23,9 @@ chip to keep the text as part of the title.
 | `for 45 min` | Duration |
 | `+sam` | Assign to a member of a shared project |
 
-Short words that are also ordinary words (`sun`, `sat`, `mon`, `tom`) only
-count as dates at the end of the text or before a time, so "sun cream" stays
-"sun cream". Dates are written day first: `24.12.` is 24 December. Fractions
+Short words that are also ordinary words (`sun`, `sat`, `mon`) only count as
+dates at the end of the text or before a time, so "sun cream" stays "sun
+cream". `tom` only means tomorrow before a time, since it is also a name. Dates are written day first: `24.12.` is 24 December. Fractions
 such as `1/2` are never dates.
 
 Pasting several lines into the task name adds one task per line.
