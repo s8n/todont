@@ -1,5 +1,6 @@
 package zone.ave.todont.ui.task
 
+import zone.ave.todont.logic.formatMoment
 import zone.ave.todont.ui.common.MarkdownText
 import zone.ave.todont.data.recurrenceJson
 import zone.ave.todont.logic.NamedRef
@@ -777,6 +778,10 @@ fun TaskDetailSheet(taskId: String, s: Snapshot, today: String) {
                     Icon(Icons.AutoMirrored.Outlined.Send, "Send comment", tint = extra.accentText)
                 }
             }
+            if (task.createdAt > 0) Text(
+                "Added ${formatMoment(task.createdAt)}", Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp),
+                style = MaterialTheme.typography.bodySmall, color = extra.muted,
+            )
         }
     }
 

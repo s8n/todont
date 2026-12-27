@@ -127,3 +127,10 @@ fun formatDue(date: DateStr, today: DateStr, time: String? = null): String {
     }
     return if (!time.isNullOrEmpty()) "$s $time" else s
 }
+
+/** An instant with its year and time, on this device's clock: "27 Dec 2026, 14:03". */
+fun formatMoment(at: Long, timezone: String? = null): String {
+    val p = localParts(timezone, at)
+    val (y, m, d) = parts(p.date)
+    return "$d ${monthShort(m)} $y, ${p.time}"
+}
