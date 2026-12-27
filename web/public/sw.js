@@ -145,7 +145,9 @@ self.addEventListener('push', (event) => {
       body: msg.body || '',
       icon: '/icon.svg',
       badge: '/icon.svg',
-      tag: msg.taskId || msg.type || 'todont',
+      // The same news about the same thing replaces itself; a comment doesn't replace a reminder.
+      tag: [msg.type || 'todont', msg.event, msg.taskId || msg.projectId].filter(Boolean).join(':'),
+      renotify: true,
       data: msg,
     }),
   );
@@ -154,7 +156,7 @@ self.addEventListener('push', (event) => {
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const d = event.notification.data || {};
-  const target = d.taskId && d.projectId ? `/project/${d.projectId}?task=${d.taskId}` : '/today';
+  const target = d.taskId && d.projectId ? `/project/${d.projectId}?task=${d.taskId}` : d.projectId ? `/project/${d.projectId}` : '/today';
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
       for (const c of list) {

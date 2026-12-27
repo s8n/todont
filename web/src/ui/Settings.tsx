@@ -1,3 +1,4 @@
+import { currentPush, dropPush, registerPush } from '../push';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDownUp, Bell, Copy, Settings as SettingsIcon, Keyboard, KeyRound, Plug, Server, SlidersHorizontal, Smartphone, Trash2, UserRound, Users } from 'lucide-react';
 import { ACCENTS, DEFAULT_TABS, MAX_TABS, NOTIFY_EVENTS, toggleTab } from '@todont/shared';
@@ -302,10 +303,6 @@ function urlKey(b64: string): Uint8Array {
   const s = atob(b64.replace(/-/g, '+').replace(/_/g, '/'));
   return Uint8Array.from(s, (c) => c.charCodeAt(0));
 }
-function b64url(buf: ArrayBuffer | null): string {
-  if (!buf) return '';
-  return btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
 
 function Notifications() {
   const d = useData();
@@ -315,8 +312,10 @@ function Notifications() {
   const refresh = async () => {
     if (!supported) return;
     if (Notification.permission === 'denied') return setState('blocked');
-    const reg = await navigator.serviceWorker.getRegistration();
-    setState((await reg?.pushManager.getSubscription()) ? 'on' : 'off');
+    const sub = await currentPush();
+    setState(sub ? 'on' : 'off');
+    // Subscribed here is only "on" if the server knows this sign-in's subscription.
+    if (sub) await registerPush(sub).catch(() => {});
   };
   useEffect(() => void refresh(), []);
   const enable = async () => {
@@ -326,7 +325,7 @@ function Notifications() {
       const reg = await navigator.serviceWorker.ready;
       const { publicKey } = await get('/api/push/key');
       const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlKey(publicKey) as BufferSource });
-      await post('/api/push', { kind: 'webpush', endpoint: sub.endpoint, p256dh: b64url(sub.getKey('p256dh')), auth: b64url(sub.getKey('auth')) });
+      await registerPush(sub);
       toast('Notifications are on in this browser');
     } catch (e) {
       toast((e as Error).message, { kind: 'error' });
@@ -336,12 +335,7 @@ function Notifications() {
   };
   const disable = async () => {
     setBusy(true);
-    const reg = await navigator.serviceWorker.getRegistration();
-    const sub = await reg?.pushManager.getSubscription();
-    if (sub) {
-      await attempt(() => api('DELETE', '/api/push', { endpoint: sub.endpoint }));
-      await sub.unsubscribe();
-    }
+    await dropPush();
     setBusy(false);
     void refresh();
   };

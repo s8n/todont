@@ -1,5 +1,6 @@
 // Who is signed in, and the store that goes with them.
 
+import { dropPush, renewPush } from './push';
 import { useSyncExternalStore } from 'react';
 import type { SyncRequest, SyncResponse } from '@todont/shared';
 import { ApiError, get, type InstanceInfo, type Me } from './api';
@@ -202,6 +203,7 @@ async function open(me: Me, instance: InstanceInfo | null): Promise<Store> {
 
 /** Work out who is signed in and bring up their data. Called at start and after login. */
 export async function boot(): Promise<void> {
+  const again = session.phase === 'signed-out';
   let instance: InstanceInfo | null = null;
   let me: Me;
   try {
@@ -232,7 +234,8 @@ export async function boot(): Promise<void> {
     if (session.store) await leave();
     forgetAccount();
     if ('indexedDB' in globalThis) await deleteDatabase(prev.user.id);
-  }
+    await dropPush();
+  } else if (again) void renewPush();
   localStorage.setItem(LAST_USER, JSON.stringify(me));
   const store = session.store?.userId === me.user.id && !session.store.closed ? session.store : await open(me, instance);
   set({ instance });
@@ -247,6 +250,8 @@ export async function unsentChanges(): Promise<number> {
 
 /** Explicit sign-out: end the session and delete this account's local data, unsent changes included. */
 export async function signOut(): Promise<void> {
+  // This browser gets no more notifications for the account, and Settings says so after the next sign-in.
+  await Promise.race([dropPush(), new Promise((r) => setTimeout(r, 3000))]);
   try {
     await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
   } catch {
