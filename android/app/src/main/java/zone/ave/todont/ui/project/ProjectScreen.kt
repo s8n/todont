@@ -974,7 +974,8 @@ private fun BoardView(project: Project, s: Snapshot, today: String, showComplete
             if (dir == 0) { since = 0L; wait = 450_000_000L }
             else if (since == 0L) since = now
             else if (now - since > wait) {
-                rowState.animateScrollToItem((current + dir).coerceIn(0, columns.size - 1))
+                // Outside this effect, which ends with the drag: a card let go meanwhile doesn't leave the board between two columns.
+                scope.launch { rowState.animateScrollToItem((current + dir).coerceIn(0, columns.size - 1)) }.join()
                 since = 0L
                 wait = 1_100_000_000L
                 continue
