@@ -221,9 +221,15 @@ fun MainScreen(app: App, openTaskRequest: String?, openProjectRequest: String?, 
                             Screen.Browse -> IconButton({ ui.go(Screen.Settings) }) { Icon(Icons.Outlined.Settings, "Settings") }
                             is Screen.Project -> s.project(screen.id)?.let { ProjectActions(it, s) }
                             is Screen.FilterView -> IconButton({ ui.sheet = Sheet.EditFilter(screen.id) }) { Icon(Icons.Outlined.Tune, "Edit filter") }
-                            is Screen.LabelView -> s.labels.firstOrNull { it.name == screen.name }?.let { l ->
-                                IconButton({ ui.sheet = Sheet.EditLabel(l.id) }) { Icon(Icons.Outlined.Tune, "Edit label") }
-                            }
+                            is Screen.LabelView -> IconButton({
+                                val l = s.labels.firstOrNull { it.name == screen.name }
+                                if (l != null) ui.sheet = Sheet.EditLabel(l.id)
+                                // Only on tasks so far: it gets its row now.
+                                else ui.edit {
+                                    ui.app.actions.saveLabel(null, screen.name, "charcoal")
+                                    ui.sheet = ui.app.repo.snapshot.labels.firstOrNull { it.name == screen.name }?.let { Sheet.EditLabel(it.id) }
+                                }
+                            }) { Icon(Icons.Outlined.Tune, "Edit label") }
                             else -> {}
                         }
                     },

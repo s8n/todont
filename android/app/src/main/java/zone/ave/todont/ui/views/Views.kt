@@ -1,5 +1,11 @@
 package zone.ave.todont.ui.views
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.draw.shadow
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
+import zone.ave.todont.logic.placeOrders
 import zone.ave.todont.ui.common.itemMotion
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -201,8 +207,8 @@ fun SearchScreen(s: Snapshot, today: String) {
 }
 
 @Composable
-private fun NameRow(name: String, onClick: () -> Unit, trailing: String? = null, starred: Boolean = false, leading: @Composable () -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 50.dp).clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun NameRow(name: String, onClick: () -> Unit, trailing: String? = null, starred: Boolean = false, modifier: Modifier = Modifier, leading: @Composable () -> Unit) {
+    Row(modifier.fillMaxWidth().heightIn(min = 50.dp).clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         leading()
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
@@ -217,7 +223,19 @@ private fun NameRow(name: String, onClick: () -> Unit, trailing: String? = null,
 @Composable
 fun FiltersScreen(s: Snapshot) {
     val ui = LocalUi.current
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
+    var filters by remember(s.filters) { mutableStateOf(s.filters) }
+    var labels by remember(s.labels) { mutableStateOf(s.labels) }
+    val listState = rememberLazyListState()
+    // Hold and drag, as with projects. Each list keeps to itself; labels without a row have no place of their own yet.
+    val reorder = rememberReorderableLazyListState(listState) { from, to ->
+        val a = from.key.toString()
+        val b = to.key.toString()
+        val f = filters.indexOfFirst { "f" + it.id == a } to filters.indexOfFirst { "f" + it.id == b }
+        val l = labels.indexOfFirst { "l" + it.name == a } to labels.indexOfFirst { "l" + it.name == b }
+        if (f.first >= 0 && f.second >= 0) filters = filters.toMutableList().apply { add(f.second, removeAt(f.first)) }
+        if (l.first >= 0 && l.second >= 0) labels = labels.toMutableList().apply { add(l.second, removeAt(l.first)) }
+    }
+    LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 96.dp)) {
         item(key = "hf") {
             GroupHeader("Filters") { IconButton({ ui.sheet = Sheet.EditFilter(null) }) { Icon(Icons.Outlined.Add, "Add filter", tint = extra.muted) } }
         }
@@ -227,8 +245,17 @@ fun FiltersScreen(s: Snapshot) {
                 style = MaterialTheme.typography.bodySmall, color = extra.muted, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
             )
         }
-        items(s.filters, key = { "f" + it.id }) { f ->
-            NameRow(f.name, { ui.go(Screen.FilterView(f.id)) }, trailing = f.query, starred = f.favorite) { ColorDot(f.color) }
+        items(filters, key = { "f" + it.id }) { f ->
+            ReorderableItem(reorder, key = "f" + f.id) { dragging ->
+                val drag = Modifier.longPressDraggableHandle(onDragStopped = {
+                    val i = filters.indexOfFirst { it.id == f.id }
+                    if (i != s.filters.indexOfFirst { it.id == f.id }) {
+                        val others = filters.filter { it.id != f.id }.map { it.id to it.sortOrder }
+                        ui.edit { ui.app.actions.reorderOwned("filters", placeOrders(others, f.id, i)) }
+                    }
+                })
+                NameRow(f.name, { ui.go(Screen.FilterView(f.id)) }, trailing = f.query, starred = f.favorite, modifier = drag.then(lifted(dragging))) { ColorDot(f.color) }
+            }
         }
         item(key = "hl") {
             GroupHeader("Labels") { IconButton({ ui.sheet = Sheet.EditLabel(null) }) { Icon(Icons.Outlined.Add, "Add label", tint = extra.muted) } }
@@ -239,12 +266,30 @@ fun FiltersScreen(s: Snapshot) {
                 style = MaterialTheme.typography.bodySmall, color = extra.muted, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
             )
         }
-        items(s.labelNames, key = { "l$it" }) { name ->
-            val row = s.labels.firstOrNull { it.name == name }
-            val n = s.openTasks.count { name in it.labels }
-            NameRow("@$name", { ui.go(Screen.LabelView(name)) }, trailing = if (n == 1) "1 task" else "$n tasks", starred = row?.favorite == true) { ColorDot(row?.color) }
+        items(labels, key = { "l" + it.name }) { l ->
+            ReorderableItem(reorder, key = "l" + l.name) { dragging ->
+                val drag = Modifier.longPressDraggableHandle(onDragStopped = {
+                    val i = labels.indexOfFirst { it.id == l.id }
+                    if (i != s.labels.indexOfFirst { it.id == l.id }) {
+                        val others = labels.filter { it.id != l.id }.map { it.id to it.sortOrder }
+                        ui.edit { ui.app.actions.reorderOwned("labels", placeOrders(others, l.id, i)) }
+                    }
+                })
+                LabelRow(l.name, l, s, drag.then(lifted(dragging)))
+            }
         }
+        items(s.labelNames.filter { n -> s.labels.none { it.name == n } }, key = { "l$it" }) { LabelRow(it, null, s) }
     }
+}
+
+@Composable
+private fun lifted(dragging: Boolean): Modifier = if (dragging) Modifier.shadow(6.dp).background(extra.raised) else Modifier
+
+@Composable
+private fun LabelRow(name: String, row: Label?, s: Snapshot, modifier: Modifier = Modifier) {
+    val ui = LocalUi.current
+    val n = s.openTasks.count { name in it.labels }
+    NameRow("@$name", { ui.go(Screen.LabelView(name)) }, trailing = if (n == 1) "1 task" else "$n tasks", starred = row?.favorite == true, modifier = modifier) { ColorDot(row?.color) }
 }
 
 /** A saved filter's results. Each comma-separated part of the query is its own section. */

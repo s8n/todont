@@ -211,6 +211,10 @@ class Actions(private val repo: Repository, private val clock: () -> Long = Syst
     suspend fun reorderProjects(orders: Map<String, Double>) =
         repo.submit(orders.map { (id, order) -> put("members", memberId(id, s.userId)) { put("sortOrder", order) } })
 
+    /** New places for labels or filters. */
+    suspend fun reorderOwned(table: String, orders: Map<String, Double>) =
+        repo.submit(orders.map { (id, order) -> put(table, id) { put("sortOrder", order) } })
+
     /** `sortOrder` places the section between two others; without it the section goes last. */
     suspend fun addSection(projectId: String, name: String, sortOrder: Double? = null): String {
         val id = newId()
