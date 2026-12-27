@@ -106,7 +106,7 @@ import zone.ave.todont.data.Task
 import zone.ave.todont.data.labelsJson
 import zone.ave.todont.logic.formatDue
 import zone.ave.todont.logic.localParts
-import zone.ave.todont.logic.orderBetween
+import zone.ave.todont.logic.placeOrders
 import zone.ave.todont.logic.parseDate
 import zone.ave.todont.ui.common.AssigneeDialog
 import zone.ave.todont.ui.common.Avatar
@@ -529,8 +529,7 @@ fun TaskDetailSheet(taskId: String, s: Snapshot, today: String) {
                     if (from != to) {
                         val moved = kids[from]
                         val rest = kids.toMutableList().apply { removeAt(from) }
-                        val order = orderBetween(rest.getOrNull(to - 1)?.sortOrder, rest.getOrNull(to)?.sortOrder)
-                        ui.edit { actions.update(moved.id) { put("sortOrder", order) } }
+                        ui.edit { actions.place(moved.id, placeOrders(rest.map { it.id to it.sortOrder }, moved.id, to)) }
                     }
                 },
             ) { i, kid, dragging ->

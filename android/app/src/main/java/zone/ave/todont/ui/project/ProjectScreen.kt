@@ -120,6 +120,7 @@ import zone.ave.todont.logic.moveTarget
 import zone.ave.todont.logic.dropAllowed
 import zone.ave.todont.logic.maxDropDepth
 import zone.ave.todont.logic.nearestGap
+import zone.ave.todont.logic.placeOrders
 import zone.ave.todont.logic.sectionEnd
 import zone.ave.todont.logic.sectionGaps
 import zone.ave.todont.logic.sectionMove
@@ -148,6 +149,7 @@ import zone.ave.todont.logic.InsertRowKind
 import zone.ave.todont.logic.InsertTarget
 import zone.ave.todont.logic.bySortOrder
 import zone.ave.todont.logic.Sibling
+import zone.ave.todont.logic.dropIndex
 import zone.ave.todont.logic.dropOrder
 import zone.ave.todont.logic.insertOrder
 import zone.ave.todont.logic.insertTarget
@@ -694,12 +696,11 @@ private fun Task.asSibling(lingering: Set<String>) = Sibling(id, sortOrder, comp
 /** Put a dragged task where the guide showed: under a new parent, in a new section, between new neighbors. */
 private fun moved(ui: Ui, s: Snapshot, task: Task, t: InsertTarget.Task, lingering: Set<String>) {
     val siblings = (if (t.parentId != null) s.children[t.parentId].orEmpty() else s.topLevel(task.projectId, t.sectionId)).filter { it.id != task.id }
-    val order = dropOrder(t, siblings.map { it.asSibling(lingering) })
+    val orders = placeOrders(siblings.map { it.id to it.sortOrder }, task.id, dropIndex(t, siblings.map { it.asSibling(lingering) }))
     ui.act(if (task.parentId == null && t.parentId != null) "Made a subtask" else "Task moved") {
-        ui.app.actions.update(task.id) {
+        ui.app.actions.place(task.id, orders) {
             if (t.parentId != task.parentId) put("parentId", t.parentId)
             if (t.sectionId != task.sectionId) put("sectionId", t.sectionId)
-            put("sortOrder", order)
         }
     }
 }

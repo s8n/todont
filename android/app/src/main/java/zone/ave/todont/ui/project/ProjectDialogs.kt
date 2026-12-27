@@ -61,7 +61,7 @@ import zone.ave.todont.data.Section
 import zone.ave.todont.data.Snapshot
 import zone.ave.todont.logic.formatDue
 import zone.ave.todont.logic.localParts
-import zone.ave.todont.logic.orderBetween
+import zone.ave.todont.logic.placeOrders
 import zone.ave.todont.sync.ActivityEntry
 import zone.ave.todont.ui.common.AccentButton
 import zone.ave.todont.ui.common.Avatar
@@ -344,10 +344,9 @@ fun ManageProjectsScreen(s: Snapshot) {
                         .clickable { ui.openProject(p.id) }
                         .longPressDraggableHandle(onDragStopped = {
                             val i = list.indexOfFirst { it.id == p.id }
-                            val before = list.getOrNull(i - 1)?.let { s.myMembers[it.id]?.sortOrder }
-                            val after = list.getOrNull(i + 1)?.let { s.myMembers[it.id]?.sortOrder }
                             if (base.indexOfFirst { it.id == p.id } != i) {
-                                ui.edit { ui.app.actions.updateMembership(p.id) { put("sortOrder", orderBetween(before, after)) } }
+                                val others = list.filter { it.id != p.id }.map { it.id to (s.myMembers[it.id]?.sortOrder ?: 0.0) }
+                                ui.edit { ui.app.actions.reorderProjects(placeOrders(others, p.id, i)) }
                             }
                         })
                         .padding(horizontal = 20.dp, vertical = 14.dp),

@@ -83,6 +83,10 @@ class Actions(private val repo: Repository, private val clock: () -> Long = Syst
 
     suspend fun update(id: String, build: JsonObjectBuilder.() -> Unit): Submitted = repo.submit(listOf(put("tasks", id, build)))
 
+    /** Move a task to where `orders` (see placeOrders) puts it; `build` says what else about it changes. */
+    suspend fun place(id: String, orders: Map<String, Double>, build: JsonObjectBuilder.() -> Unit = {}): Submitted =
+        repo.submit(orders.map { (row, order) -> put("tasks", row) { if (row == id) build(); put("sortOrder", order) } })
+
     suspend fun updateAll(ids: Collection<String>, build: JsonObjectBuilder.() -> Unit): Submitted =
         repo.submit(ids.filter { s.task(it) != null }.map { put("tasks", it, build) })
 
@@ -188,6 +192,10 @@ class Actions(private val repo: Repository, private val clock: () -> Long = Syst
     /** This user's own view of a project: favorite, position in the sidebar, the two notification switches. */
     suspend fun updateMembership(projectId: String, build: JsonObjectBuilder.() -> Unit) =
         repo.submit(listOf(put("members", memberId(projectId, s.userId), build)))
+
+    /** Projects' new places in this user's menu. */
+    suspend fun reorderProjects(orders: Map<String, Double>) =
+        repo.submit(orders.map { (id, order) -> put("members", memberId(id, s.userId)) { put("sortOrder", order) } })
 
     /** `sortOrder` places the section between two others; without it the section goes last. */
     suspend fun addSection(projectId: String, name: String, sortOrder: Double? = null): String {

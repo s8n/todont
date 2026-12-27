@@ -48,10 +48,5 @@ fun sectionMove(sections: List<Pair<String, Double>>, movedId: String, gap: Int)
     val others = sections.filterIndexed { i, _ -> i != from }
     val at = gap.coerceIn(0, others.size)
     if (at == from) return emptyMap()
-    val above = others.getOrNull(at - 1)?.second
-    val below = others.getOrNull(at)?.second
-    if (above == null || below == null || above < below) return mapOf(movedId to orderBetween(above, below))
-    // The neighbors share a sortOrder (the list falls back on creation time there), so nothing fits between: number them all afresh.
-    val order = others.toMutableList().apply { add(at, sections[from]) }
-    return order.mapIndexedNotNull { i, (id, old) -> (i + 1.0).takeIf { it != old }?.let { id to it } }.toMap()
+    return placeOrders(others, movedId, at).filterNot { it.key == movedId && it.value == sections[from].second }
 }

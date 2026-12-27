@@ -127,3 +127,20 @@ fun orderBetween(before: Double?, after: Double?): Double {
     if (after == null) return before + 1
     return (before + after) / 2
 }
+
+/**
+ * The new sortOrders, by id, when `movedId` goes to index `at` among `others`
+ * (its siblings without it, as (id, sortOrder) in the order shown). Usually
+ * just its own. Where the neighbors share a sortOrder, as after two devices
+ * added a row while offline, nothing fits between them, so all are numbered
+ * afresh. The web app does the same.
+ */
+fun placeOrders(others: List<Pair<String, Double>>, movedId: String, at: Int): Map<String, Double> {
+    val before = others.getOrNull(at - 1)?.second
+    val after = others.getOrNull(at)?.second
+    val order = orderBetween(before, after)
+    if ((before == null || before < order) && (after == null || order < after)) return mapOf(movedId to order)
+    val old = others.toMap()
+    val ids = others.map { it.first }.toMutableList().apply { add(at, movedId) }
+    return ids.mapIndexedNotNull { i, id -> (i + 1.0).takeIf { it != old[id] }?.let { id to it } }.toMap()
+}

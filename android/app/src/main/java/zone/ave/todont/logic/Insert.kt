@@ -120,6 +120,16 @@ fun dropOrder(target: InsertTarget.Task, siblings: List<Sibling>): Double {
     return insertOrder(after?.order, all)
 }
 
+/** [dropOrder] as an index among `siblings`, which are in the order shown, for a task that is moved (see [placeOrders]). */
+fun dropIndex(target: InsertTarget.Task, siblings: List<Sibling>): Int {
+    val after = siblings.indexOfFirst { it.id == target.afterId }
+    val before = siblings.indexOfFirst { it.id == target.beforeId }
+    if (siblings.getOrNull(after)?.open == false || siblings.getOrNull(before)?.open == false || (after < 0 && before < 0)) {
+        return siblings.indexOfLast { it.open } + 1
+    }
+    return if (after >= 0) after + 1 else before
+}
+
 /** The index just past `rows[from]` and the rows shown under it (its subtasks, theirs, and so on). */
 fun subtreeEnd(rows: List<InsertRow>, from: Int): Int {
     val depth = rows[from].depth

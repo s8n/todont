@@ -195,4 +195,28 @@ class InsertTest {
         assertEquals(InsertTarget.Task("s", null, 0, null, "a", false), boardTarget(open, "b", 0, "s"))
         assertEquals(InsertTarget.Task("s", null, 0, "c", null, false), boardTarget(open, "b", 3, "s"))
     }
+
+    // The same cases as the web app's order.test.ts.
+    @Test
+    fun aRowBetweenTwoWithTheSameOrderNumbersThemAfresh() {
+        fun at(orders: List<Double>, i: Int) = placeOrders(orders.mapIndexed { n, o -> "abcdef"[n].toString() to o }, "x", i)
+        assertEquals(mapOf("x" to 1.5), at(listOf(1.0, 2.0, 3.0), 1))
+        assertEquals(mapOf("x" to 0.0), at(listOf(1.0, 2.0, 3.0), 0))
+        assertEquals(mapOf("x" to 4.0), at(listOf(1.0, 2.0, 3.0), 3))
+        assertEquals(mapOf("x" to 1.0), at(emptyList(), 0))
+        assertEquals(mapOf("b" to 2.0, "x" to 3.0, "d" to 5.0), at(listOf(1.0, 4.0, 4.0, 9.0), 2))
+        assertEquals(mapOf("x" to 2.0, "b" to 3.0), at(listOf(1.0, Math.nextUp(1.0)), 1))
+    }
+
+    @Test
+    fun aMovedTaskGoesAfterItsNeighborOrTheOpenOnes() {
+        val sibs = listOf(Sibling("a", 1.0, true), Sibling("done", 2.0, false), Sibling("b", 3.0, true), Sibling("old", 4.0, false))
+        fun at(after: String?, before: String?) = dropIndex(InsertTarget.Task(null, null, 0, after, before, false), sibs)
+        assertEquals(0, at(null, "a"))
+        assertEquals(1, at("a", "b"))
+        assertEquals(3, at("b", null))
+        assertEquals(3, at("b", "old"))
+        assertEquals(3, at(null, null))
+        assertEquals(0, dropIndex(InsertTarget.Task(null, "p", 1, null, null, true), emptyList()))
+    }
 }
