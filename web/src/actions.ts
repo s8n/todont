@@ -70,8 +70,23 @@ export function updateTask(id: string, fields: Partial<Task>): void {
   mutate([put('tasks', id, fields)]);
 }
 
+/** Ops that put these fields of these tasks back to what they are now. */
+function putBack(ids: Iterable<string>, keys: (keyof Task)[]): Op[] {
+  const d = data();
+  return [...ids].flatMap((id) => {
+    const t = d.task(id);
+    return t ? [put('tasks', id, Object.fromEntries(keys.map((k) => [k, t[k]])))] : [];
+  });
+}
+const PLACE: (keyof Task)[] = ['projectId', 'sectionId', 'parentId', 'sortOrder'];
+const undo = (ops: Op[]) => ({ action: { label: 'Undo', run: () => mutate(ops) } });
+
+/** Change several tasks at once, which can be undone. */
 export function updateTasks(ids: string[], fields: Partial<Task>): void {
+  if (!ids.length) return;
+  const back = putBack(ids, Object.keys(fields) as (keyof Task)[]);
   mutate(ids.map((id) => put('tasks', id, fields)));
+  toast(ids.length === 1 ? 'Changed 1 task' : `Changed ${ids.length} tasks`, undo(back));
 }
 
 export function completeTasks(ids: string[]): void {
@@ -115,14 +130,14 @@ export async function deleteTasks(ids: string[]): Promise<boolean> {
   const ok = await confirm({
     title: roots.length === 1 ? `Delete "${short(roots[0]!.title)}"?` : `Delete ${roots.length} tasks?`,
     body:
-      (subtasks ? `Its ${subtasks} subtask${subtasks === 1 ? '' : 's'} and comments go with it. ` : '') +
-      `${roots.length === 1 ? 'It' : 'They'} will be permanently deleted.`,
+      (subtasks ? `${roots.length === 1 ? 'Its' : 'Their'} ${subtasks} subtask${subtasks === 1 ? '' : 's'} and comments go with ${roots.length === 1 ? 'it' : 'them'}. ` : '') +
+      `You can undo this right afterwards, or restore ${roots.length === 1 ? 'it' : 'them'} from Activity later.`,
     action: roots.length === 1 ? 'Delete task' : 'Delete tasks',
     danger: true,
   });
   if (!ok) return false;
   mutate(roots.map((t) => ({ op: 'del', table: 'tasks', id: t.id })));
-  toast(roots.length === 1 ? `Deleted "${short(roots[0]!.title)}"` : `Deleted ${roots.length} tasks`);
+  toast(roots.length === 1 ? `Deleted "${short(roots[0]!.title)}"` : `Deleted ${roots.length} tasks`, undo(roots.map((t) => ({ op: 'restore', table: 'tasks', id: t.id }))));
   return true;
 }
 
@@ -136,9 +151,10 @@ export function moveTasks(ids: string[], dest: Place): void {
     if (!t || (t.parentId && set.has(t.parentId))) continue;
     ops.push(put('tasks', id, { ...placeChanges(t, dest), sortOrder: order++ }));
   }
+  const back = putBack(ops.map((o) => o.id), PLACE);
   mutate(ops);
   const p = d.project(dest.projectId);
-  if (ops.length) toast(`Moved ${ops.length === 1 ? 'task' : `${ops.length} tasks`} to ${p?.name ?? 'project'}`);
+  if (ops.length) toast(`Moved ${ops.length === 1 ? 'task' : `${ops.length} tasks`} to ${p?.name ?? 'project'}`, undo(back));
 }
 
 /** Drop a task at a position among siblings: used by drag and drop. */
@@ -149,7 +165,13 @@ export function placeTask(id: string, dest: Place, before: Task | undefined, aft
   const others = (dest.parentId ? d.children(dest.parentId) : d.topLevel(dest.projectId, dest.sectionId)).filter((s) => s.id !== id);
   const at = before ? others.findIndex((s) => s.id === before.id) + 1 : after ? others.findIndex((s) => s.id === after.id) : others.length;
   const orders = placeOrders(others, id, at);
+  const back = putBack(orders.keys(), ['sortOrder']).map((o) => (o.id === id ? putBack([id], PLACE)[0]! : o));
   mutate([...orders].map(([row, sortOrder]) => put('tasks', row, row === id ? { ...fields, sortOrder } : { sortOrder })));
+  // Reordering is easy to do over; a task that went somewhere else may be hard to find again.
+  if (t && Object.keys(fields).length) {
+    const to = dest.parentId ? d.task(dest.parentId)?.title : (d.section(dest.sectionId)?.name ?? d.project(dest.projectId)?.name);
+    toast(`Moved to ${short(to ?? 'project')}`, undo(back));
+  }
 }
 
 /**
