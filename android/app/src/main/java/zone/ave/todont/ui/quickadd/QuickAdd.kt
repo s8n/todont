@@ -130,10 +130,14 @@ fun QuickAddPanel(
     var field by remember { mutableStateOf(TextFieldValue(initialText, TextRange(initialText.length))) }
     var description by remember { mutableStateOf("") }
     var pickedPlace by remember { mutableStateOf<Pair<String, String?>?>(null) }
-    var pickedDue by remember { mutableStateOf(defaultDue?.let { DueChoice(it, null, null) }) }
+    // What was tapped; null follows the text, and a choice without a date means none.
+    var pickedDue by remember { mutableStateOf<DueChoice?>(null) }
     var pickedPriority by remember { mutableStateOf<Int?>(null) }
-    var pickedLabels by remember { mutableStateOf(listOfNotNull(defaultLabel)) }
-    var pickedAssignee by remember { mutableStateOf<String?>(null) }
+    var pickedLabels by remember { mutableStateOf<List<String>?>(null) }
+    // Paired, so that nobody can be chosen too.
+    var pickedAssignee by remember { mutableStateOf<Pair<String?, Unit>?>(null) }
+    // Text that stays in the name because something else was chosen for it.
+    var ignore by remember { mutableStateOf(emptyList<String>()) }
     var nextOrder by remember { mutableStateOf(sortOrder) }
     var dialog by remember { mutableStateOf("") }
     val focus = remember { FocusRequester() }
@@ -141,32 +145,37 @@ fun QuickAddPanel(
 
     val parent = parentId?.let { s.task(it) }
     val base = parent?.projectId ?: pickedPlace?.first ?: defaultProjectId?.takeIf { s.project(it) != null } ?: s.inbox?.id
-    val ctx = remember(s, today, base) {
+    val ctx = remember(s, today, base, ignore) {
         QuickAddContext(
             today = today,
             projects = s.projects.map { NamedRef(it.id, it.name) },
             sections = s.allSections.map { NamedRef(it.id, it.name, it.projectId) },
             users = s.t.users.values.map { NamedRef(it.id, it.name) },
             defaultProjectId = base,
+            ignore = ignore,
         )
     }
     val parsed = remember(field.text, ctx) { parseQuickAdd(field.text, ctx) }
 
-    // What was typed wins over what was tapped; a subtask always goes where its parent is.
-    val projectId = parent?.projectId ?: parsed.projectId ?: base
+    /** What was tapped wins over what was typed, and the words typed for it stay in the name, as on the web. */
+    fun forget(vararg kinds: String) {
+        ignore = ignore + parsed.spans.filter { it.kind in kinds }.map { field.text.substring(it.start, it.end) }
+    }
+    // A subtask always goes where its parent is.
+    val projectId = parent?.projectId ?: pickedPlace?.first ?: parsed.projectId ?: base
     val sectionId = when {
         parent != null -> parent.sectionId
+        pickedPlace != null -> pickedPlace?.second ?: parsed.sectionId
         parsed.sectionId != null -> parsed.sectionId
         parsed.projectId != null && parsed.projectId != base -> null
-        pickedPlace != null -> pickedPlace?.second
         else -> defaultSectionId
     }
-    val due = if (parsed.dueDate != null) DueChoice(parsed.dueDate, parsed.dueTime, parsed.recurrence) else pickedDue
-    val priority = parsed.priority ?: pickedPriority
-    val labels = (parsed.labels + pickedLabels).distinct()
+    val due = pickedDue ?: parsed.dueDate?.let { DueChoice(it, parsed.dueTime, parsed.recurrence) } ?: defaultDue?.let { DueChoice(it, null, null) }
+    val priority = pickedPriority ?: parsed.priority
+    val labels = ((pickedLabels ?: listOfNotNull(defaultLabel)) + parsed.labels).distinct()
     val project = s.project(projectId)
     val shared = projectId != null && s.isShared(projectId)
-    val assigneeId = (parsed.assigneeId ?: pickedAssignee)?.takeIf { id -> projectId != null && s.membersOf(projectId).any { it.userId == id } }
+    val assigneeId = (if (pickedAssignee != null) pickedAssignee?.first else parsed.assigneeId)?.takeIf { id -> projectId != null && s.membersOf(projectId).any { it.userId == id } }
     // The preset position only means something in the place it was measured for.
     val placed = nextOrder != null && projectId == (parent?.projectId ?: defaultProjectId) && sectionId == (parent?.sectionId ?: defaultSectionId)
 
@@ -200,9 +209,10 @@ fun QuickAddPanel(
         // Ready for the next one in the same place; a preset day or label stays, the rest starts over.
         field = TextFieldValue("")
         description = ""
-        pickedDue = defaultDue?.let { DueChoice(it, null, null) }
+        ignore = emptyList()
+        pickedDue = null
         pickedPriority = null
-        pickedLabels = listOfNotNull(defaultLabel)
+        pickedLabels = null
         pickedAssignee = null
     }
 
@@ -240,7 +250,7 @@ fun QuickAddPanel(
         }
         FlowRow(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Chip(
-                due?.let { describeDue(it, today) } ?: "Date", icon = Icons.Outlined.CalendarToday, selected = due?.date != null,
+                due?.takeIf { it.date != null }?.let { describeDue(it, today) } ?: "Date", icon = Icons.Outlined.CalendarToday, selected = due?.date != null,
                 color = if (due?.date != null && due.date < today) extra.danger else null,
             ) { dialog = "date" }
             Chip(
@@ -276,11 +286,11 @@ fun QuickAddPanel(
     }
 
     when (dialog) {
-        "project" -> ProjectPickerSheet("Add to…", s, { dialog = "" }) { p, sec -> pickedPlace = p to sec; dialog = "" }
-        "date" -> DateSheet(due ?: DueChoice(null, null, null), today, { dialog = "" }) { pickedDue = it }
-        "priority" -> PriorityDialog(priority, { dialog = "" }) { pickedPriority = it }
-        "labels" -> LabelsDialog(s.labelNames, pickedLabels, { dialog = "" }) { pickedLabels = it }
-        "assignee" -> AssigneeDialog(s, projectId, assigneeId, { dialog = "" }) { pickedAssignee = it }
+        "project" -> ProjectPickerSheet("Add to…", s, { dialog = "" }) { p, sec -> forget("project", "section"); pickedPlace = p to sec; dialog = "" }
+        "date" -> DateSheet(due ?: DueChoice(null, null, null), today, { dialog = "" }) { forget("date"); pickedDue = it }
+        "priority" -> PriorityDialog(priority, { dialog = "" }) { forget("priority"); pickedPriority = it }
+        "labels" -> LabelsDialog(s.labelNames, labels, { dialog = "" }) { forget("label"); pickedLabels = it }
+        "assignee" -> AssigneeDialog(s, projectId, assigneeId, { dialog = "" }) { forget("assignee"); pickedAssignee = it to Unit }
     }
 }
 
