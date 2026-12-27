@@ -1,5 +1,13 @@
 package zone.ave.todont.ui.common
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Text
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -46,5 +54,33 @@ fun inlineMarkdown(src: String, clickableLinks: Boolean = true): AnnotatedString
     val codeBg = MaterialTheme.colorScheme.surfaceVariant
     return remember(src, link, codeBg, clickableLinks) {
         buildAnnotatedString { render(parseInline(src), link, codeBg, clickableLinks) }
+    }
+}
+
+private val LIST_ITEM = Regex("^\\s*[-*]\\s+(.*)$")
+
+/** A description or comment: inline markdown, with lines that start with "- " or "* " as bullets. */
+@Composable
+fun MarkdownText(src: String, style: TextStyle, modifier: Modifier = Modifier) {
+    // Runs of plain lines stay one text; each list item is its own, so that it wraps beside its bullet.
+    val blocks = remember(src) {
+        buildList<Pair<Boolean, String>> {
+            for (line in src.split('\n')) {
+                val item = LIST_ITEM.find(line)?.groupValues?.get(1)
+                val last = lastOrNull()
+                if (item != null) add(true to item)
+                else if (last != null && !last.first) set(lastIndex, false to last.second + "\n" + line)
+                else add(false to line)
+            }
+        }
+    }
+    Column(modifier) {
+        for ((bullet, text) in blocks) {
+            if (!bullet) Text(inlineMarkdown(text), style = style)
+            else Row(Modifier.padding(top = 2.dp)) {
+                Text("•", Modifier.width(18.dp).padding(start = 4.dp), style = style)
+                Text(inlineMarkdown(text), style = style)
+            }
+        }
     }
 }

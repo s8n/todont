@@ -1,5 +1,6 @@
 package zone.ave.todont.ui.task
 
+import zone.ave.todont.ui.common.MarkdownText
 import zone.ave.todont.data.recurrenceJson
 import zone.ave.todont.logic.NamedRef
 import zone.ave.todont.logic.QuickAddContext
@@ -199,7 +200,7 @@ private fun EditableMarkdown(
         Box(Modifier.fillMaxWidth().clickable(onClickLabel = "Edit") { beginEdit() }) {
             if (value.isBlank()) Text(placeholder, style = style, color = extra.muted)
             else if (singleLine) StruckTitle(value, done, style)
-            else Text(inlineMarkdown(value), style = style, color = MaterialTheme.colorScheme.onSurface)
+            else MarkdownText(value, style.copy(color = MaterialTheme.colorScheme.onSurface))
         }
     } else {
         LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
@@ -300,7 +301,7 @@ private fun CommentRow(c: Comment, s: Snapshot, today: String) {
             }
         }
         // The text starts under the name, clear of the picture.
-        if (c.content.isNotBlank()) Text(inlineMarkdown(c.content), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 32.dp, top = 2.dp))
+        if (c.content.isNotBlank()) MarkdownText(c.content, MaterialTheme.typography.bodyMedium, Modifier.padding(start = 32.dp, top = 2.dp))
         c.attachment?.let { a -> AttachmentView(a, Modifier.padding(start = 32.dp, top = 4.dp)) { openAttachment(ui, context, a) } }
     }
 }
