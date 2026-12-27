@@ -208,3 +208,16 @@ fun parseQuickAdd(text: String, ctx: QuickAddContext): QuickAddResult {
     res.title = title.toString().collapseSpaces().jsTrim()
     return res
 }
+
+private val BULLET = jsRegex("^\\s*(?:[-*•]|\\[[ x]?\\])\\s+")
+
+/**
+ * The lines that came into a one-line field when its text went from `before`
+ * to `after`, without their bullets: each becomes a task of its own, as in the
+ * web app. Empty when it was only the Enter key.
+ */
+fun pastedLines(before: String, after: String): List<String> {
+    val head = before.commonPrefixWith(after)
+    val tail = before.substring(head.length).commonSuffixWith(after.substring(head.length))
+    return after.substring(head.length, after.length - tail.length).split('\n', '\r').map { it.replace(BULLET, "").jsTrim() }.filter { it.isNotEmpty() }
+}

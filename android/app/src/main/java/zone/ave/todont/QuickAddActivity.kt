@@ -65,7 +65,7 @@ class QuickAddActivity : ComponentActivity() {
                         shadowElevation = 8.dp,
                     ) {
                         if (s.userId.isNotEmpty()) {
-                            QuickAddPanel(app, s, s.today(), projectId, initialText = shared) { message ->
+                            QuickAddPanel(app, s, s.today(), projectId, initialText = shared) { message, _ ->
                                 Toast.makeText(this@QuickAddActivity, message, Toast.LENGTH_SHORT).show()
                                 finish()
                             }

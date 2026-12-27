@@ -1,5 +1,8 @@
 package zone.ave.todont.ui.quickadd
 
+import android.widget.Toast
+import zone.ave.todont.logic.QuickAddResult
+import zone.ave.todont.logic.pastedLines
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -101,6 +104,12 @@ private class Highlighter(private val spans: List<Span>, private val colors: Tod
     }
 }
 
+/** What a task added from Quick Add gets besides its title. */
+private class Fields(
+    val projectId: String?, val sectionId: String?, val due: DueChoice?, val priority: Int?,
+    val labels: List<String>, val assigneeId: String?, val placed: Boolean,
+)
+
 /**
  * The add-task view, laid out like the web app's editor: a bold name, a
  * description, a row of chips, and at the foot the project on the left and
@@ -124,7 +133,8 @@ fun QuickAddPanel(
     defaultLabel: String? = null,
     /** Where among its siblings the first task goes; later ones follow it. Null puts them at the end. */
     sortOrder: Double? = null,
-    onAdded: (message: String) -> Unit,
+    /** `many`: several pasted lines at once. */
+    onAdded: (message: String, many: Boolean) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     var field by remember { mutableStateOf(TextFieldValue(initialText, TextRange(initialText.length))) }
@@ -161,50 +171,72 @@ fun QuickAddPanel(
     fun forget(vararg kinds: String) {
         ignore = ignore + parsed.spans.filter { it.kind in kinds }.map { field.text.substring(it.start, it.end) }
     }
-    // A subtask always goes where its parent is.
-    val projectId = parent?.projectId ?: pickedPlace?.first ?: parsed.projectId ?: base
-    val sectionId = when {
-        parent != null -> parent.sectionId
-        pickedPlace != null -> pickedPlace?.second ?: parsed.sectionId
-        parsed.sectionId != null -> parsed.sectionId
-        parsed.projectId != null && parsed.projectId != base -> null
-        else -> defaultSectionId
+    /** What a task gets: from the chips, else from its own text, else the presets. */
+    fun resolve(p: QuickAddResult): Fields {
+        // A subtask always goes where its parent is.
+        val inProject = parent?.projectId ?: pickedPlace?.first ?: p.projectId ?: base
+        val inSection = when {
+            parent != null -> parent.sectionId
+            pickedPlace != null -> pickedPlace?.second ?: p.sectionId
+            p.sectionId != null -> p.sectionId
+            p.projectId != null && p.projectId != base -> null
+            else -> defaultSectionId
+        }
+        return Fields(
+            inProject, inSection,
+            due = pickedDue ?: p.dueDate?.let { DueChoice(it, p.dueTime, p.recurrence) } ?: defaultDue?.let { DueChoice(it, null, null) },
+            priority = pickedPriority ?: p.priority,
+            labels = ((pickedLabels ?: listOfNotNull(defaultLabel)) + p.labels).distinct(),
+            assigneeId = (if (pickedAssignee != null) pickedAssignee?.first else p.assigneeId)
+                ?.takeIf { id -> inProject != null && s.membersOf(inProject).any { it.userId == id } },
+            // The preset position only means something in the place it was measured for.
+            placed = nextOrder != null && inProject == (parent?.projectId ?: defaultProjectId) && inSection == (parent?.sectionId ?: defaultSectionId),
+        )
     }
-    val due = pickedDue ?: parsed.dueDate?.let { DueChoice(it, parsed.dueTime, parsed.recurrence) } ?: defaultDue?.let { DueChoice(it, null, null) }
-    val priority = pickedPriority ?: parsed.priority
-    val labels = ((pickedLabels ?: listOfNotNull(defaultLabel)) + parsed.labels).distinct()
+    val fields = resolve(parsed)
+    val projectId = fields.projectId
+    val sectionId = fields.sectionId
+    val due = fields.due
+    val priority = fields.priority
+    val labels = fields.labels
+    val assigneeId = fields.assigneeId
     val project = s.project(projectId)
     val shared = projectId != null && s.isShared(projectId)
-    val assigneeId = (if (pickedAssignee != null) pickedAssignee?.first else parsed.assigneeId)?.takeIf { id -> projectId != null && s.membersOf(projectId).any { it.userId == id } }
-    // The preset position only means something in the place it was measured for.
-    val placed = nextOrder != null && projectId == (parent?.projectId ?: defaultProjectId) && sectionId == (parent?.sectionId ?: defaultSectionId)
+
+    /** Queue one task from its text; what comes back adds it. */
+    fun prepare(p: QuickAddResult, notes: String): (suspend () -> Unit)? {
+        val f = resolve(p)
+        val into = f.projectId
+        if (p.title.isBlank() || into == null) return null
+        val more = buildJsonObject {
+            if (notes.isNotBlank()) put("description", notes.trim())
+            if (f.priority != null) put("priority", f.priority)
+            if (f.labels.isNotEmpty()) put("labels", labelsJson(f.labels))
+            if (f.due?.date != null) {
+                put("dueDate", f.due.date); put("dueTime", f.due.time); put("recurrence", recurrenceJson(f.due.recurrence))
+            }
+            if (p.deadline != null) put("deadline", p.deadline)
+            if (p.durationMin != null) put("durationMin", p.durationMin)
+            // The server drops an assignee who is not in the project; so does the local apply.
+            if (f.assigneeId != null) put("assigneeId", f.assigneeId)
+            if (f.placed) put("sortOrder", nextOrder)
+        }
+        if (f.placed) {
+            // The next task typed goes right below this one: halfway to the sibling that follows.
+            val at = nextOrder!!
+            val siblings = if (parentId != null) s.children[parentId].orEmpty() else s.topLevel(into, f.sectionId)
+            nextOrder = orderBetween(at, siblings.map { it.sortOrder }.filter { it > at }.minOrNull())
+        }
+        return { app.actions.addTask(p.title, into, f.sectionId, parentId, more, p.reminders.map { it.at to it.minutesBefore }) }
+    }
 
     fun submit() {
         val title = parsed.title
-        if (title.isBlank() || projectId == null) return
-        val extra = buildJsonObject {
-            if (description.isNotBlank()) put("description", description.trim())
-            if (priority != null) put("priority", priority)
-            if (labels.isNotEmpty()) put("labels", labelsJson(labels))
-            if (due?.date != null) {
-                put("dueDate", due.date); put("dueTime", due.time); put("recurrence", recurrenceJson(due.recurrence))
-            }
-            if (parsed.deadline != null) put("deadline", parsed.deadline)
-            if (parsed.durationMin != null) put("durationMin", parsed.durationMin)
-            // The server drops an assignee who is not in the project; so does the local apply.
-            if (assigneeId != null) put("assigneeId", assigneeId)
-            if (placed) put("sortOrder", nextOrder)
-        }
-        val reminders = parsed.reminders.map { it.at to it.minutesBefore }
-        if (placed) {
-            // The next task typed goes right below this one: halfway to the sibling that follows.
-            val at = nextOrder!!
-            val siblings = if (parentId != null) s.children[parentId].orEmpty() else s.topLevel(projectId, sectionId)
-            nextOrder = orderBetween(at, siblings.map { it.sortOrder }.filter { it > at }.minOrNull())
-        }
+        val add = prepare(parsed, description) ?: return
+        val place = if (parent != null) "\"${plainText(parent.title)}\"" else project?.name ?: "inbox"
         scope.launch {
-            app.actions.addTask(title, projectId, sectionId, parentId, extra, reminders)
-            onAdded("Added \"${plainText(title)}\" to ${if (parent != null) "\"${plainText(parent.title)}\"" else project?.name ?: "inbox"}")
+            add()
+            onAdded("Added \"${plainText(title)}\" to $place", false)
         }
         // Ready for the next one in the same place; a preset day or label stays, the rest starts over.
         field = TextFieldValue("")
@@ -216,6 +248,15 @@ fun QuickAddPanel(
         pickedAssignee = null
     }
 
+    /** One task per pasted line. What was typed before stays in the field. */
+    fun paste(lines: List<String>) {
+        val adds = lines.mapNotNull { prepare(parseQuickAdd(it, ctx), "") }
+        scope.launch {
+            for (add in adds) add()
+            onAdded("Added ${adds.size} tasks", true)
+        }
+    }
+
     val colors = extra
     val nameStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 18.sp, lineHeight = 25.sp, fontWeight = FontWeight(600))
     val descStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp, lineHeight = 21.sp)
@@ -225,8 +266,15 @@ fun QuickAddPanel(
             BasicTextField(
                 field,
                 {
-                    // A hardware Enter arrives as a line break rather than the Done action.
-                    if (it.text.contains('\n')) submit() else field = it
+                    // A hardware Enter arrives as a line break rather than the Done action; pasted lines bring some too.
+                    if (it.text.contains('\n')) {
+                        val lines = pastedLines(field.text, it.text)
+                        when (lines.size) {
+                            0 -> submit()
+                            1 -> it.text.replace(Regex("\\s*\\n\\s*"), " ").trim().let { one -> field = TextFieldValue(one, TextRange(one.length)) }
+                            else -> paste(lines)
+                        }
+                    } else field = it
                 },
                 textStyle = nameStyle.copy(color = MaterialTheme.colorScheme.onSurface),
                 cursorBrush = SolidColor(extra.accentText),
@@ -298,10 +346,14 @@ fun QuickAddPanel(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QuickAddSheet(s: Snapshot, today: String, request: Sheet.QuickAdd, onDismiss: () -> Unit) {
-    val app = App.of(androidx.compose.ui.platform.LocalContext.current)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val app = App.of(context)
     ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), dragHandle = null) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding()) {
-            QuickAddPanel(app, s, today, request.projectId, request.sectionId, request.parentId, defaultDue = request.dueDate, defaultLabel = request.label, sortOrder = request.sortOrder) {}
+            QuickAddPanel(app, s, today, request.projectId, request.sectionId, request.parentId, defaultDue = request.dueDate, defaultLabel = request.label, sortOrder = request.sortOrder) { message, many ->
+                // The field empties when one is added; pasted lines leave no trace on the sheet.
+                if (many) Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+            }
         }
     }
 }
