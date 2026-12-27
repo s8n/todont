@@ -213,8 +213,9 @@ private fun delTask(tx: Tx, id: String) {
 }
 
 private fun restoreTask(tx: Tx, id: String) {
-    val t = tx.t.tasks[id]
-    if (t == null || !tx.isMember(t.projectId) || tx.live(tx.t.projects, t.projectId) == null) throw OpError("No such task")
+    // A task deleted before this phone last fetched everything is only on the server, which brings it back with the next sync.
+    val t = tx.t.tasks[id] ?: return
+    if (!tx.isMember(t.projectId) || tx.live(tx.t.projects, t.projectId) == null) throw OpError("No such task")
     if (t.isLive) return
     val stamp = t.deletedAt
     var root = t.copy(deletedAt = null)

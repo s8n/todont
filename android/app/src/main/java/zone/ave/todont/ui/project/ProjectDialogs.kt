@@ -1,5 +1,9 @@
 package zone.ave.todont.ui.project
 
+import zone.ave.todont.logic.plainText
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -246,30 +250,34 @@ fun MembersSheet(projectId: String, s: Snapshot, onDismiss: () -> Unit) {
     }
 }
 
-private fun describe(e: ActivityEntry, s: Snapshot): String {
+/** An entry in words: who, what they did, and to what. The same as on the web. */
+internal fun describeActivity(e: ActivityEntry, s: Snapshot): Triple<String, String, String> {
     val who = if (e.userId == s.userId) "You" else s.user(e.userId)?.name ?: "Someone"
-    val what = when (e.kind) {
-        "task.added" -> "added"
-        "task.completed" -> "completed"
-        "task.uncompleted" -> "reopened"
-        "task.deleted" -> "deleted"
-        "task.restored" -> "restored"
-        "task.moved" -> "moved"
-        "task.updated" -> "changed"
-        "task.assigned" -> "assigned"
-        "comment.added" -> "commented on"
-        "section.added" -> "added section"
-        "section.deleted" -> "deleted section"
-        "section.restored" -> "brought back section"
-        "project.added" -> "created project"
-        "project.archived" -> "archived project"
-        "project.unarchived" -> "unarchived project"
-        "member.added" -> "added a member to"
-        "member.removed" -> "removed a member from"
-        "member.left" -> "left the project"
-        else -> e.kind
+    val more = e.extra as? JsonObject
+    fun name(key: String) = s.user((more?.get(key) as? JsonPrimitive)?.contentOrNull)?.name ?: "someone"
+    val title = plainText(e.title)
+    return when (e.kind) {
+        "task.added" -> Triple(who, "added", title)
+        "task.completed" -> Triple(who, "completed", title)
+        "task.uncompleted" -> Triple(who, "reopened", title)
+        "task.deleted" -> Triple(who, "deleted", title)
+        "task.restored" -> Triple(who, "restored", title)
+        "task.moved" -> Triple(who, "moved", title)
+        "task.updated" -> Triple(who, if (more?.get("oldTitle") != null) "renamed" else if (more?.containsKey("dueDate") == true) "rescheduled" else "changed", title)
+        "task.assigned" -> Triple(who, "assigned", "$title to ${name("assigneeId")}")
+        "comment.added" -> Triple(who, "commented on", title)
+        "section.added" -> Triple(who, "added the section", title)
+        "section.deleted" -> Triple(who, "deleted the section", title)
+        "section.restored" -> Triple(who, "brought back the section", title)
+        "project.added" -> Triple(who, "created the project", title)
+        "project.deleted" -> Triple(who, "deleted the project", title)
+        "project.archived" -> Triple(who, "archived the project", title)
+        "project.unarchived" -> Triple(who, "unarchived the project", title)
+        "member.added" -> Triple(who, "added", "${name("userId")} to $title")
+        "member.removed" -> Triple(who, "removed", "${name("userId")} from $title")
+        "member.left" -> Triple(who, "left", "the project")
+        else -> Triple(who, e.kind, title)
     }
-    return "$who $what ${e.title}".trim()
 }
 
 /** The project's activity log, fetched from the server page by page. */
@@ -300,12 +308,23 @@ fun ActivityScreen(projectId: String?, s: Snapshot) {
             for ((day, list) in groups) {
                 item(key = "d$day") { GroupHeader(formatDue(day, today)) }
                 items(list, key = { it.id }) { e ->
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    val live = s.task(e.taskId)
+                    Row(
+                        Modifier.fillMaxWidth().then(if (live != null) Modifier.clickable { ui.openTask = live.id } else Modifier).padding(horizontal = 16.dp, vertical = 8.dp),
+                    ) {
                         Text(localParts(null, e.at).time, style = MaterialTheme.typography.bodySmall, color = extra.muted, modifier = Modifier.width(52.dp).padding(top = 2.dp))
-                        Column {
-                            Text(describe(e, s), style = MaterialTheme.typography.bodyMedium)
+                        Column(Modifier.weight(1f)) {
+                            Text(describeActivity(e, s).toList().joinToString(" ").trim(), style = MaterialTheme.typography.bodyMedium)
                             if (projectId == null) s.project(e.projectId)?.let { Text(it.name, style = MaterialTheme.typography.bodySmall, color = extra.muted) }
                         }
+                        if (e.kind == "task.deleted" && e.taskId != null && e.taskDeletedAt != null && live == null) TextButton({
+                            ui.edit {
+                                val done = ui.app.actions.restore(e.taskId)
+                                if (done.errors.isNotEmpty()) return@edit ui.say(done.errors.first())
+                                entries = entries.map { if (it.taskId == e.taskId) it.copy(taskDeletedAt = null) else it }
+                                ui.say("Restored \"${plainText(e.title)}\"")
+                            }
+                        }) { Text("Restore") }
                     }
                 }
             }

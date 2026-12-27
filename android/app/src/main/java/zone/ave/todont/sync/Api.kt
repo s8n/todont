@@ -52,6 +52,8 @@ data class ActivityEntry(
     val kind: String = "",
     val title: String = "",
     val extra: JsonElement? = null,
+    /** Set while the task is deleted, which is when it can be restored. */
+    val taskDeletedAt: Long? = null,
 )
 
 @Serializable
@@ -260,8 +262,8 @@ class Api(private val prefs: Prefs) : SyncApi {
         call("DELETE", "/api/projects/$projectId/members/$userId")
     }
 
-    suspend fun activity(projectId: String?, before: Long? = null): Pair<List<ActivityEntry>, Boolean> {
-        val url = "/api/activity?limit=50" + (projectId?.let { "&projectId=$it" } ?: "") + (before?.let { "&before=$it" } ?: "")
+    suspend fun activity(projectId: String?, before: Long? = null, taskId: String? = null): Pair<List<ActivityEntry>, Boolean> {
+        val url = "/api/activity?limit=50" + (projectId?.let { "&projectId=$it" } ?: "") + (taskId?.let { "&taskId=$it" } ?: "") + (before?.let { "&before=$it" } ?: "")
         val o = parse(call("GET", url))
         val list = (o["activity"] as? JsonArray ?: JsonArray(emptyList())).map { J.decodeFromJsonElement(ActivityEntry.serializer(), it) }
         return list to ((o["more"] as? JsonPrimitive)?.content == "true")

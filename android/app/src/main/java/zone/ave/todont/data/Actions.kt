@@ -111,6 +111,8 @@ class Actions(private val repo: Repository, private val clock: () -> Long = Syst
 
     suspend fun delete(ids: Collection<String>): Submitted = repo.submit(roots(ids).map { Op("del", "tasks", it.id) })
 
+    suspend fun restore(id: String): Submitted = repo.submit(listOf(Op("restore", "tasks", id)))
+
     suspend fun undo(done: Submitted) {
         repo.submit(done.undo)
     }
