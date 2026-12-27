@@ -757,12 +757,16 @@ export function AddTask({ place, defaults, label = 'Add task', dragRow }: { plac
 
 export function SelectionBar() {
   const sel = useSelection();
+  const d = useData();
   if (!sel.size) return null;
   const ids = [...sel];
   const done = (fn: () => void) => () => {
     fn();
     clearSelection();
   };
+  // Where a section hides its checkboxes, completing isn't the usual thing to do with a task: it moves into a menu, as on Android.
+  const completeInMenu = ids.every((id) => d.section(d.task(id)?.sectionId)?.hideChecks);
+  const complete = done(() => completeTasks(ids));
   return (
     <div className="selection-bar" role="toolbar" aria-label="Selected tasks">
       <strong>{ids.length} selected</strong>
@@ -774,8 +778,13 @@ export function SelectionBar() {
       </button>
       <button className="btn" onClick={() => void moveTo(ids).then(clearSelection)}><ArrowRightLeft size={15} /> Move to…</button>
       <button className="btn" onClick={() => void duplicateTo(ids).then(clearSelection)}><CopyPlus size={15} /> Duplicate to…</button>
-      <button className="btn" onClick={done(() => completeTasks(ids))}><Check size={15} /> Complete</button>
+      {!completeInMenu && <button className="btn" onClick={complete}><Check size={15} /> Complete</button>}
       <button className="btn btn-danger-quiet" onClick={async () => { if (await deleteTasks(ids)) done(() => {})(); }}><Trash2 size={15} /> Delete</button>
+      {completeInMenu && (
+        <button className="icon-btn" aria-label="More actions" title="More actions" onClick={(e) => openMenu(e.currentTarget, [{ label: 'Complete', icon: <Check size={16} />, onSelect: complete }], 'end')}>
+          <MoreHorizontal size={16} />
+        </button>
+      )}
       <span className="grow" />
       <button className="btn" onClick={clearSelection}>Cancel</button>
     </div>
