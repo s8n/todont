@@ -780,7 +780,7 @@ fun TaskDetailSheet(taskId: String, s: Snapshot, today: String) {
     }
 
     when (dialog) {
-        "labels" -> LabelsDialog(s.labelNames, task.labels, { dialog = "" }) { ui.edit { actions.update(taskId) { put("labels", labelsJson(it)) } } }
+        "labels" -> LabelsDialog(s.labelNames, task.labels, { dialog = "" }) { ui.edit { actions.setLabels(taskId, it) } }
         "deadline" -> AlertDialog(
             onDismissRequest = { dialog = "" },
             title = { Text("Deadline") },

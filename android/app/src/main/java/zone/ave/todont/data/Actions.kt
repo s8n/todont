@@ -77,9 +77,20 @@ class Actions(private val repo: Repository, private val clock: () -> Long = Syst
                 },
             )
         }
+        ops.addAll(newLabels((extra["labels"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.content }))
         repo.submit(ops)
         return id
     }
+
+    /** A label used for the first time gets a row of its own, so it can be given a color, renamed or deleted. */
+    private fun newLabels(names: List<String>): List<Op> {
+        var order = orderAfter(s.labels.map { it.sortOrder })
+        val known = s.labels.map { it.name }.toSet()
+        return names.distinct().filter { it !in known }.map { name -> put("labels", newId()) { put("name", name); put("sortOrder", order++) } }
+    }
+
+    suspend fun setLabels(id: String, names: List<String>): Submitted =
+        repo.submit(listOf(put("tasks", id) { put("labels", labelsJson(names)) }) + newLabels(names))
 
     suspend fun update(id: String, build: JsonObjectBuilder.() -> Unit): Submitted = repo.submit(listOf(put("tasks", id, build)))
 
