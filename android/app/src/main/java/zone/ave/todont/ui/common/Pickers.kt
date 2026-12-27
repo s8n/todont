@@ -160,7 +160,11 @@ fun ProjectPickerSheet(title: String, s: Snapshot, onDismiss: () -> Unit, onPick
     }
 }
 
-data class DueChoice(val date: String?, val time: String?, val recurrence: Recurrence?)
+/** `keepTime` and `keepRepeat` leave those as each task has them, when several are given a date at once. */
+data class DueChoice(
+    val date: String?, val time: String?, val recurrence: Recurrence?,
+    val keepTime: Boolean = false, val keepRepeat: Boolean = false,
+)
 
 fun describeDue(c: DueChoice, today: String): String =
     if (c.date == null) "No date"
@@ -169,11 +173,14 @@ fun describeDue(c: DueChoice, today: String): String =
 /**
  * The date sheet: type a date the way Quick Add understands it ("fri 5pm",
  * "every other mon"), or use the shortcuts, the calendar and the clock.
+ * With `several` tasks only what is chosen here changes: a new day keeps each
+ * one's time and repeat.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun DateSheet(initial: DueChoice, today: String, onDismiss: () -> Unit, onResult: (DueChoice) -> Unit) {
-    var choice by remember { mutableStateOf(initial) }
+fun DateSheet(initial: DueChoice, today: String, onDismiss: () -> Unit, several: Boolean = false, onResult: (DueChoice) -> Unit) {
+    val start = remember { if (several) DueChoice(null, null, null, keepTime = true, keepRepeat = true) else initial }
+    var choice by remember { mutableStateOf(start) }
     var text by remember { mutableStateOf("") }
     var calendar by remember { mutableStateOf(false) }
     var clock by remember { mutableStateOf(false) }
@@ -181,6 +188,10 @@ fun DateSheet(initial: DueChoice, today: String, onDismiss: () -> Unit, onResult
     val focus = remember { FocusRequester() }
 
     fun commit(c: DueChoice) { onResult(c); onDismiss() }
+    fun typed(): DueChoice? = parsed?.let {
+        DueChoice(it.date, it.time, it.recurrence, keepTime = several && it.time == null, keepRepeat = several && it.recurrence == null)
+    }
+    val untouched = several && choice == start
 
     ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().imePadding().padding(bottom = 12.dp)) {
@@ -192,14 +203,14 @@ fun DateSheet(initial: DueChoice, today: String, onDismiss: () -> Unit, onResult
                 isError = text.isNotBlank() && parsed == null,
                 supportingText = {
                     val msg = when {
-                        text.isBlank() -> describeDue(choice, today)
+                        text.isBlank() -> if (untouched) "Each task keeps its time and repeat" else describeDue(choice, today)
                         parsed == null -> "That doesn't read as a date"
                         else -> describeDue(DueChoice(parsed.date, parsed.time, parsed.recurrence), today)
                     }
                     Text(msg)
                 },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done, capitalization = KeyboardCapitalization.None),
-                keyboardActions = KeyboardActions(onDone = { parsed?.let { commit(DueChoice(it.date, it.time, it.recurrence)) } }),
+                keyboardActions = KeyboardActions(onDone = { typed()?.let { commit(it) } }),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).focusRequester(focus),
             )
             val sat = addDays(startOfWeek(today), 5).let { if (it < today) addDays(it, 7) else it }
@@ -212,13 +223,13 @@ fun DateSheet(initial: DueChoice, today: String, onDismiss: () -> Unit, onResult
                 for ((label, date) in quick) {
                     Pill(label, selected = choice.date == date && text.isBlank()) { text = ""; choice = choice.copy(date = date) }
                 }
-                Pill("No date", selected = choice.date == null && text.isBlank()) { text = ""; choice = DueChoice(null, null, null) }
+                Pill("No date", selected = choice.date == null && !untouched && text.isBlank()) { text = ""; choice = DueChoice(null, null, null) }
             }
             Spacer(Modifier.height(4.dp))
             SettingRow("Calendar", choice.date?.let { formatDue(it, today) } ?: "Pick a day") { calendar = true }
-            SettingRow("Time", choice.time ?: "None", enabled = choice.date != null) { clock = true }
+            SettingRow("Time", choice.time ?: if (choice.keepTime) "As it is" else "None", enabled = choice.date != null) { clock = true }
             if (choice.time != null) SettingRow("Remove time", "") { choice = choice.copy(time = null) }
-            SettingRow("Repeat", choice.recurrence?.text ?: "Type it above, for example \"every week\"", enabled = choice.recurrence != null) {
+            SettingRow("Repeat", choice.recurrence?.text ?: if (choice.keepRepeat) "As it is" else "Type it above, for example \"every week\"", enabled = choice.recurrence != null) {
                 choice = choice.copy(recurrence = null)
             }
             if (choice.recurrence != null) {
@@ -227,7 +238,7 @@ fun DateSheet(initial: DueChoice, today: String, onDismiss: () -> Unit, onResult
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.End) {
                 TextButton(onDismiss) { Text("Cancel") }
                 Spacer(Modifier.width(8.dp))
-                AccentButton("Save", { commit(parsed?.let { DueChoice(it.date, it.time, it.recurrence) } ?: choice) }, enabled = text.isBlank() || parsed != null)
+                AccentButton("Save", { commit(typed() ?: choice) }, enabled = if (text.isBlank()) !untouched else parsed != null)
             }
         }
     }
@@ -244,7 +255,7 @@ fun DateSheet(initial: DueChoice, today: String, onDismiss: () -> Unit, onResult
             onDismissRequest = { clock = false },
             confirmButton = {
                 TextButton({
-                    choice = choice.copy(time = "%02d:%02d".format(state.hour, state.minute)); clock = false
+                    choice = choice.copy(time = "%02d:%02d".format(state.hour, state.minute), keepTime = false); clock = false
                 }) { Text("OK") }
             },
             dismissButton = { TextButton({ clock = false }) { Text("Cancel") } },

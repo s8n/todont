@@ -368,8 +368,8 @@ fun MainScreen(app: App, openTaskRequest: String?, openProjectRequest: String?, 
             ) { p, sec -> ui.sheet = null; ui.picked(sh.ids, sh.mode, p, sec) }
             is Sheet.Date -> {
                 val one = sh.ids.singleOrNull()?.let { s.task(it) }
-                DateSheet(DueChoice(one?.dueDate, one?.dueTime, one?.recurrence), today, { ui.sheet = null }) { c ->
-                    ui.setDue(sh.ids, c.date, c.time, c.recurrence)
+                DateSheet(DueChoice(one?.dueDate, one?.dueTime, one?.recurrence), today, { ui.sheet = null }, several = one == null) { c ->
+                    ui.setDue(sh.ids, c)
                 }
             }
             is Sheet.Priority -> PriorityDialog(sh.ids.singleOrNull()?.let { s.task(it)?.priority }, { ui.sheet = null }) { ui.setPriority(sh.ids, it) }

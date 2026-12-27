@@ -146,9 +146,10 @@ class Actions(private val repo: Repository, private val clock: () -> Long = Syst
         )
     }
 
-    suspend fun setDue(ids: Collection<String>, date: String?, time: String?, recurrence: Recurrence?, keepRecurrence: Boolean = false): Submitted =
+    suspend fun setDue(ids: Collection<String>, date: String?, time: String?, recurrence: Recurrence?, keepTime: Boolean = false, keepRecurrence: Boolean = false): Submitted =
         updateAll(ids) {
-            put("dueDate", date); put("dueTime", time)
+            put("dueDate", date)
+            if (!keepTime) put("dueTime", time)
             if (!keepRecurrence) put("recurrence", recurrenceJson(recurrence))
         }
 

@@ -11,8 +11,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import zone.ave.todont.ui.common.DueChoice
 import zone.ave.todont.App
-import zone.ave.todont.data.Recurrence
 import zone.ave.todont.data.Snapshot
 import zone.ave.todont.data.Submitted
 import zone.ave.todont.data.Task
@@ -232,8 +232,8 @@ class Ui(val app: App, val scope: CoroutineScope, val snackbar: SnackbarHostStat
         }
     }
 
-    fun setDue(ids: Set<String>, date: String?, time: String?, recurrence: Recurrence?) =
-        act(if (date == null) "Date removed" else "Date set") { app.actions.setDue(ids, date, time, recurrence) }
+    fun setDue(ids: Set<String>, c: DueChoice) =
+        act(if (c.date == null) "Date removed" else "Date set") { app.actions.setDue(ids, c.date, c.time, c.recurrence, c.keepTime, c.keepRepeat) }
 
     fun setPriority(ids: Set<String>, p: Int) = act("Priority set to p$p") { app.actions.updateAll(ids) { put("priority", p) } }
 
