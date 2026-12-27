@@ -105,7 +105,10 @@ import androidx.compose.foundation.lazy.LazyListItemInfo
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.PinnableContainer
@@ -339,6 +342,7 @@ private fun ProjectBody(projectId: String, s: Snapshot, today: String) {
 
     // A task held and dragged: the same guide, now for where the task (with its subtasks) moves to.
     var moving by remember { mutableStateOf<TaskDrag?>(null) }
+    var movingSection by remember { mutableStateOf<TaskDrag?>(null) }
     val pointer = remember { PointerSpot() }
     val moveTracker = remember { DepthTracker() }
     val moveHold = remember { BoundaryHold() }
@@ -376,6 +380,7 @@ private fun ProjectBody(projectId: String, s: Snapshot, today: String) {
     var settling by remember(lines) { mutableStateOf(emptySet<String>()) }
     val hooks = remember { DragHooks() }
     hooks.start = start@{ id ->
+        if (moving != null || movingSection != null) return@start
         val at = lines.indexOfFirst { it.key == id }
         val item = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == id } ?: return@start
         if (at < 0) return@start
@@ -403,7 +408,6 @@ private fun ProjectBody(projectId: String, s: Snapshot, today: String) {
     }
 
     // A section header held and dragged: its tasks fold away, and it lands only between sections.
-    var movingSection by remember { mutableStateOf<TaskDrag?>(null) }
     val sectionHold = remember { BoundaryHold() }
     val ms = movingSection
     val sFrom = if (ms == null) -1 else lines.indexOfFirst { it.key == ms.id }
@@ -433,6 +437,7 @@ private fun ProjectBody(projectId: String, s: Snapshot, today: String) {
     LaunchedEffect(sectionGuide?.gap) { if (sectionGuide != null) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
     val latestSection by rememberUpdatedState(sectionGuide)
     hooks.sectionStart = start@{ key ->
+        if (moving != null || movingSection != null) return@start
         val at = lines.indexOfFirst { it.key == key }
         val item = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == key } ?: return@start
         if (at < 0) return@start
@@ -488,17 +493,15 @@ private fun ProjectBody(projectId: String, s: Snapshot, today: String) {
                 awaitPointerEventScope {
                     while (true) {
                         val e = awaitPointerEvent(PointerEventPass.Initial)
-                        val c = e.changes.firstOrNull() ?: continue
-                        val p = c.position
-                        pointer.at = p
-                        pointer.down = c.pressed
+                        val c = pointer.follow(e, held = moving != null || movingSection != null)
                         val d = moving ?: movingSection ?: continue
                         val isSection = moving == null
-                        // A new touch while a drag is still open: the old gesture was interrupted without a lift.
-                        if (c.changedToDownIgnoreConsumed()) {
+                        // The finger is gone while a drag is still open: the gesture was interrupted without a lift.
+                        if (c == null || c.changedToDownIgnoreConsumed()) {
                             if (isSection) hooks.sectionStop(true) else hooks.stop(true)
                             continue
                         }
+                        val p = c.position
                         d.finger = p
                         if (!d.travelled && (p - d.start).getDistance() > slop) d.travelled = true
                         if (!c.pressed) {
@@ -506,7 +509,8 @@ private fun ProjectBody(projectId: String, s: Snapshot, today: String) {
                             if (isSection) hooks.sectionStop(c.isConsumed) else hooks.stop(c.isConsumed)
                             continue
                         }
-                        if (d.travelled) c.consume()
+                        // Every finger's: another one must not scroll the list meanwhile.
+                        if (d.travelled) e.changes.forEach { it.consume() }
                     }
                 }
             },
@@ -528,8 +532,8 @@ private fun ProjectBody(projectId: String, s: Snapshot, today: String) {
                                         hooks.sectionStart(line.key)
                                         movingSection?.takeIf { it.id == line.key }?.pin = pinnable?.pin()
                                     },
-                                    onDragEnd = { hooks.sectionStop(false) },
-                                    onDragCancel = { if (!pointer.down) hooks.sectionStop(true) },
+                                    onDragEnd = { if (movingSection?.id == line.key) hooks.sectionStop(false) },
+                                    onDragCancel = { if (!pointer.down && movingSection?.id == line.key) hooks.sectionStop(true) },
                                     onDrag = { change, _ -> change.consume() },
                                 )
                             },
@@ -563,8 +567,8 @@ private fun ProjectBody(projectId: String, s: Snapshot, today: String) {
                                         // Keeps the row alive while it is scrolled out of sight, or the drag would end there.
                                         moving?.takeIf { it.id == line.key }?.pin = pinnable?.pin()
                                     },
-                                    onDragEnd = { hooks.stop(false) },
-                                    onDragCancel = { if (!pointer.down) hooks.stop(true) },
+                                    onDragEnd = { if (moving?.id == line.key) hooks.stop(false) },
+                                    onDragCancel = { if (!pointer.down && moving?.id == line.key) hooks.stop(true) },
                                     onDrag = { change, _ -> change.consume() },
                                 )
                             },
@@ -609,7 +613,23 @@ private fun ProjectBody(projectId: String, s: Snapshot, today: String) {
 }
 
 /** Where the finger is in the list's box, kept outside of state so moving it recomposes nothing. */
-private class PointerSpot { var at = Offset.Zero; var down = false }
+private class PointerSpot {
+    var at = Offset.Zero
+    var down = false
+    private var id: PointerId? = null
+
+    /**
+     * The change of the finger being followed: the last one put down, and while something is `held`
+     * the one holding it, so a thumb resting on the screen doesn't count. Null when it isn't there.
+     */
+    fun follow(e: PointerEvent, held: Boolean): PointerInputChange? {
+        if (!held) e.changes.lastOrNull { it.changedToDownIgnoreConsumed() }?.let { id = it.id }
+        val c = e.changes.firstOrNull { it.id == id }
+        if (c != null) at = c.position
+        down = c?.pressed == true
+        return c
+    }
+}
 
 /** A task being held: `grab` is how far below the row's top the finger took it. */
 private class TaskDrag(val id: String, val start: Offset, val grab: Float) {
@@ -938,7 +958,8 @@ private fun BoardView(project: Project, s: Snapshot, today: String, showComplete
     LaunchedEffect(guide?.target) { if (guide != null) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
     val latestGuide by rememberUpdatedState(guide)
     val hooks = remember { DragHooks() }
-    hooks.start = { id ->
+    hooks.start = start@{ id ->
+        if (moving != null) return@start
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
         holdColumn[0] = ""
         moving = TaskDrag(id, pointer.at, 0f)
@@ -998,16 +1019,15 @@ private fun BoardView(project: Project, s: Snapshot, today: String, showComplete
                     val slop = 8.dp.toPx()
                     awaitPointerEventScope {
                         while (true) {
-                            val c = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull() ?: continue
-                            pointer.at = c.position
-                            pointer.down = c.pressed
+                            val e = awaitPointerEvent(PointerEventPass.Initial)
+                            val c = pointer.follow(e, held = moving != null)
                             val d = moving ?: continue
-                            if (c.changedToDownIgnoreConsumed()) { hooks.stop(true); continue }
+                            if (c == null || c.changedToDownIgnoreConsumed()) { hooks.stop(true); continue }
                             d.finger = c.position
                             if (!d.travelled && (c.position - d.start).getDistance() > slop) d.travelled = true
                             // Already consumed: the system took the touch away, so nothing was dropped.
                             if (!c.pressed) { hooks.stop(c.isConsumed); continue }
-                            if (d.travelled) c.consume()
+                            if (d.travelled) e.changes.forEach { it.consume() }
                         }
                     }
                 },
@@ -1067,8 +1087,8 @@ private fun BoardView(project: Project, s: Snapshot, today: String, showComplete
                                                     hooks.start(t.id)
                                                     moving?.takeIf { it.id == t.id }?.pin = pinnable?.pin()
                                                 },
-                                                onDragEnd = { hooks.stop(false) },
-                                                onDragCancel = { if (!pointer.down) hooks.stop(true) },
+                                                onDragEnd = { if (moving?.id == t.id) hooks.stop(false) },
+                                                onDragCancel = { if (!pointer.down && moving?.id == t.id) hooks.stop(true) },
                                                 onDrag = { change, _ -> change.consume() },
                                             )
                                         },
