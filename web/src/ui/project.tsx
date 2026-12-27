@@ -20,7 +20,7 @@ import { confirm, openDialog, openMenu, prompt, type MenuItem } from './overlay'
 import { ColorSwatches, tint } from './pickers';
 import { InlineText, Markdown } from './markdown';
 import { toast } from './toasts';
-import { useDragSensors, watchDrag, type DragWatch } from './drag';
+import { HOLD, useDragSensors, watchDrag, type DragWatch } from './drag';
 import { downloadTodoistCsv, readImportFile } from '../transfer';
 import { CommentBox, CommentList } from './comments';
 import { Avatar } from './Avatar';
@@ -132,26 +132,25 @@ function SectionBlock({ project, section, opts, held, offset, onGrab }: { projec
 }
 
 /**
- * Dragging a section by its header. While held the section shows only its
- * title; a line marks the gap between sections where it will land.
+ * Dragging a section by its header, after a short hold on touch. While held
+ * the section shows only its title; a line marks the gap between sections
+ * where it will land.
  */
 function useSectionDrag(project: Project, sections: Section[], box: React.RefObject<HTMLDivElement | null>) {
   const [drag, setDrag] = useState<{ id: string; offset: number; gap: number; line: number | null } | null>(null);
+  const cancel = useRef<(() => void) | null>(null);
+  useEffect(() => () => cancel.current?.(), []);
   const grab = (e: React.PointerEvent, id: string) => {
-    if (project.archivedAt || e.button !== 0 || (e.target as Element).closest('button')) return;
-    const startY = e.clientY;
-    let started = false;
+    if (project.archivedAt || e.button !== 0 || !e.isPrimary || (e.target as Element).closest('button')) return;
+    const touch = e.pointerType === 'touch';
+    const from = { x: e.clientX, y: e.clientY };
+    let watch: DragWatch | null = null;
     let gap = -1;
     const others = sections.filter((x) => x.id !== id);
-    const move = (ev: PointerEvent) => {
-      if (!started) {
-        if (Math.abs(ev.clientY - startY) < 6) return;
-        started = true;
-        document.body.classList.add('is-dragging-section');
-      }
-      ev.preventDefault();
+    const place = () => {
       const root = box.current;
-      if (!root) return;
+      const y = watch?.point()?.y;
+      if (!root || y === undefined) return;
       const top = root.getBoundingClientRect().top;
       // Gap i is just before others[i]; others.length is after the last section.
       const heads = others.map((x) => root.querySelector(`[data-section-block="${window.CSS.escape(x.id)}"]`)?.getBoundingClientRect()).filter(Boolean) as DOMRect[];
@@ -159,7 +158,7 @@ function useSectionDrag(project: Project, sections: Section[], box: React.RefObj
       for (let i = 0; i < heads.length; i++) {
         const mid = heads[i]!.top + Math.min(heads[i]!.height, 40) / 2;
         const threshold = gap < 0 ? mid : i < gap ? mid - 14 : mid + 14;
-        if (ev.clientY < threshold) { next = i; break; }
+        if (y < threshold) { next = i; break; }
       }
       gap = next;
       const held = root.querySelector(`[data-section-block="${window.CSS.escape(id)}"]`)!.getBoundingClientRect();
@@ -167,13 +166,40 @@ function useSectionDrag(project: Project, sections: Section[], box: React.RefObj
       // The held title hangs just under the line, so the line never runs through it.
       setDrag({ id, offset: lineAt + 6 - held.top, gap: next, line: lineAt - top });
     };
-    const up = () => {
+    const begin = (ev: Event) => {
+      watch = watchDrag(ev, box.current, place);
+      document.body.classList.add('is-dragging-section');
+    };
+    const timer = touch ? setTimeout(() => { begin(e.nativeEvent); place(); }, HOLD.delay) : undefined;
+    const move = (ev: PointerEvent) => {
+      if (!watch) {
+        const far = Math.hypot(ev.clientX - from.x, ev.clientY - from.y);
+        // A finger that moves before the hold is over is scrolling.
+        if (touch) { if (far > HOLD.tolerance) end(); return; }
+        if (Math.abs(ev.clientY - from.y) < 6) return;
+        begin(ev);
+      }
+      ev.preventDefault();
+      place();
+    };
+    // Once held, the finger moves the section and not the page.
+    const hold = (ev: Event) => { if (watch) ev.preventDefault(); };
+    const end = () => {
+      clearTimeout(timer);
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
-      window.removeEventListener('pointercancel', up);
+      window.removeEventListener('pointercancel', end);
+      window.removeEventListener('touchmove', hold);
+      window.removeEventListener('contextmenu', hold);
       document.body.classList.remove('is-dragging-section');
+      watch?.stop();
+      cancel.current = null;
       setDrag(null);
-      if (!started || gap < 0) return;
+    };
+    const up = () => {
+      const moved = !!watch && gap >= 0;
+      end();
+      if (!moved) return;
       const before = others[gap - 1];
       const after = others[gap];
       // Dropped where it already was: nothing to do.
@@ -181,9 +207,14 @@ function useSectionDrag(project: Project, sections: Section[], box: React.RefObj
       if (sections[at - 1]?.id === before?.id && sections[at + 1]?.id === after?.id) return;
       updateSection(id, { sortOrder: orderBetween(before?.sortOrder, after?.sortOrder) });
     };
+    cancel.current?.();
+    cancel.current = end;
     window.addEventListener('pointermove', move, { passive: false });
     window.addEventListener('pointerup', up);
-    window.addEventListener('pointercancel', up);
+    // The browser took the gesture over, to scroll for example: nothing was dropped.
+    window.addEventListener('pointercancel', end);
+    window.addEventListener('touchmove', hold, { passive: false });
+    window.addEventListener('contextmenu', hold);
   };
   return { drag, grab };
 }
