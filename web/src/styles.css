@@ -447,7 +447,7 @@ button.check:hover svg { opacity: 0.8; }
 .column-add .add-section { opacity: 1; color: var(--muted); border: 1px dashed var(--line); border-radius: var(--radius); padding: 8px 12px; }
 .column-add .add-section::before, .column-add .add-section::after { display: none; }
 .column-add .add-section-form { flex-direction: column; align-items: stretch; }
-.task-list.is-cards { display: grid; gap: 8px; min-height: 8px; }
+.task-list.is-cards { grid-template-columns: minmax(0, 1fr); display: grid; gap: 8px; min-height: 8px; }
 .task-card { background: var(--surface); border: 1px solid var(--line-soft); border-radius: var(--radius); padding: 10px 6px 10px 12px; margin-left: 0; }
 .task-card:hover { border-color: var(--line); }
 .task-card { touch-action: manipulation; }
