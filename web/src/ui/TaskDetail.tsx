@@ -291,7 +291,7 @@ export function TaskDetail({ id }: { id: string }) {
           <DndArea>
             <TaskList tasks={subs} opts={{ sortable: true, showCompleted: true }} depth={0} containerId={`detail:${task.id}`} place={{ projectId: task.projectId, sectionId: task.sectionId, parentId: task.id }} />
           </DndArea>
-          {!task.parentId && <AddTask place={{ projectId: task.projectId, sectionId: task.sectionId, parentId: task.id }} label="Add subtask" />}
+          {!task.parentId && !project?.archivedAt && <AddTask place={{ projectId: task.projectId, sectionId: task.sectionId, parentId: task.id }} label="Add subtask" />}
         </section>}
 
         <section className="detail-section">

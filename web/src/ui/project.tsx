@@ -116,9 +116,9 @@ function SectionBlock({ project, section, opts, held, offset, onGrab }: { projec
           <h2>{section.name}</h2>
           {open > 0 && <span className="count">{open}</span>}
           <span className="grow" />
-          <button className="icon-btn" aria-label={`Actions for ${section.name}`} onClick={(e) => openMenu(e.currentTarget, sectionMenu(project, section), 'end')}>
+          {!project.archivedAt && <button className="icon-btn" aria-label={`Actions for ${section.name}`} onClick={(e) => openMenu(e.currentTarget, sectionMenu(project, section), 'end')}>
             <MoreHorizontal size={16} />
-          </button>
+          </button>}
         </header>
       )}
       {!collapsed && !held && (
@@ -255,7 +255,7 @@ function BoardColumn({ project, section, opts }: { project: Project; section: Se
         <h2>{section?.name ?? 'No section'}</h2>
         <span className="count">{open}</span>
         <span className="grow" />
-        {section && (
+        {section && !project.archivedAt && (
           <button className="icon-btn" aria-label={`Actions for ${section.name}`} onClick={(e) => openMenu(e.currentTarget, sectionMenu(project, section), 'end')}>
             <MoreHorizontal size={16} />
           </button>
@@ -287,7 +287,7 @@ function BoardLayout({ project, opts }: { project: Project; opts: ListOptions })
       <div className="board" ref={ref} onScroll={onScroll}>
         {(loose.length > 0 || !sections.length) && <BoardColumn project={project} section={null} opts={opts} />}
         {sections.map((s) => <BoardColumn key={s.id} project={project} section={s} opts={opts} />)}
-        <div className="column column-add"><AddSection projectId={project.id} /></div>
+        {!project.archivedAt && <div className="column column-add"><AddSection projectId={project.id} /></div>}
       </div>
       {columns > 1 && (
         <div className="board-dots">
@@ -323,10 +323,11 @@ function CalendarTask({ task }: { task: Task }) {
 }
 
 /** A month of tasks. Drag a task to another day to reschedule it. */
-export function CalendarLayout({ tasks, place }: { tasks: Task[]; place?: { projectId: string; sectionId: null; parentId: null } }) {
+export function CalendarLayout({ tasks, place, readOnly }: { tasks: Task[]; readOnly?: boolean; place?: { projectId: string; sectionId: null; parentId: null } }) {
   const d = useData();
   const [month, setMonth] = useState(d.today.slice(0, 7) + '-01');
-  const sensors = useSensors(...useDragSensors());
+  const dragSensors = useDragSensors();
+  const sensors = useSensors(...(readOnly ? [] : dragSensors));
   const box = useRef<HTMLDivElement>(null);
   const watch = useRef<DragWatch | null>(null);
   useEffect(() => () => watch.current?.stop(), []);
@@ -388,7 +389,7 @@ export function CalendarLayout({ tasks, place }: { tasks: Task[]; place?: { proj
           {held && <div className={`day-task is-ghost p${held.priority}`}><InlineText text={held.title} /></div>}
         </DragOverlay>
       </DndContext>
-      {place && <AddTask place={place} defaults={{ dueDate: d.today }} label="Add task for today" />}
+      {place && !readOnly && <AddTask place={place} defaults={{ dueDate: d.today }} label="Add task for today" />}
     </div>
   );
 }
@@ -718,7 +719,7 @@ export function ProjectView({ id }: { id: string }) {
       {project.view === 'board' ? (
         <BoardLayout project={project} opts={opts} />
       ) : project.view === 'calendar' ? (
-        <CalendarLayout tasks={d.projectTasks(id)} place={{ projectId: id, sectionId: null, parentId: null }} />
+        <CalendarLayout readOnly={!!project.archivedAt} tasks={d.projectTasks(id)} place={{ projectId: id, sectionId: null, parentId: null }} />
       ) : (
         <ListLayout project={project} opts={opts} />
       )}
