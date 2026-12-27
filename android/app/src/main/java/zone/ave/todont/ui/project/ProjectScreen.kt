@@ -2,6 +2,7 @@ package zone.ave.todont.ui.project
 
 import kotlinx.serialization.json.JsonNull
 import androidx.compose.runtime.CompositionLocalProvider
+import zone.ave.todont.ui.common.EdgeScroll
 import zone.ave.todont.ui.common.LocalReadOnly
 import zone.ave.todont.ui.common.itemMotion
 import zone.ave.todont.ui.theme.LocalMotion
@@ -461,29 +462,15 @@ private fun ProjectBody(projectId: String, s: Snapshot, today: String) {
     val scrolling = drag != null || m?.travelled == true || ms?.travelled == true
     LaunchedEffect(scrolling) {
         if (!scrolling) return@LaunchedEffect
-        val edge = with(density) { 72.dp.toPx() }
-        val fastest = with(density) { 18.dp.toPx() }
+        val edges = EdgeScroll(density)
         // A held task or section hangs below the finger; going down, its lower edge is what meets the bottom.
         val below = with(density) { 40.dp.toPx() }
-        // An edge only scrolls once the finger has been away from it during this drag, so picking up a
-        // row near the top or bottom doesn't start the list moving under it.
-        var upArmed = false
-        var downArmed = false
         while (true) {
-            withFrameNanos { }
+            val now = withFrameNanos { it }
             val y = ui.fabDrag?.let { it.y - origin.y } ?: moving?.finger?.y ?: movingSection?.finger?.y ?: break
             val low = if (ui.fabDrag != null) y else y + below
-            val h = extent.height.toFloat()
-            if (y >= edge) upArmed = true
-            if (low <= h - edge) downArmed = true
-            // Slow at the zone's inner edge, quickening toward the list's edge.
-            if (upArmed && y < edge) {
-                val t = (1 - y.coerceAtLeast(0f) / edge)
-                listState.scrollBy(-fastest * t * t)
-            } else if (downArmed && low > h - edge) {
-                val t = ((low - (h - edge)) / edge).coerceAtMost(1f)
-                listState.scrollBy(fastest * t * t)
-            }
+            val by = edges.step(now, y, low, extent.height.toFloat())
+            if (by != 0f) listState.scrollBy(by)
         }
     }
 
@@ -970,14 +957,11 @@ private fun BoardView(project: Project, s: Snapshot, today: String, showComplete
     LaunchedEffect(m?.travelled == true) {
         if (moving?.travelled != true) return@LaunchedEffect
         val side = with(density) { 40.dp.toPx() }
-        val edge = with(density) { 64.dp.toPx() }
+        val edges = EdgeScroll(density)
         val below = with(density) { 40.dp.toPx() }
-        val fastest = with(density) { 18.dp.toPx() }
-        // As in the list: an edge acts only once the finger has been away from it during this drag.
+        // As at the top and bottom: a side acts only once the finger has been away from it during this drag.
         var leftArmed = false
         var rightArmed = false
-        var upArmed = false
-        var downArmed = false
         var since = 0L
         // The first column comes in soon; the one after it only if the finger stays, so there is time to move off the edge.
         var wait = 450_000_000L
@@ -997,17 +981,8 @@ private fun BoardView(project: Project, s: Snapshot, today: String, showComplete
             }
             val spot = columnUnder(finger.x) ?: continue
             val y = finger.y - (spot.at.y - origin.y)
-            val low = y + below
-            val h = spot.size.height.toFloat()
-            if (y >= edge) upArmed = true
-            if (low <= h - edge) downArmed = true
-            if (upArmed && y < edge) {
-                val f = 1 - y.coerceAtLeast(0f) / edge
-                spot.list.scrollBy(-fastest * f * f)
-            } else if (downArmed && low > h - edge) {
-                val f = ((low - (h - edge)) / edge).coerceAtMost(1f)
-                spot.list.scrollBy(fastest * f * f)
-            }
+            val by = edges.step(now, y, y + below, spot.size.height.toFloat())
+            if (by != 0f) spot.list.scrollBy(by)
         }
     }
 
